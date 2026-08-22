@@ -5,9 +5,10 @@ and parsing arguments against it.
 
 > **Status: feature-complete for a first consumer.** Command trees (written or
 > derived), compile-time validation, argv parsing, conversions, actions, typed
-> results, and help/diagnostic rendering all work. 137 tests green on
-> debug/asan/release. Still open: the compile-fail lane, fuzzing, and
-> reflection itself. See [docs/roadmap.md](docs/roadmap.md).
+> results, and help/diagnostic rendering all work. 161 tests green on
+> debug/asan/release, including 24 that assert a malformed declaration does
+> **not** compile. Still open: fuzzing and reflection itself. See
+> [docs/roadmap.md](docs/roadmap.md).
 
 ## What it is for
 
@@ -143,7 +144,7 @@ path 1 is the recommended one today.
 | Path | Role |
 |---|---|
 | `src/` | The one `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
-| `tests/` | Catch2 suites; `allocation_guard.cpp` backs ADR 0002 |
+| `tests/` | Catch2 suites; `allocation_guard.cpp` backs ADR 0002; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install |
 | `cmake/module.cmake` | `etcli_library()` / `etcli_test()` — the only two target factories |
 | `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |

@@ -9,7 +9,10 @@ CLANG_FORMAT    ?= $(CLANG_BIN_DIR)/clang-format
 CLANG_TIDY      ?= $(CLANG_BIN_DIR)/clang-tidy
 BUILD_DIR       ?= build/debug
 
-CPP_FILES := $(shell find src tests -type f \( -name '*.cppm' -o -name '*.cpp' \) 2>/dev/null)
+# tests/compile_fail/ is excluded on purpose: those fixtures are supposed to be
+# ill-formed, so clang-format would reformat code nobody reads and clang-tidy
+# would report every deliberate static_assert as a finding.
+CPP_FILES := $(shell find src tests -type f \( -name '*.cppm' -o -name '*.cpp' \) -not -path 'tests/compile_fail/*' 2>/dev/null)
 
 .DEFAULT_GOAL := help
 

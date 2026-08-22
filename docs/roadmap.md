@@ -3,11 +3,10 @@
 Current state: **feature-complete for a first consumer.** The library declares
 command trees — by hand or derived from a plain struct — validates them at
 compile time, parses argv, converts values, applies actions, derives typed
-results, and renders help and diagnostics into caller-owned storage. 137 tests
+results, and renders help and diagnostics into caller-owned storage. 161 tests
 green on debug, asan, and release; lint clean.
 
-Not yet here: the compile-fail lane, fuzzing, and reflection itself. See M2
-onward.
+Not yet here: fuzzing, and reflection itself. See M2 onward.
 
 ## M0 — Scaffold (complete)
 
@@ -69,10 +68,11 @@ either, so they are new work, not port work:
 
 ## M2 — Remaining gates
 
-- [ ] `compile-fail` lane: 24 cases in argpcli's `tests/compile_fail/` —
-      declarations that must NOT compile
-- [ ] Fuzz lane (argpcli's `tests/fuzz/token_fuzzer.cpp` plus its corpus)
+- [x] `compile-fail` lane: 24 fixtures that must NOT compile, each matched
+      against a rule-specific marker so a fixture failing for an unrelated
+      reason is itself a failure. Both harness guards were negative-tested.
 - [x] `consumer-check` lane — landed in M1
+- [ ] Fuzz lane (argpcli's `tests/fuzz/token_fuzzer.cpp` plus its corpus)
 
 ## M3 — Planar integration
 

@@ -11,9 +11,7 @@
 # consteval version() in :version — version.t.cpp covers it, and covers the
 # shape rather than the literal.
 #
-# Still to land (docs/roadmap.md M2): the compile-fail lane (24 cases in
-# argpcli's tests/compile_fail/), the installed-package consumer as a
-# standing test, and the fuzz lane.
+# Still to land (docs/roadmap.md M2): the fuzz lane.
 
 etcli_test(unit
   SOURCES
@@ -54,4 +52,85 @@ add_test(NAME consumer_check
     "-DTOOLCHAIN_STDLIB_MODULES_JSON=${CMAKE_CXX_STDLIB_MODULES_JSON}"
     "-DIMPORT_STD_UUID=${CMAKE_EXPERIMENTAL_CXX_IMPORT_STD}"
     -P "${CMAKE_SOURCE_DIR}/scripts/test-consumer.cmake")
-set_tests_properties(consumer_check PROPERTIES LABELS "consumer" TIMEOUT 600)
+# Shares the build-tree lock with the compile-fail lane: this test installs
+# from the same build directory those tests build into.
+set_tests_properties(consumer_check PROPERTIES
+  LABELS "consumer" TIMEOUT 600 RESOURCE_LOCK "etcli_build_tree")
+
+
+# --- compile-fail lane -----------------------------------------------------
+#
+# Fixtures under compile_fail/ must NOT compile. Each is an OBJECT library kept
+# out of the default build (EXCLUDE_FROM_ALL) and driven by a ctest that builds
+# it, requires the build to fail, and requires the diagnostic to contain a
+# rule-specific marker — see scripts/test-compile-fail.cmake for why the marker
+# match is the part that matters.
+#
+# These fixtures are excluded from `make lint`: clang-format and clang-tidy
+# would both be reporting on code that is supposed to be ill-formed, and
+# clang-tidy would surface every deliberate static_assert as a finding.
+function(etcli_compile_fail name source marker)
+  set(_target "etcli_compile_fail_${name}")
+  add_library(${_target} OBJECT EXCLUDE_FROM_ALL "${source}")
+  set_target_properties(${_target} PROPERTIES
+    CXX_STANDARD 26
+    CXX_STANDARD_REQUIRED ON
+    CXX_MODULE_STD ON)
+  target_link_libraries(${_target} PRIVATE etcli::etcli)
+  add_test(NAME "compile_fail.${name}"
+    COMMAND "${CMAKE_COMMAND}"
+      "-DBINARY_DIR=${CMAKE_BINARY_DIR}"
+      "-DTARGET=${_target}"
+      "-DMARKER=${marker}"
+      -P "${CMAKE_SOURCE_DIR}/scripts/test-compile-fail.cmake")
+  # RESOURCE_LOCK because this test drives the build system: two ninja
+  # processes in one build tree under `ctest -j` would race, and the failure
+  # would look like a flaky compile-fail case rather than what it is.
+  set_tests_properties("compile_fail.${name}" PROPERTIES
+    LABELS "compile-fail" TIMEOUT 300 RESOURCE_LOCK "etcli_build_tree")
+endfunction()
+
+set(_cf "${CMAKE_CURRENT_SOURCE_DIR}/compile_fail")
+
+# The harness proving itself: a bare `static_assert(false)`. If this stops
+# failing, every other case below is meaningless, so it is worth one test.
+etcli_compile_fail(sentinel "${_cf}/sentinel.cpp" "etcli compile-fail sentinel")
+
+# Name grammar and fixed_string capacity.
+etcli_compile_fail(name_grammar "${_cf}/name_grammar.cpp" "etcli name-path: malformed command name")
+etcli_compile_fail(name_capacity "${_cf}/name_capacity.cpp" "etcli name-path: name exceeds fixed_string capacity")
+
+# Declaration capacities — the bounds that make the allocation-free promise
+# possible, and which must be hard errors rather than truncation (ADR 0002).
+etcli_compile_fail(option_overflow "${_cf}/declaration_option_overflow.cpp" "etcli declaration: too many options")
+etcli_compile_fail(text_overflow "${_cf}/declaration_text_overflow.cpp" "etcli declaration: text exceeds max_text")
+etcli_compile_fail(node_overflow "${_cf}/declaration_node_overflow.cpp" "etcli declaration: too many nodes")
+
+# Semantic declaration validation.
+etcli_compile_fail(declaration_name_grammar "${_cf}/declaration_name_grammar.cpp" "etcli declaration: malformed name")
+etcli_compile_fail(duplicate_option "${_cf}/declaration_duplicate_option.cpp" "etcli declaration: duplicate option name")
+etcli_compile_fail(duplicate_command "${_cf}/declaration_duplicate_command.cpp" "etcli declaration: duplicate command name")
+etcli_compile_fail(path_option_collision "${_cf}/declaration_path_option_collision.cpp"
+  "etcli declaration: option collides along invocation path")
+etcli_compile_fail(visibility "${_cf}/declaration_visibility.cpp" "etcli declaration: incoherent visibility")
+etcli_compile_fail(positional_order "${_cf}/declaration_positional_order.cpp" "etcli declaration: positional ordering")
+etcli_compile_fail(option_action "${_cf}/declaration_option_action.cpp" "etcli declaration: incoherent option action")
+etcli_compile_fail(default_value "${_cf}/declaration_default_value.cpp" "etcli declaration: incoherent default value")
+etcli_compile_fail(constraint_reference "${_cf}/declaration_constraint_reference.cpp"
+  "etcli declaration: invalid constraint reference")
+etcli_compile_fail(completion "${_cf}/declaration_completion.cpp" "etcli declaration: incoherent completion metadata")
+etcli_compile_fail(completion_provider "${_cf}/declaration_completion_provider.cpp"
+  "etcli declaration: malformed completion provider")
+etcli_compile_fail(generated_name "${_cf}/declaration_generated_name.cpp" "etcli declaration: generated name collision")
+etcli_compile_fail(negation "${_cf}/declaration_negation.cpp" "etcli declaration: incoherent boolean negation")
+etcli_compile_fail(negation_capacity "${_cf}/declaration_negation_capacity.cpp" "etcli declaration: negation exceeds max_text")
+etcli_compile_fail(generated_path_collision "${_cf}/declaration_generated_path_collision.cpp"
+  "etcli declaration: generated option collides along invocation path")
+
+# Typed-result index bounds.
+etcli_compile_fail(typed_result_command_index "${_cf}/typed_result_command_index.cpp"
+  "etcli typed result: command index out of range")
+etcli_compile_fail(typed_result_option_index "${_cf}/typed_result_option_index.cpp"
+  "etcli typed result: option index out of range")
+etcli_compile_fail(typed_result_positional_index "${_cf}/typed_result_positional_index.cpp"
+  "etcli typed result: positional index out of range")

@@ -38,6 +38,12 @@
   where this is easiest to abandon by accident — anything that returns text
   writes into a caller's `span<char>` via `text_sink` and reports truncation,
   never returns an owning string.
+- **A new compile-time rule arrives with a compile-fail fixture.** If you add
+  a `static_assert` or validator that rejects a malformed declaration, add a
+  case under `tests/compile_fail/` and register it in `tests/CMakeLists.txt`
+  with the marker text your diagnostic emits. A rule with no fixture can be
+  deleted later and nothing will notice — which is precisely how compile-time
+  guarantees rot.
 - **Help layout is asserted exactly.** `render.t.cpp` compares whole pages
   under `static_assert`. Changing spacing, section order, or wording is
   supposed to fail the build and be re-approved by editing an expectation —
@@ -67,7 +73,15 @@ make asan       # ASan + UBSan — the failure mode that replaces heap bugs here
 make release
 make lint       # clang-format + clang-tidy + doxygen; needs a BUILT debug tree
 make format     # rewrite in place
+
+ctest --preset debug -L compile-fail   # just the must-not-compile lane
+ctest --preset debug -R consumer_check # just the installed-package gate
 ```
+
+`compile_fail.*` and `consumer_check` drive the build system, so they hold a
+shared `RESOURCE_LOCK` and never run concurrently with each other — `ctest -j`
+is safe. `tests/compile_fail/` is excluded from `make lint`: those fixtures
+are supposed to be ill-formed.
 
 All gates are green as of the M1 port commit. `make lint` requires a
 built debug tree, not merely a configured one: clang-tidy needs a compilation
