@@ -1,0 +1,30 @@
+# etcli clang-format configuration.
+#
+# The body below is byte-identical to planar's .clang-format (rdrsss/planar,
+# branch rewrite/cpp26), which in turn came from tabula. That is deliberate:
+# etcli's source is going to move between these trees — it is being extracted
+# from one and vendored into another — and two configs that differ by a
+# single option turn every such move into a reformatting diff that buries the
+# real change.
+#
+# Use the pinned LLVM's clang-format (docs/toolchain-parity.md), not whichever
+# binary PATH finds first — this is a versioned dialect and two LLVM releases
+# can disagree about the same file under the same config.
+---
+BasedOnStyle: LLVM
+IndentWidth: 2
+ColumnLimit: 130
+PointerAlignment: Left
+ReferenceAlignment: Left
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+AlignConsecutiveMacros: Consecutive
+ReflowComments: true
+CommentPragmas: '^ IWYU pragma:|^!|^:|^@(file|brief|param|return|tparam|note|see|throws|pre|post)'
+Standard: Latest
+...

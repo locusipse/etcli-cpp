@@ -1,0 +1,141 @@
+# etcli_library() / etcli_test() — the two target factories this repo uses.
+#
+# Adapted from planar's cmake/module.cmake (rdrsss/planar, rewrite/cpp26),
+# with one structural difference worth stating plainly: planar has many
+# internal module targets and a layering rule between them (its D15
+# architecture gate), so its planar_module() mints one target per module
+# directory. etcli is a single library with one public module name
+# (`etcli`) and a set of module partitions, so there is exactly one library
+# target here — `etcli`, aliased `etcli::etcli`, the name a consumer links.
+#
+# Partitions are added to that one target's CXX_MODULES file set. Do NOT
+# add a second library target per partition: partitions of one module must
+# be built into the same target, and splitting them produces duplicate BMI
+# ownership that Ninja's module dependency scan reports as a cycle.
+
+# etcli_library([INTERFACE <*.cppm>...] [SOURCES <*.cpp>...])
+#
+# Creates the `etcli` STATIC library and `etcli::etcli` alias. INTERFACE
+# files are module interface units (primary + partitions) and go into the
+# PUBLIC CXX_MODULES file set so they are installed and consumable.
+# SOURCES are module implementation units, which are private by
+# construction — a consumer never needs them.
+function(etcli_library)
+  set(options)
+  set(one_value_args)
+  set(multi_value_args INTERFACE SOURCES)
+  cmake_parse_arguments(ARG "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
+
+  if(NOT ARG_INTERFACE)
+    message(FATAL_ERROR
+      "etcli_library(): no INTERFACE units given. A module library with no "
+      "interface unit exports nothing and cannot be imported.")
+  endif()
+
+  add_library(etcli STATIC)
+  add_library(etcli::etcli ALIAS etcli)
+
+  target_sources(etcli
+    PUBLIC
+      FILE_SET CXX_MODULES
+      BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+      FILES ${ARG_INTERFACE})
+  if(ARG_SOURCES)
+    target_sources(etcli PRIVATE ${ARG_SOURCES})
+  endif()
+
+  set_target_properties(etcli PROPERTIES
+    CXX_STANDARD 26
+    CXX_STANDARD_REQUIRED ON
+    # `import std;` is opted in per-target, never globally — forcing
+    # CXX_MODULE_STD onto vendored CPM targets breaks their own configure.
+    CXX_MODULE_STD ON
+    EXPORT_NAME etcli)
+
+  etcli_apply_warnings(etcli)
+
+  # Recorded for cmake/invariants.cmake's ADR-0001 walk, and for
+  # cmake/install.cmake's export set.
+  set_property(GLOBAL PROPERTY ETCLI_LIBRARY_TARGET etcli)
+  set_property(GLOBAL PROPERTY ETCLI_INTERFACE_UNITS ${ARG_INTERFACE})
+  set_property(GLOBAL PROPERTY ETCLI_IMPLEMENTATION_UNITS ${ARG_SOURCES})
+endfunction()
+
+# etcli_apply_warnings(<target>)
+#
+# The warning set every first-party target gets. Kept in one place so the
+# library, its tests, and any future fixture binary cannot drift apart —
+# a test binary compiled under weaker warnings than the library is a
+# standing invitation for the library's own headers-free invariants to rot
+# unnoticed.
+function(etcli_apply_warnings target)
+  target_compile_options(${target} PRIVATE
+    $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:-Wall -Wextra -Wpedantic -Wconversion -Wshadow>)
+  if(ETCLI_WARNINGS_AS_ERRORS)
+    target_compile_options(${target} PRIVATE
+      $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:-Werror>)
+  endif()
+endfunction()
+
+# etcli_test(<name> SOURCES <*.cpp>...)
+#
+# One Catch2 test binary, linking the library. Test sources never compile
+# into the library target — same separation planar's planar_module()
+# enforces, for the same reason: an allocation-guard override or a test-only
+# helper must never end up inside the shipped library.
+#
+# Catch2 arrives via cmake/dependencies.cmake. If it is missing, WARN and
+# skip rather than FATAL_ERROR, so a network-less configure still produces
+# a buildable library — degrading the test lane, not the build.
+function(etcli_test name)
+  set(options)
+  set(one_value_args)
+  set(multi_value_args SOURCES)
+  cmake_parse_arguments(ARG "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
+
+  if(NOT ARG_SOURCES)
+    message(FATAL_ERROR "etcli_test(${name}): no SOURCES given.")
+  endif()
+
+  if(NOT TARGET Catch2::Catch2WithMain)
+    message(WARNING
+      "etcli_test(${name}): Catch2::Catch2WithMain is not a target — "
+      "Catch2 was not vendored or fetched (cmake/dependencies.cmake). "
+      "etcli_${name}_tests is NOT built this configure.")
+    return()
+  endif()
+
+  if(ETCLI_CATCH2_SOURCE_DIR)
+    list(APPEND CMAKE_MODULE_PATH "${ETCLI_CATCH2_SOURCE_DIR}/extras")
+  endif()
+  include(Catch OPTIONAL)
+
+  set(_target "etcli_${name}_tests")
+  add_executable(${_target} ${ARG_SOURCES})
+  set_target_properties(${_target} PROPERTIES
+    CXX_STANDARD 26
+    CXX_STANDARD_REQUIRED ON
+    CXX_MODULE_STD ON)
+  etcli_apply_warnings(${_target})
+  # Catch2's TEST_CASE expands INTERNAL_CATCH_UNIQUE_NAME, which uses
+  # `__COUNTER__` — a compiler extension that clang 22 diagnoses as
+  # -Wc2y-extensions under -Wpedantic, so every TEST_CASE is an error under
+  # warnings-as-errors. Scoped to test binaries only, never to the library:
+  # the point of the strict set is that etcli's own sources stay free of
+  # extensions, and a test binary linking a header-only framework is not
+  # where that invariant lives. Same shape as planar's -Wno-c23-extensions
+  # carve-out for `#embed`.
+  target_compile_options(${_target} PRIVATE
+    $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Wno-c2y-extensions>)
+  target_link_libraries(${_target} PRIVATE Catch2::Catch2WithMain etcli::etcli)
+
+  if(COMMAND catch_discover_tests)
+    catch_discover_tests(${_target}
+      TEST_PREFIX "etcli.${name}."
+      PROPERTIES LABELS "${name}")
+  else()
+    message(WARNING
+      "etcli_test(${name}): catch_discover_tests unavailable — ${_target} "
+      "is built but its TEST_CASEs are not registered individually with ctest.")
+  endif()
+endfunction()
