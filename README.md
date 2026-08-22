@@ -147,7 +147,7 @@ path 1 is the recommended one today.
 | Path | Role |
 |---|---|
 | `src/` | The one `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
-| `tests/` | Catch2 suites; `allocation_guard.cpp` backs ADR 0002; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
+| `tests/` | Catch2 suites; `foreign_renderer.t.cpp` proves a consumer can render its own help format from the declaration; `allocation_guard.cpp` backs ADR 0002; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
 | `cmake/module.cmake` | `etcli_library()` / `etcli_test()` — the only two target factories |
 | `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |

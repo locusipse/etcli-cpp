@@ -80,10 +80,61 @@ either, so they are new work, not port work:
 
 ## M3 — Planar integration
 
-- [ ] Vendor into planar's `rewrite/cpp26` tree via CPM, pinned by release
-      archive + SHA256 (planar's vendoring rule)
-- [ ] Replace `src/lib/cli/` with etcli
-- [ ] Parity: the modeled verbs' help text, exit codes, and schema catalog
+**The original form of this milestone was wrong.** It said "replace
+`src/lib/cli/` with etcli", written at scaffold time before planar's
+constraints were checked. They were checked before touching planar, and two
+things make a wholesale replacement the wrong move:
+
+1. **planar's help text is under a byte-for-byte parity contract.** Its
+   `src/lib/cli/help.t.cpp` shells the Zig reference binaries and diffs
+   `--help` stdout exactly, and the Zig tree stays the parity oracle through
+   planar's M9 (its D13). planar's format — `USAGE:` / `FLAGS:` /
+   `POSITIONAL ARGUMENTS:` in caps, `(string)` type names, `default=`
+   annotations, an em-dash before descriptions — is nothing like etcli's.
+   Adopting etcli's renderer there would break a live gate.
+2. **planar's `lib/cli` is more than argument parsing.** Alongside
+   `cmd`/`parser`/`flag`/`help` it carries `schema` (a deterministic JSON
+   catalog with its own lint-parity tool), `completion`, `output` (Glaze-backed
+   text/JSON emission), `exit` (typed-error to exit-code mapping), and
+   `version`. Only the first group is etcli's business.
+
+The workable shape, and the one to plan against: planar takes etcli's
+**declaration, validation, parsing, and typed results**, and keeps its own
+**help, schema, completion, output, and exit** layers, rendering them from
+etcli's declaration tree.
+
+`tests/foreign_renderer.t.cpp` proves that is possible rather than assuming it:
+it reproduces `planar task done --help` byte-for-byte from an etcli tree using
+only exported declaration types. Writing it surfaced two integration facts a
+consumer needs on day one:
+
+- planar's real strings exceed the default `max_text_` of 32 (a 60-character
+  summary, a 51-character flag description), so it needs an advanced-tier
+  `capacities` profile. This fails at compile time rather than truncating.
+- etcli refuses a declared `default_value_` on a `set_true`/`set_false`/`count`
+  option, because the action already determines the default. planar's help
+  nonetheless prints `default=false` for those flags, so the consumer derives
+  that annotation from the action. etcli's rule is correct and stays.
+
+### Blocked on a decision
+
+- [ ] **How is etcli vendored?** planar's vendoring rule requires a pinned
+      release archive (`URL` + `URL_HASH SHA256`), never a git checkout or a
+      path dependency. etcli is a **private** repository, so CPM cannot fetch a
+      release archive from it without credentials, and planar's build is
+      supposed to work offline from a committed `vendor/` tree. The options are
+      to make etcli public (deferred to M5 by explicit decision), to vendor the
+      source tree by hand as a documented exception, or to defer integration
+      until etcli goes public. This needs an operator decision before any
+      planar edit.
+
+### Then
+
+- [ ] Port planar's command declarations to etcli's vocabulary, advanced-tier
+      profile
+- [ ] Rewrite `planar.cli.help` / `schema` / `completion` to render from the
+      etcli tree, keeping every existing parity assertion green
+- [ ] Retire planar's `cmd`/`flag`/`parser` partitions
 
 ## M4 — Reflection
 

@@ -19,6 +19,7 @@ etcli_test(unit
     introspect.t.cpp
     derive.t.cpp
     render.t.cpp
+    foreign_renderer.t.cpp
     name_path.t.cpp
     declaration.t.cpp
     input.t.cpp

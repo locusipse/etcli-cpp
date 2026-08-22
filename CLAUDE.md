@@ -116,6 +116,18 @@ fails the gate.
 - Warning carve-outs are scoped to the target that needs them and recorded in
   `docs/toolchain-parity.md` § Warning-set carve-outs. Never global.
 
+## etcli's renderer is a default, not a requirement
+
+A consumer with its own byte-exact help format renders it themselves, from the
+declaration tree — every field of `command_node`, `option_node`, and
+`positional_node` is exported for exactly that reason.
+`tests/foreign_renderer.t.cpp` is the standing proof, reproducing planar's
+help format byte-for-byte using only public types.
+
+Keep it that way. If something a foreign renderer needs is only reachable
+through `detail`, that is a gap in the exported surface, not a reason for the
+consumer to reach in.
+
 ## The two front doors
 
 etcli has two ways to declare a CLI, and both are supported:
