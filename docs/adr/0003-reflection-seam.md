@@ -46,7 +46,13 @@ Three rules make that seam load-bearing rather than decorative:
    make the later swap impossible.
 
 Rule 3 is enforced by the language: `consteval` makes a runtime call
-ill-formed rather than merely discouraged.
+ill-formed rather than merely discouraged. Rule 2 is enforced at configure
+time by `cmake/invariants.cmake`, which fails the build if any library unit
+other than the seam itself names `describe` outside a comment — including
+`etcli:derive`, the partition most tempted to reach past the accessors.
+Rule 1 is not mechanically enforced; it is upheld by there being exactly one
+consumer of the seam (`etcli:derive`) and nothing below it knowing spec types
+exist.
 
 The constraint the rest of the library binds to is the `described<Spec>`
 concept, never "a `describe` specialization exists". Under reflection,
@@ -54,10 +60,42 @@ concept, never "a `describe` specialization exists". Under reflection,
 because every constraint names the concept, the set of satisfying types
 widens without a single constraint being edited.
 
+## How it is wired
+
+`etcli:derive` is the only consumer of the seam. It converts a described spec
+type into an ordinary `command_tree` value — the same representation the value
+API (`cmd({...})`) produces — and everything downstream (validation, parsing,
+typed results) consumes that value without knowing a type was involved.
+
+The asymmetry is deliberate and is what bounds the swap: descriptions flow one
+way, into declarations, and never back. `derive.t.cpp` asserts the conversion
+is faithful by comparing a derived tree against the hand-written equivalent
+with `static_assert(derived == handwritten)` — a stronger claim than "the
+derived tree parses correctly", and the one that lets the derived path inherit
+consteval validation, typed-result derivation, and the allocation-free parse
+rather than reimplement them.
+
+Three facts are arguments to `cmd_from`, not derived, because none is a
+property of the type and reflection will not supply them either: the command's
+name, its summary, and its subcommand structure. A struct describes one
+command's arguments; what that command is called is a fact about the program.
+
+Two things are deliberately not derivable from a member's type, and stay
+explicit in the value API: the `append` and `count` occurrence actions (both
+are statements about how repetition should behave), and `choice` value sets (a
+closed candidate list is a declaration concern, not a property of an enum).
+
 ## Consequences
 
 - Until reflection lands, a spec type opts in with an explicit
-  `describe<Spec>` specialization. This is boilerplate, and it is temporary.
+  `describe<Spec>` specialization. This is boilerplate, and it is temporary —
+  when `describe` gains a reflection-derived default, the specialization is
+  simply deleted and `cmd_from<Spec>()` keeps working unchanged.
+- Field identifiers are translated on the way out: a trailing `_` is dropped
+  (the house member-naming convention must not leak into the CLI surface) and
+  interior underscores become hyphens for option names (`dry_run_` ->
+  `--dry-run`) but are preserved for positional names, which appear as usage
+  metavariables rather than as things the caller types.
 - A hand-written description can disagree with the struct it describes, and a
   wrong index binds a token to the wrong destination silently.
   `description_is_well_formed<Spec>()` turns that class of mistake into a

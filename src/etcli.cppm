@@ -32,3 +32,7 @@ export import :parse_state;
 export import :conversion;
 export import :result;
 export import :actions;
+
+// The bridge between the two halves above: spec type -> declaration value.
+// Listed last because it is the only partition that depends on both.
+export import :derive;

@@ -27,5 +27,6 @@ etcli_library(
     etcli-conversion.cppm
     etcli-result.cppm
     etcli-actions.cppm
+    etcli-derive.cppm
     etcli.cppm)
 

@@ -28,17 +28,62 @@
 
 export module etcli:introspect;
 
+import :declaration;
 import std;
 
 namespace etcli {
+
+/// @brief Whether a field binds to an option or to a positional argument.
+///
+/// Under reflection this comes from an annotation on the member, defaulting to
+/// `option` — the overwhelmingly common case, and the one that needs no
+/// ceremony to express.
+export enum class field_role {
+  option,    ///< Bound by name (`--verbose`), in any order.
+  positional ///< Bound by position, in declaration order.
+};
+
+/// @brief Maps a C++ type to the value category etcli parses it as.
+/// @tparam Field The spec member's type.
+/// @return The matching `value_kind`.
+///
+/// This is the function reflection will call on `[:type_of(member):]`, which is
+/// why it is a type-level mapping rather than a table a caller fills in. A
+/// hand-written description uses it the same way (`value_kind_of<bool>()`), so
+/// the descriptions written today already agree with what will be derived
+/// tomorrow instead of merely resembling it.
+///
+/// `choice` is deliberately unreachable here: a choice set is a declaration
+/// concern (a closed candidate list), not a property of the member's type, so
+/// it stays an explicit annotation rather than something guessed from an enum.
+export template <typename Field>
+[[nodiscard]] consteval auto value_kind_of() -> value_kind {
+  using bare = std::remove_cvref_t<Field>;
+  if constexpr (std::same_as<bare, bool>) {
+    return value_kind::boolean;
+  } else if constexpr (std::same_as<bare, std::string_view>) {
+    return value_kind::text;
+  } else if constexpr (std::floating_point<bare>) {
+    return value_kind::floating;
+  } else if constexpr (std::unsigned_integral<bare>) {
+    return value_kind::unsigned_integer;
+  } else if constexpr (std::signed_integral<bare>) {
+    return value_kind::signed_integer;
+  } else {
+    static_assert(false, "etcli: no value_kind maps to this spec member type");
+  }
+}
 
 /// @brief Compile-time description of one field on a caller's spec type.
 ///
 /// The vocabulary is deliberately thin — it holds what a CLI needs to bind a
 /// token to a destination, and nothing that would be awkward to derive from a
-/// reflection later. Anything richer (help text, value constraints, aliases)
-/// arrives with the argpcli declaration port, as annotations on the field
-/// rather than as new kinds of description.
+/// reflection later. Every member here has a reflection counterpart:
+/// `identifier_of` for the name, the member's position for the index,
+/// `value_kind_of<[:type_of(member):]>()` for the value category, and
+/// annotations for the role and requiredness. Anything richer (help text,
+/// aliases, choice sets, constraint groups) stays in the declaration layer,
+/// where it is authored rather than derived.
 export struct field_info {
   /// @brief The field's identifier, as written in the spec type.
   ///
@@ -53,9 +98,23 @@ export struct field_info {
   /// match the struct's real order.
   std::size_t index_{};
 
+  /// @brief The value category this field parses as.
+  ///
+  /// Defaults to `boolean` so a flag — the most common field — needs no
+  /// spelling out. Anything else should be written as `value_kind_of<T>()`
+  /// rather than named directly, so the description cannot disagree with the
+  /// member's type.
+  value_kind value_{value_kind::boolean};
+
+  /// @brief Whether the field binds by name or by position.
+  field_role role_{field_role::option};
+
+  /// @brief Whether the caller must supply this field.
+  bool required_{false};
+
   /// @brief Compare two descriptions field by field.
   /// @param other The description to compare against.
-  /// @return True when name and index are both identical.
+  /// @return True when every described property is identical.
   [[nodiscard]] constexpr auto operator==(field_info const& other) const noexcept -> bool = default;
 };
 

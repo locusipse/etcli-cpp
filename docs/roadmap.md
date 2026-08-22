@@ -1,12 +1,13 @@
 # Roadmap
 
-Current state: **M1 complete** — the argpcli port has landed. The library
-declares command trees, validates them at compile time, parses argv, converts
-values, applies actions, and derives typed results. 113 tests green on debug,
-asan, and release; 450 `static_assert`s; lint clean.
+Current state: **M1 complete, including the introspection bridge.** The
+library declares command trees — by hand or derived from a plain struct —
+validates them at compile time, parses argv, converts values, applies actions,
+and derives typed results. 123 tests green on debug, asan, and release; lint
+clean.
 
 Not yet here: help/diagnostic rendering, the compile-fail lane, fuzzing, and
-reflection. See M2 onward.
+reflection itself. See M2 onward.
 
 ## M0 — Scaffold (complete)
 
@@ -61,14 +62,10 @@ either, so they are new work, not port work:
 
 - [ ] Help text rendering into caller-owned storage
 - [ ] Parse-error diagnostic rendering
-- [ ] `etcli:introspect` is not yet wired to the declaration layer. The seam
-      is exercised and tested, but the ported declaration API is *value*-based
-      (`cmd({...})` / `opt({...})`), while the seam is *type*-based. Nothing
-      in the ported code inspects a spec type, so ADR 0003 rule 1 is
-      trivially satisfied rather than meaningfully enforced. Closing this
-      means a `cmd_from<Spec>()` bridge that derives a declaration tree from
-      `fields_of<Spec>()` — the single most valuable next step, and the thing
-      that makes M4 a swap rather than a rewrite.
+- [x] `etcli:introspect` wired to the declaration layer via `etcli:derive`
+      (`cmd_from<Spec>()`), with `static_assert(derived == handwritten)` as
+      the fidelity proof and ADR 0003 rule 2 enforced at configure time. M4
+      is now a swap rather than a rewrite.
 
 ## M2 — Remaining gates
 
@@ -86,12 +83,22 @@ either, so they are new work, not port work:
 
 ## M4 — Reflection
 
-Blocked on toolchain, not on design. Re-run the two probes in
-`docs/toolchain-parity.md` § "Reflection: not available on this pin" at every
-toolchain bump; when they pass:
+Blocked on toolchain, not on design — and now genuinely a swap: `describe` is
+the only thing that changes, because `cmd_from<Spec>()` and everything below
+it already consume descriptions through the accessors. Re-run the two probes
+in `docs/toolchain-parity.md` § "Reflection: not available on this pin" at
+every toolchain bump; when they pass:
 
-- [ ] Give `describe` a default definition over `std::meta::members_of`
-- [ ] Delete consumers' hand-written specializations
+- [ ] Give `describe` a default definition over `std::meta::members_of`,
+      taking each field's name from `identifier_of` and its value category
+      from `value_kind_of<[:type_of(member):]>()` — the same function
+      hand-written descriptions already call, so today's descriptions agree
+      with tomorrow's derivation rather than merely resembling it
+- [ ] Add annotations for the two things a type cannot express: `field_role`
+      (option vs positional) and requiredness
+- [ ] Delete consumers' hand-written specializations — `derive.t.cpp`'s
+      `derived == handwritten` assertions then run against reflected
+      descriptions and catch any disagreement as a compile error
 - [ ] Replace spec-derived capacity constants with exact derived bounds, and
       remove the capacity-exhaustion error paths that become unreachable
       (ADR 0002 § Interaction with reflection)

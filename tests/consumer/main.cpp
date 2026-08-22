@@ -1,45 +1,55 @@
 // Standing proof that the INSTALLED etcli package is usable: this file is
 // built by a project that knows nothing about etcli's source tree, finds it
-// via find_package(etcli), imports the module, and exercises both the
-// reflection seam and a real parse.
+// via find_package(etcli), imports the module, and drives the library the way
+// it is meant to be driven — declare a struct, derive a command tree from it,
+// parse argv against it.
+//
+// Deliberately uses the DERIVED path rather than the value API. Both are
+// supported, but the derived path is the one that spans the most machinery in
+// one line (introspect -> derive -> declaration -> validation -> parse), so a
+// packaging regression anywhere in that chain shows up here.
 import std;
 import etcli;
 
-// --- the ADR 0003 seam, specialized from a consumer TU --------------------
-struct opts {
-  bool verbose_{};
+// --- a caller's command struct --------------------------------------------
+struct tool_options {
+  bool             verbose_{};
+  std::string_view output_{};
+  bool             dry_run_{};
 };
 
+// --- the ADR 0003 seam, specialized from a consumer TU --------------------
+//
+// This is the part that disappears when reflection lands: `describe` will have
+// a default definition derived from std::meta::members_of, and a consumer will
+// write the struct above and nothing else.
 namespace etcli {
 template <>
-struct describe<opts> {
-  static constexpr std::array<field_info, 1> fields{{{.name_ = "verbose", .index_ = 0}}};
+struct describe<tool_options> {
+  static constexpr std::array<field_info, 3> fields{{
+      {.name_ = "verbose_", .index_ = 0, .value_ = value_kind_of<bool>()},
+      {.name_ = "output_", .index_ = 1, .value_ = value_kind_of<std::string_view>()},
+      {.name_ = "dry_run_", .index_ = 2, .value_ = value_kind_of<bool>()},
+  }};
 };
 } // namespace etcli
 
-static_assert(etcli::field_count<opts>() == 1);
-static_assert(etcli::has_field<opts>("verbose"));
-static_assert(etcli::description_is_well_formed<opts>());
+static_assert(etcli::field_count<tool_options>() == 3);
+static_assert(etcli::description_is_well_formed<tool_options>());
 
-// --- a real declaration and a real parse ----------------------------------
-constexpr auto tree = etcli::cmd({
-    .name_    = "tool",
-    .summary_ = "Installed-package consumer fixture",
-    .options_ = etcli::options(
-        etcli::opt({.long_name_  = "--verbose",
-                    .short_name_ = 'v',
-                    .value_      = etcli::value_kind::boolean,
-                    .action_     = etcli::option_action::set_true}),
-        etcli::opt({.long_name_ = "--output", .value_ = etcli::value_kind::text, .action_ = etcli::option_action::set})),
-    .subcommands_ = etcli::subcommands(etcli::cmd({
-        .name_        = "run",
-        .summary_     = "Run a target",
-        .positionals_ = etcli::positionals(etcli::pos({.name_ = "target", .value_ = etcli::value_kind::text, .required_ = true})),
-    })),
-});
+// --- the tree, derived rather than written --------------------------------
+// The summary is kept under the default 32-character text capacity
+// (`capacities::max_text_`). A longer one is stored truncated, `overflowed()`
+// reports it, and `valid()` below rejects the tree at compile time — which is
+// exactly the intended behavior, and worth knowing before it looks like a
+// derivation bug.
+constexpr auto tree = etcli::cmd_from<tool_options>("tool", "Consumer fixture");
+
+// A derived tree is subject to the same consteval validation as any other.
+static_assert(etcli::valid(tree));
 
 auto main() -> int {
-  std::array<std::string_view, 4> tokens{"run", "--verbose", "--output=out.bin", "app"};
+  std::array<std::string_view, 2> tokens{"--verbose", "--output=out.bin"};
   auto const                      arguments = etcli::borrowed_arguments::from_arguments(tokens);
   auto const                      state     = etcli::parse<tree>(arguments);
 
@@ -52,7 +62,12 @@ auto main() -> int {
     std::println("consumer: unexpected option state");
     return 1;
   }
-  std::println("etcli {} — installed package parses: verbose={} output={} leaf={}", etcli::version(), state.option_present(0, 0),
-               state.option_value(0, 1), state.path().leaf().view());
+  if (state.option_present(0, 2)) {
+    std::println("consumer: --dry-run should be absent");
+    return 1;
+  }
+
+  std::println("etcli {} — installed package parses a derived tree: verbose={} output={} dry-run={}", etcli::version(),
+               state.option_present(0, 0), state.option_value(0, 1), state.option_present(0, 2));
   return 0;
 }

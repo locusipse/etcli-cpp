@@ -85,19 +85,28 @@ fails the gate.
 - Warning carve-outs are scoped to the target that needs them and recorded in
   `docs/toolchain-parity.md` § Warning-set carve-outs. Never global.
 
-## The seam is not yet load-bearing
+## The two front doors
 
-Worth knowing before you reason about ADR 0003: the ported declaration API is
-*value*-based (`cmd({...})`, `opt({...})`), while `etcli:introspect` is
-*type*-based. Nothing in the ported code inspects a spec type, so rule 1 is
-currently satisfied by vacuum rather than by design.
+etcli has two ways to declare a CLI, and both are supported:
 
-Do not read that as "the seam is decorative" and route around it. The next
-substantial step (docs/roadmap.md M1 tail) is a `cmd_from<Spec>()` bridge
-that derives a declaration tree from `fields_of<Spec>()`. Once that exists,
-rule 1 becomes real, and M4 is a swap instead of a rewrite. New code that
-inspects a caller's type directly makes that harder in proportion to how much
-of it there is.
+- The **value API** — `cmd({...})`, `opt({...})`, `pos({...})`. Full
+  expressive range: aliases, constraint groups, choice sets, `append`/`count`
+  actions, per-command capacity profiles.
+- The **derived API** — `cmd_from<Spec>()` over a described struct
+  (`etcli:derive`). Concise, and the path reflection eventually makes
+  automatic.
+
+They are not parallel implementations. `cmd_from<Spec>()` produces an ordinary
+`command_tree`, and `derive.t.cpp` asserts it is `static_assert`-equal to the
+hand-written equivalent. Keep it that way: if you add behavior to derivation
+that the value API cannot express, you have created a second declaration
+system, and the equality assertions will tell you so.
+
+What is deliberately NOT derivable, and should stay that way: `append` and
+`count` actions (statements about repetition, not properties of a type),
+`choice` value sets (a closed candidate list is authored, not inferred), and a
+command's name, summary, and subcommand structure (facts about the program,
+which reflection will not supply either — they are arguments to `cmd_from`).
 
 ## If you need argpcli again
 

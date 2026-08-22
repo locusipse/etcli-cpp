@@ -68,6 +68,48 @@ function(etcli_check_invariants)
     endif()
   endforeach()
 
+  # --- ADR 0003 rule 2: only the seam may name `describe` -------------------
+  #
+  # The rule that keeps the reflection swap a one-file change. `describe` is
+  # the customization point; every other partition is supposed to reach the
+  # same information through `fields_of<Spec>()` and the `described` concept,
+  # so that giving `describe` a reflection-derived default definition later
+  # cannot break anything that bypassed the accessors.
+  #
+  # A convention nobody checks is a convention that erodes under deadline, and
+  # this one erodes invisibly: naming `describe<Spec>` directly compiles fine
+  # and works fine today. It only bites at the swap, by which point the
+  # offending code is old and trusted. Hence a gate.
+  #
+  # etcli-introspect.cppm is the seam itself. etcli-derive.cppm is explicitly
+  # NOT exempt: it is the partition most tempted to reach past the accessors,
+  # and it is the one whose discipline the swap depends on most.
+  foreach(_unit IN LISTS _interface_units _impl_units)
+    if(_unit STREQUAL "etcli-introspect.cppm")
+      continue()
+    endif()
+    set(_path "${CMAKE_SOURCE_DIR}/src/${_unit}")
+    if(NOT EXISTS "${_path}")
+      continue()
+    endif()
+    # Match uses, not the word in prose: `describe<` or `describe <`.
+    file(STRINGS "${_path}" _describe_uses REGEX "describe[ \t]*<")
+    # Doc comments legitimately discuss the seam by name.
+    set(_offending "")
+    foreach(_line IN LISTS _describe_uses)
+      if(NOT _line MATCHES "^[ \t]*(///|\\*|/\\*|//)")
+        list(APPEND _offending "${_line}")
+      endif()
+    endforeach()
+    if(_offending)
+      list(JOIN _offending "; " _joined)
+      list(APPEND _violations
+        "ADR 0003 rule 2 violation: src/${_unit} names `describe` directly "
+        "(${_joined}). Reach descriptions through fields_of<Spec>() and "
+        "constrain on the `described` concept instead.")
+    endif()
+  endforeach()
+
   if(_violations)
     list(JOIN _violations "\n  " _report)
     message(FATAL_ERROR "etcli invariant check failed:\n  ${_report}")

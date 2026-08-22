@@ -20,6 +20,7 @@ etcli_test(unit
     allocation_guard.cpp
     version.t.cpp
     introspect.t.cpp
+    derive.t.cpp
     name_path.t.cpp
     declaration.t.cpp
     input.t.cpp

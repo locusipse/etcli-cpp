@@ -42,9 +42,9 @@ template <>
 struct describe<sample_spec> {
   /// @brief Field descriptions, in declaration order.
   static constexpr std::array<field_info, 3> fields{{
-      {.name_ = "verbose", .index_ = 0},
-      {.name_ = "output", .index_ = 1},
-      {.name_ = "retries", .index_ = 2},
+      {.name_ = "verbose_", .index_ = 0, .value_ = value_kind_of<bool>()},
+      {.name_ = "output_", .index_ = 1, .value_ = value_kind_of<std::string_view>()},
+      {.name_ = "retries_", .index_ = 2, .value_ = value_kind_of<int>()},
   }};
 };
 
@@ -60,16 +60,17 @@ TEST_CASE("described concept distinguishes described from undescribed specs", "[
 
 TEST_CASE("fields_of yields the declared descriptions in order", "[introspect]") {
   static_assert(etcli::field_count<sample_spec>() == 3);
-  static_assert(etcli::fields_of<sample_spec>()[0] == etcli::field_info{.name_ = "verbose", .index_ = 0});
-  static_assert(etcli::fields_of<sample_spec>()[2].name_ == "retries");
+  static_assert(etcli::fields_of<sample_spec>()[0] ==
+                etcli::field_info{.name_ = "verbose_", .index_ = 0, .value_ = etcli::value_kind::boolean});
+  static_assert(etcli::fields_of<sample_spec>()[2].name_ == "retries_");
   SUCCEED("compile-time only");
 }
 
 TEST_CASE("index_of resolves names and rejects unknown ones", "[introspect]") {
-  static_assert(etcli::index_of<sample_spec>("output") == 1);
-  static_assert(etcli::index_of<sample_spec>("verbose") == 0);
+  static_assert(etcli::index_of<sample_spec>("output_") == 1);
+  static_assert(etcli::index_of<sample_spec>("verbose_") == 0);
   static_assert(!etcli::index_of<sample_spec>("nonexistent").has_value());
-  static_assert(etcli::has_field<sample_spec>("retries"));
+  static_assert(etcli::has_field<sample_spec>("retries_"));
   static_assert(!etcli::has_field<sample_spec>(""));
   SUCCEED("compile-time only");
 }

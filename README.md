@@ -6,11 +6,10 @@ and parsing arguments against it.
 > **Status: parsing works; rendering does not.** The port from
 > [`locumipsum/argpcli`](https://github.com/locumipsum/argpcli) has landed —
 > command trees, compile-time validation, argv parsing, conversions, actions,
-> and typed results, with 113 tests green on debug/asan/release and 450
-> `static_assert`s. Help and error *rendering* are not implemented (they were
-> never implemented upstream either), and the introspection seam is not yet
-> wired to the declaration layer. See [docs/roadmap.md](docs/roadmap.md) for
-> exactly what is and is not here.
+> and typed results — along with the derivation bridge below. 123 tests green
+> on debug/asan/release. Help and error *rendering* are not implemented (they
+> were never implemented upstream either). See
+> [docs/roadmap.md](docs/roadmap.md) for exactly what is and is not here.
 
 ## What it is for
 
@@ -31,27 +30,43 @@ import etcli;
 struct opts {
   bool             verbose_{};
   std::string_view output_{};
+  bool             dry_run_{};
 };
 
 // Today: one explicit description. Under reflection: deleted, derived instead.
+// Everything below this block is already the final shape.
 namespace etcli {
 template <> struct describe<opts> {
-  static constexpr std::array<field_info, 2> fields{{
-      {.name_ = "verbose", .index_ = 0},
-      {.name_ = "output",  .index_ = 1},
+  static constexpr std::array<field_info, 3> fields{{
+      {.name_ = "verbose_", .index_ = 0, .value_ = value_kind_of<bool>()},
+      {.name_ = "output_",  .index_ = 1, .value_ = value_kind_of<std::string_view>()},
+      {.name_ = "dry_run_", .index_ = 2, .value_ = value_kind_of<bool>()},
   }};
 };
 } // namespace etcli
 
-static_assert(etcli::field_count<opts>() == 2);
-static_assert(etcli::has_field<opts>("output"));
-static_assert(etcli::description_is_well_formed<opts>());
+// Derive the command tree from the struct. `--verbose`, `--output`,
+// `--dry-run`: the trailing `_` is dropped and interior underscores become
+// hyphens, because a member is spelled the way C++ requires and an option is
+// spelled the way a command line expects.
+constexpr auto tree = etcli::cmd_from<opts>("tool", "Does a thing");
+static_assert(etcli::valid(tree));
+
+auto state = etcli::parse<tree>(etcli::borrowed_arguments::from_process(argc, argv));
 ```
 
+The derived tree is not a parallel representation — it is
+`static_assert`-equal to the same tree written by hand with the value API
+(`cmd({...})` / `opt({...})`), which stays fully supported. That equality is
+what lets derivation inherit compile-time validation, typed results, and the
+allocation-free parse rather than reimplement any of them.
+
 Note what the seam is: `consteval`, so a runtime call is ill-formed rather
-than merely discouraged, and the rest of the library constrains on the
-`described` concept rather than on "a specialization exists" — which is what
-makes the later swap widen the supported set without editing a constraint.
+than merely discouraged; the rest of the library constrains on the `described`
+concept rather than on "a specialization exists"; and nothing outside the seam
+may name `describe` — a rule the build enforces at configure time, not a
+convention. Together those are what make the reflection swap a one-file
+change.
 
 ## Three commitments
 
@@ -59,7 +74,7 @@ makes the later swap widen the supported set without editing a constraint.
 |---|---|
 | **[Modules only](docs/adr/0001-modules-only.md)** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
 | **[Allocation-free](docs/adr/0002-allocation-free-runtime.md)** | Parsing, conversion, results, errors, and rendering allocate nothing. Backed by an instrumented allocator that aborts at the offending call. |
-| **[One introspection seam](docs/adr/0003-reflection-seam.md)** | Nothing else in the library ever inspects a caller's type. |
+| **[One introspection seam](docs/adr/0003-reflection-seam.md)** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
 
 ## Requirements
 
@@ -118,10 +133,10 @@ path 1 is the recommended one today.
 
 | Path | Role |
 |---|---|
-| `src/` | The one `etcli` module and its partitions (`etcli-<partition>.cppm`) |
+| `src/` | The one `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
 | `tests/` | Catch2 suites; `allocation_guard.cpp` backs ADR 0002 |
 | `cmake/module.cmake` | `etcli_library()` / `etcli_test()` — the only two target factories |
-| `cmake/invariants.cmake` | ADR 0001 enforcement at configure time |
+| `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |
 | `docs/adr/` | Accepted architectural decisions |
 | `docs/toolchain-parity.md` | The pin, how it was verified, and the reflection probes |
