@@ -11,7 +11,6 @@
 # consteval version() in :version — version.t.cpp covers it, and covers the
 # shape rather than the literal.
 #
-# Still to land (docs/roadmap.md M2): the fuzz lane.
 
 etcli_test(unit
   SOURCES
@@ -134,3 +133,59 @@ etcli_compile_fail(typed_result_option_index "${_cf}/typed_result_option_index.c
   "etcli typed result: option index out of range")
 etcli_compile_fail(typed_result_positional_index "${_cf}/typed_result_positional_index.cpp"
   "etcli typed result: positional index out of range")
+
+
+# --- fuzz lane -------------------------------------------------------------
+#
+# The parser is the only part of etcli that consumes untrusted input, and
+# everything it does to that input is bounded index arithmetic over borrowed
+# views — the shape that reads one past the end when a bound is wrong.
+#
+# The target carries its own `-fsanitize=fuzzer,address,undefined`, so it works
+# from any preset and does not require the asan preset. Default ON for Clang
+# rather than opt-in: a fuzz target nobody builds is a fuzz target that stops
+# compiling, and the registered ctest below is deterministic and takes under a
+# second, so there is no reason to hide it behind a flag.
+# The default is computed, not a generator expression: option() coerces its
+# default to BOOL, and an unevaluated genex is not a recognized true constant,
+# so it silently caches OFF — which looks exactly like "fuzzing is disabled on
+# purpose".
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  set(_fuzzers_default ON)
+else()
+  set(_fuzzers_default OFF)
+endif()
+option(ETCLI_ENABLE_FUZZERS "Build the libFuzzer token-parser target" ${_fuzzers_default})
+
+if(ETCLI_ENABLE_FUZZERS)
+  set(_fuzz_flags -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer)
+  add_executable(etcli_token_fuzzer fuzz/token_fuzzer.cpp)
+  set_target_properties(etcli_token_fuzzer PROPERTIES
+    CXX_STANDARD 26
+    CXX_STANDARD_REQUIRED ON
+    CXX_MODULE_STD ON)
+  etcli_apply_warnings(etcli_token_fuzzer)
+  target_link_libraries(etcli_token_fuzzer PRIVATE etcli::etcli)
+  target_compile_options(etcli_token_fuzzer PRIVATE ${_fuzz_flags})
+  target_link_options(etcli_token_fuzzer PRIVATE ${_fuzz_flags})
+
+  # Deterministic gate: libFuzzer runs each supplied file exactly once and
+  # exits, so replaying the checked-in seeds is a fixed-cost regression test
+  # rather than a random campaign. It is the part that belongs in ctest; the
+  # exploratory run is the `fuzz-smoke` target below.
+  file(GLOB _fuzz_seeds CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/corpus/*")
+  add_test(NAME fuzz_seed_corpus COMMAND etcli_token_fuzzer ${_fuzz_seeds})
+  set_tests_properties(fuzz_seed_corpus PROPERTIES LABELS "fuzz" TIMEOUT 120)
+
+  # The first corpus directory is libFuzzer's writable working corpus, so it is
+  # a throwaway under the build tree; the checked-in seeds are passed as an
+  # extra read-only input directory and are never mutated by the run.
+  add_custom_target(fuzz-smoke
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/fuzz-corpus"
+    COMMAND etcli_token_fuzzer -runs=100000 -max_total_time=30
+            "${CMAKE_CURRENT_BINARY_DIR}/fuzz-corpus"
+            "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/corpus"
+    DEPENDS etcli_token_fuzzer
+    COMMENT "Short libFuzzer run over the seed corpus"
+    VERBATIM)
+endif()

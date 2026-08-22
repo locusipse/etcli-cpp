@@ -6,7 +6,8 @@ compile time, parses argv, converts values, applies actions, derives typed
 results, and renders help and diagnostics into caller-owned storage. 161 tests
 green on debug, asan, and release; lint clean.
 
-Not yet here: fuzzing, and reflection itself. See M2 onward.
+Not yet here: reflection itself, and integration into a real consumer. See M3
+onward.
 
 ## M0 — Scaffold (complete)
 
@@ -66,13 +67,16 @@ either, so they are new work, not port work:
       the fidelity proof and ADR 0003 rule 2 enforced at configure time. M4
       is now a swap rather than a rewrite.
 
-## M2 — Remaining gates
+## M2 — Gates (complete)
 
 - [x] `compile-fail` lane: 24 fixtures that must NOT compile, each matched
       against a rule-specific marker so a fixture failing for an unrelated
       reason is itself a failure. Both harness guards were negative-tested.
 - [x] `consumer-check` lane — landed in M1
-- [ ] Fuzz lane (argpcli's `tests/fuzz/token_fuzzer.cpp` plus its corpus)
+- [x] Fuzz lane: a libFuzzer target over the parser AND the renderer, built by
+      default on Clang, with a deterministic seed-corpus ctest and a
+      `fuzz-smoke` target for exploratory runs. First campaign: 4,000,000
+      executions under ASan+UBSan, zero findings.
 
 ## M3 — Planar integration
 

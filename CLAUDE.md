@@ -12,7 +12,7 @@
 - **Repo shape:** Feature-complete for a first consumer. Declaration (written
   or derived from a struct), validation, parsing, conversion, actions, typed
   results, and help/diagnostic rendering all work. Still open: the
-  compile-fail lane, fuzzing, and reflection itself. `docs/roadmap.md` is
+  reflection itself and integration into a real consumer. `docs/roadmap.md` is
   authoritative — read it before assuming a capability.
 
 ## Read first
@@ -44,6 +44,12 @@
   with the marker text your diagnostic emits. A rule with no fixture can be
   deleted later and nothing will notice — which is precisely how compile-time
   guarantees rot.
+- **Anything that touches argv or writes into a caller's buffer belongs in the
+  fuzz walk.** `tests/fuzz/token_fuzzer.cpp` parses a hostile token stream and
+  then renders from the result, into both a generous and a deliberately tiny
+  buffer, so the truncation path runs on every input. A new surface that reads
+  untrusted input or does bounds arithmetic over caller storage should be
+  touched there in the same change.
 - **Help layout is asserted exactly.** `render.t.cpp` compares whole pages
   under `static_assert`. Changing spacing, section order, or wording is
   supposed to fail the build and be re-approved by editing an expectation —
@@ -75,7 +81,9 @@ make lint       # clang-format + clang-tidy + doxygen; needs a BUILT debug tree
 make format     # rewrite in place
 
 ctest --preset debug -L compile-fail   # just the must-not-compile lane
+ctest --preset debug -L fuzz           # deterministic seed-corpus replay
 ctest --preset debug -R consumer_check # just the installed-package gate
+cmake --build --preset debug --target fuzz-smoke   # 30s exploratory fuzz run
 ```
 
 `compile_fail.*` and `consumer_check` drive the build system, so they hold a

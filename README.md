@@ -5,10 +5,11 @@ and parsing arguments against it.
 
 > **Status: feature-complete for a first consumer.** Command trees (written or
 > derived), compile-time validation, argv parsing, conversions, actions, typed
-> results, and help/diagnostic rendering all work. 161 tests green on
+> results, and help/diagnostic rendering all work. 162 tests green on
 > debug/asan/release, including 24 that assert a malformed declaration does
-> **not** compile. Still open: fuzzing and reflection itself. See
-> [docs/roadmap.md](docs/roadmap.md).
+> **not** compile, and a libFuzzer lane that has run 4M executions over the
+> parser and renderer under ASan+UBSan without a finding. Still open:
+> reflection itself. See [docs/roadmap.md](docs/roadmap.md).
 
 ## What it is for
 
@@ -105,6 +106,8 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 make asan        # ASan + UBSan
 make release
 make lint        # pinned clang-format + clang-tidy + doxygen (needs a built debug tree)
+
+cmake --build --preset debug --target fuzz-smoke   # 30s exploratory fuzz run
 ```
 
 `make` on its own lists the targets. Each preset builds into its own
@@ -144,7 +147,7 @@ path 1 is the recommended one today.
 | Path | Role |
 |---|---|
 | `src/` | The one `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
-| `tests/` | Catch2 suites; `allocation_guard.cpp` backs ADR 0002; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install |
+| `tests/` | Catch2 suites; `allocation_guard.cpp` backs ADR 0002; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
 | `cmake/module.cmake` | `etcli_library()` / `etcli_test()` — the only two target factories |
 | `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |

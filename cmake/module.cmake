@@ -80,7 +80,17 @@ function(etcli_apply_warnings target)
     $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:
       -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast
       -Wcast-align -Wunused -Woverloaded-virtual -Wconversion -Wsign-conversion
-      -Wnull-dereference -Wdouble-promotion -Wformat=2 -Wimplicit-fallthrough>)
+      -Wnull-dereference -Wdouble-promotion -Wformat=2 -Wimplicit-fallthrough>
+    # CXX_MODULE_STD makes CMake synthesize a target that compiles libc++'s own
+    # std.cppm using THIS target's flags — and `export module std;` trips
+    # -Wreserved-module-identifier, which under -Werror fails a build over a
+    # file we neither wrote nor can fix. Carried over from argpcli, which hit
+    # the same thing. A distinct flag set produces a distinct synthesized
+    # target, so this surfaces the moment any target compiles with flags no
+    # other target uses (the fuzz target's sanitizer flags, for instance) —
+    # which is why it belongs here rather than on whichever target happened to
+    # discover it.
+    $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Wno-reserved-module-identifier>)
   if(ETCLI_WARNINGS_AS_ERRORS)
     target_compile_options(${target} PRIVATE
       $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:-Werror>)
