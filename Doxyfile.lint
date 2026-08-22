@@ -1111,7 +1111,14 @@ EXCLUDE_PATTERNS       = */vendor/* */build/*
 # wildcard * is used, a substring. Examples: ANamespace, AClass,
 # ANamespace::AClass, ANamespace::*Test
 
-EXCLUDE_SYMBOLS        =
+# etcli: the doc-lint gate is about the EXPORTED surface — the names a
+# consumer can actually reach through `import etcli;`. `detail` holds
+# unexported implementation templates (result-type derivation, partial
+# specializations selected by a bool tag) that no consumer can name and that
+# Doxygen cannot tell apart from API, since `export` is preprocessed away by
+# the PREDEFINED line below. Excluding it keeps the gate meaningful instead
+# of turning it into a demand for @brief on every SFINAE tag specialization.
+EXCLUDE_SYMBOLS        = etcli::detail *::detail::*
 
 # The EXAMPLE_PATH tag can be used to specify one or more files or directories
 # that contain example code fragments that are included (see the \include
@@ -2457,7 +2464,7 @@ ENABLE_PREPROCESSING   = YES
 # The default value is: NO.
 # This tag requires that the tag ENABLE_PREPROCESSING is set to YES.
 
-MACRO_EXPANSION        = NO
+MACRO_EXPANSION        = YES
 
 # If the EXPAND_ONLY_PREDEF and MACRO_EXPANSION tags are both set to YES then
 # the macro expansion is limited to the macros specified with the PREDEFINED and
@@ -2465,7 +2472,7 @@ MACRO_EXPANSION        = NO
 # The default value is: NO.
 # This tag requires that the tag ENABLE_PREPROCESSING is set to YES.
 
-EXPAND_ONLY_PREDEF     = NO
+EXPAND_ONLY_PREDEF     = YES
 
 # If the SEARCH_INCLUDES tag is set to YES, the include files in the
 # INCLUDE_PATH will be searched if a #include is found.
@@ -2498,7 +2505,13 @@ INCLUDE_FILE_PATTERNS  =
 # recursively expanded use the := operator instead of the = operator.
 # This tag requires that the tag ENABLE_PREPROCESSING is set to YES.
 
-PREDEFINED                       = export=
+# etcli: `export` must actually be stripped, and PREDEFINED is inert unless
+# MACRO_EXPANSION is on (set above, with EXPAND_ONLY_PREDEF so only this list
+# expands). Left off, doxygen does not recognize an exported template's
+# declaration and reports "parameters of member X are not documented" for
+# every one of them even though they are fully documented — 135 phantom
+# warnings across this tree, versus 0 with expansion enabled.
+PREDEFINED             = export=
 
 # If the MACRO_EXPANSION and EXPAND_ONLY_PREDEF tags are set to YES then this
 # tag can be used to specify a list of macro names that should be expanded. The

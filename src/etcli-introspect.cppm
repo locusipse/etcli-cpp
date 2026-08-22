@@ -71,7 +71,8 @@ export struct field_info {
 /// specializing it becomes optional rather than mandatory. Consumers should
 /// therefore not treat "I wrote a specialization" as the contract; they
 /// should treat `described<Spec>` as the contract.
-export template <typename Spec> struct describe;
+export template <typename Spec>
+struct describe;
 
 /// @brief Satisfied when `Spec` has a usable description.
 /// @tparam Spec The caller's command/option struct.
@@ -91,7 +92,8 @@ concept described = requires {
 /// `consteval` rather than `constexpr` deliberately: introspection results are
 /// compile-time inputs to code generation, and forbidding a runtime call is
 /// what stops rule 3 above from being violated by accident.
-export template <described Spec> [[nodiscard]] consteval auto fields_of() noexcept -> std::span<field_info const> {
+export template <described Spec>
+[[nodiscard]] consteval auto fields_of() noexcept -> std::span<field_info const> {
   return std::span<field_info const>{describe<Spec>::fields};
 }
 
@@ -103,7 +105,8 @@ export template <described Spec> [[nodiscard]] consteval auto fields_of() noexce
 /// reflection lands: bounds derived from the spec type are exact, so
 /// "capacity exceeded" stops being a reachable outcome for anything the spec
 /// itself determines (ADR 0002).
-export template <described Spec> [[nodiscard]] consteval auto field_count() noexcept -> std::size_t {
+export template <described Spec>
+[[nodiscard]] consteval auto field_count() noexcept -> std::size_t {
   return fields_of<Spec>().size();
 }
 
@@ -126,7 +129,8 @@ export template <described Spec>
 /// @tparam Spec A described spec type.
 /// @param name The identifier to look for.
 /// @return True when a field carries that name.
-export template <described Spec> [[nodiscard]] consteval auto has_field(std::string_view name) noexcept -> bool {
+export template <described Spec>
+[[nodiscard]] consteval auto has_field(std::string_view name) noexcept -> bool {
   return index_of<Spec>(name).has_value();
 }
 
@@ -141,7 +145,8 @@ export template <described Spec> [[nodiscard]] consteval auto has_field(std::str
 /// while descriptions are still written by hand. It survives the reflection
 /// swap as a cheap invariant on derived descriptions rather than becoming
 /// dead code.
-export template <described Spec> [[nodiscard]] consteval auto description_is_well_formed() noexcept -> bool {
+export template <described Spec>
+[[nodiscard]] consteval auto description_is_well_formed() noexcept -> bool {
   auto const fields = fields_of<Spec>();
   for (std::size_t i = 0; i < fields.size(); ++i) {
     if (fields[i].name_.empty() || fields[i].index_ != i) {

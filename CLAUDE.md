@@ -9,8 +9,10 @@
   Homebrew LLVM 22.1.8 + libc++, CMake 4.4 + Ninja, CPM for the one
   dependency (Catch2, tests only). No headers, no runtime allocation, no
   macros in the public surface.
-- **Repo shape:** Scaffold. `docs/roadmap.md` is authoritative for what
-  exists; the parser is being ported from `locumipsum/argpcli`.
+- **Repo shape:** The argpcli port has landed (M1). Declaration, validation,
+  parsing, conversion, actions, and typed results all work; help and error
+  rendering do not exist yet. `docs/roadmap.md` is authoritative for what
+  exists — read it before assuming a capability.
 
 ## Read first
 
@@ -39,7 +41,7 @@
   is `consteval` and stays that way.
 - **Everything spec-shaped is `consteval`; everything argv-shaped is
   `constexpr`.** Keep the parse path constant-evaluable so tests can
-  `static_assert` whole parses — argpcli's 449 `static_assert`s are only
+  `static_assert` whole parses — the suite's 450 `static_assert`s are only
   possible because nothing in that path escapes constant evaluation. Losing
   that is a real regression even when the runtime behavior is unchanged.
 - **One library target.** Module partitions all belong to the `etcli` target
@@ -58,7 +60,7 @@ make lint       # clang-format + clang-tidy + doxygen; needs a BUILT debug tree
 make format     # rewrite in place
 ```
 
-All four gates are green as of the scaffold commit. `make lint` requires a
+All gates are green as of the M1 port commit. `make lint` requires a
 built debug tree, not merely a configured one: clang-tidy needs a compilation
 database with materialized module BMIs.
 
@@ -83,17 +85,26 @@ fails the gate.
 - Warning carve-outs are scoped to the target that needs them and recorded in
   `docs/toolchain-parity.md` § Warning-set carve-outs. Never global.
 
-## Porting from argpcli
+## The seam is not yet load-bearing
+
+Worth knowing before you reason about ADR 0003: the ported declaration API is
+*value*-based (`cmd({...})`, `opt({...})`), while `etcli:introspect` is
+*type*-based. Nothing in the ported code inspects a spec type, so rule 1 is
+currently satisfied by vacuum rather than by design.
+
+Do not read that as "the seam is decorative" and route around it. The next
+substantial step (docs/roadmap.md M1 tail) is a `cmd_from<Spec>()` bridge
+that derives a declaration tree from `fields_of<Spec>()`. Once that exists,
+rule 1 becomes real, and M4 is a swap instead of a rewrite. New code that
+inspects a caller's type directly makes that harder in proportion to how much
+of it there is.
+
+## If you need argpcli again
 
 Source of truth is `locumipsum/argpcli`, branch
 `feat/argpcli-m1-declaration` — not `main`, and not the older in-tree copy at
-`locumipsum/etc/src/argpcli`.
+`locumipsum/etc/src/argpcli`. Its `HANDOFF.md` warns that its roadmap
+checkboxes and CLAUDE.md status paragraph both lag its implementation.
 
-Its `HANDOFF.md` warns that its roadmap checkboxes and CLAUDE.md status
-paragraph both lag the actual implementation. Survey `src/*.cppm` and
-`tests/*.cpp` before trusting any prose about what is done.
-
-The port is not a copy: anything that inspects a spec type must be rebased
-onto the ADR 0003 seam on the way in. Identity rename (`argpcli` -> `etcli`
-across module, namespace, and target) happens as one mechanical pass before
-new work lands on top of it.
+Still unported there and still wanted here: the compile-fail lane
+(`tests/compile_fail/`, 24 cases) and the fuzz lane (`tests/fuzz/`).

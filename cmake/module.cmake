@@ -68,9 +68,19 @@ endfunction()
 # a test binary compiled under weaker warnings than the library is a
 # standing invitation for the library's own headers-free invariants to rot
 # unnoticed.
+#
+# The set is argpcli's, carried over deliberately rather than re-derived: the
+# ported code was written clean under exactly these flags, so anything this
+# set newly complains about after the port is a real difference introduced by
+# C++26 or by clang 22, not pre-existing noise. -Wsign-conversion and
+# -Wold-style-cast in particular earn their keep in a library that does index
+# arithmetic over caller-owned buffers.
 function(etcli_apply_warnings target)
   target_compile_options(${target} PRIVATE
-    $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:-Wall -Wextra -Wpedantic -Wconversion -Wshadow>)
+    $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:
+      -Wall -Wextra -Wpedantic -Wshadow -Wnon-virtual-dtor -Wold-style-cast
+      -Wcast-align -Wunused -Woverloaded-virtual -Wconversion -Wsign-conversion
+      -Wnull-dereference -Wdouble-promotion -Wformat=2 -Wimplicit-fallthrough>)
   if(ETCLI_WARNINGS_AS_ERRORS)
     target_compile_options(${target} PRIVATE
       $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:-Werror>)

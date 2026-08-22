@@ -71,6 +71,57 @@ Deliberate, narrow, and recorded so they are not mistaken for oversights:
 |---|---|---|
 | `-Wno-c2y-extensions` | test binaries only (`cmake/module.cmake`, `etcli_test()`) | Catch2's `TEST_CASE` expands `__COUNTER__`, which clang 22 diagnoses as a C2y extension under `-Wpedantic`. Under warnings-as-errors that makes every `TEST_CASE` a build error. The library itself keeps the full strict set. |
 
+## Installed module packages are not relocatable (CMake 4.4.2)
+
+Measured, not inferred. `cmake --install` correctly ships every module
+interface unit into `lib/etcli/modules/`, but the property file CMake
+generates under `install(EXPORT ... CXX_MODULES_DIRECTORY)` records absolute
+**source-tree** paths with no `_IMPORT_PREFIX` rerooting:
+
+```
+$ grep -o '"etcli:version=[^"]*"' <prefix>/lib/cmake/etcli/modules/target-etcli-Debug.cmake
+"etcli:version=/Users/mn/projects/github/rdrsss/etcli/src/etcli-version.cppm"
+```
+
+A consumer therefore compiles the interface units out of this checkout, and
+the "installed" package breaks if the source tree moves or is deleted. Since
+`install(EXPORT)` packages are documented to be relocatable, this is a defect
+rather than an intended constraint.
+
+Ruled out as causes: `install(TARGETS)` sitting in a different directory scope
+from the target (moving it into `src/CMakeLists.txt` changes nothing), and
+`CXX_MODULES_BMI` being installed alongside (dropping it changes nothing —
+BMIs are no longer installed, on their own merits).
+
+`consumer_check` reports which path mode is in effect on every run rather than
+failing, and says so loudly if the paths ever stop referencing the source
+tree. **Re-check this after any CMake bump**, and if it is fixed, update this
+section and `cmake/install.cmake`. Until then, vendoring etcli from source
+(CPM / `add_subdirectory`) is the reliable consumption path, and the one
+planar will use.
+
+## Doxygen: `export` must be macro-expanded away
+
+`Doxyfile.lint` inherits `PREDEFINED = export=` from planar, which is inert
+unless `MACRO_EXPANSION = YES` — and planar's config leaves that at `NO`.
+With expansion off, doxygen does not recognize an exported template's
+declaration and reports
+
+```
+warning: parameters of member etcli::valid_names are not documented
+warning: return type of member etcli::valid_names is not documented
+```
+
+for functions that are, in fact, fully documented — 135 phantom warnings
+across this tree, versus 0 with `MACRO_EXPANSION = YES` +
+`EXPAND_ONLY_PREDEF = YES`, which etcli sets. Worth checking whether planar's
+own gate is silently weakened by the same inert setting.
+
+Related: `.clang-format` sets `BreakTemplateDeclarations: Yes` for the same
+reason — doxygen 1.18 also fails to associate a doc block with a function
+whose template header shares its line, which etcli's 130-column limit would
+otherwise produce.
+
 ## Doxygen SIGBUS
 
 Doxygen 1.18.0 has a nondeterministic upstream defect that kills the process

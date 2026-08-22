@@ -15,9 +15,26 @@
 #      package with a config file.
 #
 # Path 2 is the one that silently rots, because nothing in a normal build
-# exercises it. argpcli had a standing `consumer-check` test that
-# configured a throwaway project against the installed package; porting
-# that gate is tracked and NOT yet done here (see docs/roadmap.md).
+# exercises it — so it has a standing gate: ctest's `consumer_check`
+# (tests/CMakeLists.txt, scripts/test-consumer.cmake) installs into a
+# throwaway prefix, configures tests/consumer/ against it via
+# find_package(etcli), builds, and runs it on every test run.
+#
+# KNOWN LIMITATION, measured on CMake 4.4.2 (docs/toolchain-parity.md §
+# "Installed module packages are not relocatable"): the module property file
+# CMake generates under CXX_MODULES_DIRECTORY records ABSOLUTE SOURCE-TREE
+# paths for each interface unit, with no `_IMPORT_PREFIX` rerooting — even
+# though the units themselves install correctly into lib/etcli/modules/. A
+# consumer therefore compiles them from THIS source tree, and the package
+# breaks if the source tree moves or is deleted. `install(EXPORT)` packages
+# are documented to be relocatable, so this is a defect rather than an
+# intended constraint; it reproduces regardless of whether install(TARGETS)
+# sits in this scope or in the target's own directory, and regardless of
+# whether BMIs are installed.
+#
+# BMIs are deliberately NOT installed: they are not portable across compiler
+# versions or flags, so shipping them would only invite a consumer to pick up
+# a stale or mismatched one.
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -27,8 +44,7 @@ get_property(_etcli_target GLOBAL PROPERTY ETCLI_LIBRARY_TARGET)
 install(TARGETS ${_etcli_target}
   EXPORT etcliTargets
   ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-  FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_LIBDIR}/etcli/modules"
-  CXX_MODULES_BMI DESTINATION "${CMAKE_INSTALL_LIBDIR}/etcli/bmi")
+  FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_LIBDIR}/etcli/modules")
 
 install(EXPORT etcliTargets
   FILE etcliTargets.cmake

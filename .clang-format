@@ -26,5 +26,15 @@ AlignConsecutiveDeclarations: Consecutive
 AlignConsecutiveMacros: Consecutive
 ReflowComments: true
 CommentPragmas: '^ IWYU pragma:|^!|^:|^@(file|brief|param|return|tparam|note|see|throws|pre|post)'
+# Carried over from argpcli, and load-bearing rather than cosmetic: doxygen
+# 1.18 fails to associate a /** */ block's @param/@return with a function
+# whose template header sits on the SAME line as the declaration, and reports
+# it as "parameters of member X are not documented" even though they are.
+# etcli's 130-column limit (inherited from planar) joins them where argpcli's
+# 100-column limit did not, so without this option the doc-lint gate fails on
+# ~60 correctly-documented templates. It also just reads better in a library
+# this template-heavy.
+BreakTemplateDeclarations: Yes
+
 Standard: Latest
 ...

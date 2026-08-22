@@ -38,7 +38,8 @@ struct undescribed_spec {
 namespace etcli {
 
 /// @brief Hand-written description of the test's sample spec.
-template <> struct describe<sample_spec> {
+template <>
+struct describe<sample_spec> {
   /// @brief Field descriptions, in declaration order.
   static constexpr std::array<field_info, 3> fields{{
       {.name_ = "verbose", .index_ = 0},
@@ -100,7 +101,8 @@ struct unnamed_spec {
 namespace etcli {
 
 /// @brief A description whose indices do not match declaration order.
-template <> struct describe<misindexed_spec> {
+template <>
+struct describe<misindexed_spec> {
   /// @brief Deliberately mis-ordered field descriptions.
   static constexpr std::array<field_info, 2> fields{{
       {.name_ = "a", .index_ = 1},
@@ -109,7 +111,8 @@ template <> struct describe<misindexed_spec> {
 };
 
 /// @brief A description that names the same field twice.
-template <> struct describe<duplicated_spec> {
+template <>
+struct describe<duplicated_spec> {
   /// @brief Deliberately duplicated field names.
   static constexpr std::array<field_info, 2> fields{{
       {.name_ = "a", .index_ = 0},
@@ -118,7 +121,8 @@ template <> struct describe<duplicated_spec> {
 };
 
 /// @brief A description with an empty field name.
-template <> struct describe<unnamed_spec> {
+template <>
+struct describe<unnamed_spec> {
   /// @brief Deliberately empty field name.
   static constexpr std::array<field_info, 1> fields{{
       {.name_ = "", .index_ = 0},

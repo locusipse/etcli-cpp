@@ -9,13 +9,26 @@
 /// not API — re-exported here, and only here, so that the set of names etcli
 /// publishes is readable in one file.
 ///
-/// This is the scaffold seed. It carries the two structural commitments the
-/// library is built around — ADR 0001 (modules only, `import std;` only) and
-/// ADR 0003 (all spec introspection behind one seam) — as working code, so
-/// that the argpcli port lands against a shape that already compiles rather
-/// than defining that shape as it goes.
+/// Partitions are listed in dependency order, which is also roughly the order
+/// a token travels through them: a declaration is validated, input is
+/// adapted, the parser selects a command, the two grammars consume tokens,
+/// errors and state accumulate, and conversions/actions produce the typed
+/// result.
 
 export module etcli;
 
 export import :version;
 export import :introspect;
+
+export import :names;
+export import :declaration;
+export import :validation;
+export import :input;
+export import :parser;
+export import :option_grammar;
+export import :positional_grammar;
+export import :parse_errors;
+export import :parse_state;
+export import :conversion;
+export import :result;
+export import :actions;
