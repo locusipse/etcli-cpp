@@ -21,6 +21,7 @@ etcli_test(unit
     version.t.cpp
     introspect.t.cpp
     derive.t.cpp
+    render.t.cpp
     name_path.t.cpp
     declaration.t.cpp
     input.t.cpp

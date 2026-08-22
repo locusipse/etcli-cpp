@@ -54,8 +54,11 @@ auto main() -> int {
   auto const                      state     = etcli::parse<tree>(arguments);
 
   if (state.failed()) {
-    std::println("consumer: parse failed: category={} token_index={} token={}", static_cast<int>(state.error().category()),
-                 state.error().token_index(), state.error().token());
+    // Diagnostics render into caller storage, like everything else here.
+    std::array<char, 256> message{};
+    etcli::text_sink      sink{message};
+    etcli::render_parse_error(tree, state.error(), sink);
+    std::println("consumer: {}", sink.view());
     return 1;
   }
   if (!state.option_present(0, 0) || state.option_value(0, 1) != "out.bin") {
@@ -67,7 +70,25 @@ auto main() -> int {
     return 1;
   }
 
+  // Help rendering, measured first so the buffer is exactly the size the page
+  // needs — no allocation, and the measurement comes from the same code path
+  // that produces the text.
+  etcli::text_sink measure{std::span<char>{}};
+  auto const       needed = etcli::render_help(tree, 0, measure).required_;
+
+  std::array<char, 512> page{};
+  if (needed > page.size()) {
+    std::println("consumer: help needs {} bytes, buffer holds {}", needed, page.size());
+    return 1;
+  }
+  etcli::text_sink help{page};
+  if (etcli::render_help(tree, 0, help).truncated_) {
+    std::println("consumer: help truncated despite measuring first");
+    return 1;
+  }
+
   std::println("etcli {} — installed package parses a derived tree: verbose={} output={} dry-run={}", etcli::version(),
                state.option_present(0, 0), state.option_value(0, 1), state.option_present(0, 2));
+  std::print("{}", help.view());
   return 0;
 }

@@ -1,0 +1,563 @@
+/// @file etcli-render.cppm
+/// @brief `etcli:render` — help text and parse diagnostics into caller storage.
+///
+/// The last stage of the pipeline, and the one where an allocation-free
+/// library is most often quietly abandoned: rendering is where a `std::string`
+/// return type feels natural and costs nothing visible. ADR 0002 names
+/// "help/diagnostic rendering" explicitly in its scope for exactly that
+/// reason, so everything here writes into a caller-owned `std::span<char>`
+/// through `text_sink` and returns a structured `render_result`.
+///
+/// Two properties follow from that choice, both deliberate:
+///
+///   * **Truncation is reported, never silent.** A sink that runs out keeps
+///     the bytes it could take, sets `truncated_`, and — crucially — goes on
+///     counting what it *would* have needed. Help text that quietly loses its
+///     last three options is worse than no help text, because it looks
+///     correct.
+///   * **Measurement is just rendering into nothing.** Because the sink keeps
+///     counting past its capacity, `render_help` into a zero-length span
+///     returns the exact byte count required, with no allocation and no second
+///     code path that could disagree with the first. A caller who needs an
+///     exact buffer measures, then renders.
+///
+/// Everything is `constexpr` rather than `consteval`: help is normally
+/// rendered at runtime from real argv, but keeping it constant-evaluable means
+/// the tests assert on exact expected output with `static_assert`, which is
+/// how the layout below is actually pinned down.
+
+export module etcli:render;
+
+import :names;
+import :declaration;
+import :parse_errors;
+import std;
+
+namespace etcli {
+
+/// @brief The outcome of a render into caller-owned storage.
+export struct render_result {
+  /// @brief Bytes actually written into the sink.
+  std::size_t size_{};
+
+  /// @brief Bytes the complete output required, whether or not they fit.
+  ///
+  /// Always the full length, so a zero-capacity render is a measurement. When
+  /// `truncated_` is false this equals @ref size_.
+  std::size_t required_{};
+
+  /// @brief Whether the sink ran out before the output was complete.
+  bool truncated_{};
+
+  /// @brief Compare two results field by field.
+  /// @param other The result to compare against.
+  /// @return True when size, requirement, and truncation all match.
+  [[nodiscard]] constexpr auto operator==(render_result const& other) const -> bool = default;
+};
+
+/// @brief A bounded, non-owning character sink over caller storage.
+///
+/// Writes never allocate and never overrun. Past capacity the sink stops
+/// storing but keeps counting, which is what makes `render_result`::required_
+/// a usable buffer size rather than a lower bound.
+export class text_sink {
+public:
+  /// @brief Construct a sink over caller-owned storage.
+  /// @param buffer The destination; may be empty, which makes this a measurer.
+  constexpr explicit text_sink(std::span<char> buffer) : _buffer{buffer} {
+  }
+
+  /// @brief Append text, storing what fits.
+  /// @param text The characters to append.
+  /// @return True when every character was stored.
+  constexpr auto write(std::string_view text) -> bool {
+    auto stored = true;
+    for (char const character : text) {
+      stored = write(character) && stored;
+    }
+    return stored;
+  }
+
+  /// @brief Append one character, if it fits.
+  /// @param character The character to append.
+  /// @return True when the character was stored.
+  constexpr auto write(char character) -> bool {
+    ++_required;
+    if (_size >= _buffer.size()) {
+      _truncated = true;
+      return false;
+    }
+    _buffer[_size++] = character;
+    return true;
+  }
+
+  /// @brief Append the same character several times.
+  /// @param character The character to repeat.
+  /// @param count How many times to append it.
+  /// @return True when every repetition was stored.
+  constexpr auto fill(char character, std::size_t count) -> bool {
+    auto stored = true;
+    for (std::size_t index = 0; index < count; ++index) {
+      stored = write(character) && stored;
+    }
+    return stored;
+  }
+
+  /// @brief View what was actually stored.
+  /// @return A view over the stored prefix, valid while the buffer is.
+  [[nodiscard]] constexpr auto view() const -> std::string_view {
+    return {_buffer.data(), _size};
+  }
+
+  /// @brief The render outcome so far.
+  /// @return Bytes stored, bytes required, and whether truncation occurred.
+  [[nodiscard]] constexpr auto result() const -> render_result {
+    return {.size_ = _size, .required_ = _required, .truncated_ = _truncated};
+  }
+
+  /// @brief Whether the sink has run out of storage.
+  /// @return True once any write was dropped.
+  [[nodiscard]] constexpr auto truncated() const -> bool {
+    return _truncated;
+  }
+
+private:
+  std::span<char> _buffer;
+  std::size_t     _size{};
+  std::size_t     _required{};
+  bool            _truncated{};
+};
+
+namespace detail {
+
+/// @brief The operand placeholder shown for a value-bearing argument.
+/// @param value The value category.
+/// @return A metavariable such as `int`, or an empty view for a boolean flag.
+///
+/// A boolean takes no operand, so it gets no placeholder; anything else shows
+/// what it expects. The names are the ones a reader of a command line already
+/// knows, not the library's enumerator spellings.
+constexpr auto value_placeholder(value_kind value) -> std::string_view {
+  switch (value) {
+  case value_kind::boolean:
+    return {};
+  case value_kind::signed_integer:
+    return "int";
+  case value_kind::unsigned_integer:
+    return "uint";
+  case value_kind::floating:
+    return "float";
+  case value_kind::text:
+    return "text";
+  case value_kind::choice:
+    return "choice";
+  }
+  return {};
+}
+
+/// @brief Render an option's operand, spelling out a choice set when declared.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param option The option being rendered.
+/// @param sink The destination.
+///
+/// A declared choice set is rendered as its candidates (`<json|text>`) rather
+/// than as the word "choice": the closed set is the single most useful thing
+/// help text can tell someone about that option, and it is already in the
+/// declaration.
+template <capacities Caps>
+constexpr auto write_operand(option_node<Caps> const& option, text_sink& sink) -> void {
+  if (option.value_ == value_kind::boolean) {
+    return;
+  }
+  sink.write(" <");
+  if (option.completion_.kind_ == completion_kind::choices && option.completion_.candidates_.size() > 0) {
+    for (std::size_t index = 0; index < option.completion_.candidates_.size(); ++index) {
+      if (index > 0) {
+        sink.write('|');
+      }
+      sink.write(option.completion_.candidates_.items_.at(index).view());
+    }
+  } else {
+    sink.write(value_placeholder(option.value_));
+  }
+  sink.write('>');
+}
+
+/// @brief Measure the label column width an option would occupy.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param option The option to measure.
+/// @return The rendered label width, in characters.
+///
+/// Measured by rendering into a zero-length sink rather than by a parallel
+/// arithmetic formula. A formula would be faster and would drift: every change
+/// to the label layout would have to be mirrored here, and a mismatch shows up
+/// only as subtly ragged columns that no test asserts on.
+template <capacities Caps>
+constexpr auto option_label_width(option_node<Caps> const& option) -> std::size_t;
+
+/// @brief Render one option's label (`-v, --verbose <text>`).
+/// @tparam Caps Capacity profile of the declaration.
+/// @param option The option to render.
+/// @param sink The destination.
+template <capacities Caps>
+constexpr auto write_option_label(option_node<Caps> const& option, text_sink& sink) -> void {
+  if (option.short_name_ != no_short_name) {
+    sink.write('-');
+    sink.write(option.short_name_);
+    sink.write(", ");
+  } else {
+    // Four spaces so long-only options line up with the ones that have a short
+    // form, instead of starting two characters to their left.
+    sink.fill(' ', 4);
+  }
+  sink.write(option.long_name_.view());
+  write_operand(option, sink);
+}
+
+template <capacities Caps>
+constexpr auto option_label_width(option_node<Caps> const& option) -> std::size_t {
+  text_sink measure{std::span<char>{}};
+  write_option_label(option, measure);
+  return measure.result().required_;
+}
+
+/// @brief Whether a declaration appears in generated surfaces.
+/// @param where The declared visibility.
+/// @return True unless the declaration is hidden.
+constexpr auto shown(visibility where) -> bool {
+  return where != visibility::hidden;
+}
+
+/// @brief Walk from a command up to the root, collecting indices.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree.
+/// @param command Pre-order index of the command.
+/// @param path Destination for the root-first index path.
+/// @return The number of indices written.
+///
+/// Bounded by the tree's own node capacity, so no allocation and no unbounded
+/// recursion: a malformed parent chain cannot spin here.
+template <capacities Caps>
+constexpr auto collect_path(command_tree<Caps> const& tree, std::size_t command, std::array<std::size_t, Caps.max_nodes_>& path)
+    -> std::size_t {
+  std::size_t depth = 0;
+  for (std::size_t node = command; node != npos && depth < Caps.max_nodes_; node = tree.nodes_.at(node).parent_) {
+    path.at(depth++) = node;
+  }
+  // Collected leaf-first; reverse in place so callers read it root-first.
+  for (std::size_t index = 0; index * 2 + 1 < depth; ++index) {
+    auto const mirror  = depth - 1 - index;
+    auto const carried = path.at(index);
+    path.at(index)     = path.at(mirror);
+    path.at(mirror)    = carried;
+  }
+  return depth;
+}
+
+/// @brief The name of the positional a missing-argument failure concerns.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree the parse ran against.
+/// @param error The failure being described.
+/// @return The positional's name, or an empty view when it cannot be resolved.
+template <capacities Caps>
+constexpr auto missing_positional_name(command_tree<Caps> const& tree, parse_error const& error) -> std::string_view {
+  if (error.command_index_ >= tree.count_ || error.positional_index_ == npos) {
+    return {};
+  }
+  auto const& node = tree.nodes_.at(error.command_index_);
+  if (error.positional_index_ >= node.positional_count_) {
+    return {};
+  }
+  return node.positionals_.at(error.positional_index_).name_.view();
+}
+
+} // namespace detail
+
+/// @brief Render the usage line for one command.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree.
+/// @param command Pre-order index of the command to describe.
+/// @param sink The destination.
+/// @return What was written, what was required, and whether it truncated.
+///
+/// The command is named by its full path from the root (`tool copy`, not
+/// `copy`), because a usage line is something a reader retypes.
+export template <capacities Caps>
+constexpr auto render_usage(command_tree<Caps> const& tree, std::size_t command, text_sink& sink) -> render_result {
+  if (command >= tree.count_) {
+    return sink.result();
+  }
+  auto const& node = tree.nodes_.at(command);
+
+  sink.write("Usage: ");
+
+  std::array<std::size_t, Caps.max_nodes_> path{};
+  auto const                               depth = detail::collect_path(tree, command, path);
+  for (std::size_t index = 0; index < depth; ++index) {
+    if (index > 0) {
+      sink.write(' ');
+    }
+    sink.write(tree.nodes_.at(path.at(index)).name_.view());
+  }
+
+  auto shown_options = std::size_t{0};
+  for (std::size_t index = 0; index < node.option_count_; ++index) {
+    if (detail::shown(node.options_.at(index).visibility_)) {
+      ++shown_options;
+    }
+  }
+  if (shown_options > 0) {
+    sink.write(" [OPTIONS]");
+  }
+
+  for (std::size_t index = 0; index < node.positional_count_; ++index) {
+    auto const& positional = node.positionals_.at(index);
+    // Required positionals are angle-bracketed, optional ones square-bracketed
+    // — the convention every command-line reader already knows.
+    sink.write(positional.required_ ? " <" : " [");
+    sink.write(positional.name_.view());
+    if (positional.maximum_count_ > 1) {
+      sink.write("...");
+    }
+    sink.write(positional.required_ ? '>' : ']');
+  }
+
+  // A command with children accepts one, and the reader needs to know that
+  // even though the children are listed further down.
+  for (std::size_t index = 0; index < tree.count_; ++index) {
+    if (tree.nodes_.at(index).parent_ == command) {
+      sink.write(" <command>");
+      break;
+    }
+  }
+
+  return sink.result();
+}
+
+/// @brief Render complete help text for one command.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree.
+/// @param command Pre-order index of the command to describe.
+/// @param sink The destination.
+/// @return What was written, what was required, and whether it truncated.
+///
+/// Sections are emitted only when they have content, so a bare command does
+/// not render a page of empty headings. Options inherited from ancestors get
+/// their own section rather than being merged into the local list: the parser
+/// genuinely accepts them here, so omitting them would be a lie, but listing
+/// them as though they were declared on this command would be a different one.
+export template <capacities Caps>
+constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, text_sink& sink) -> render_result {
+  if (command >= tree.count_) {
+    return sink.result();
+  }
+  auto const& node = tree.nodes_.at(command);
+
+  if (!node.summary_.empty()) {
+    sink.write(node.summary_.view());
+    sink.write("\n\n");
+  }
+
+  render_usage(tree, command, sink);
+  sink.write('\n');
+
+  if (!node.description_.empty()) {
+    sink.write('\n');
+    sink.write(node.description_.view());
+    sink.write('\n');
+  }
+
+  // One column width for every label in this render, so the sections align
+  // with each other rather than each aligning only internally.
+  std::size_t width = 0;
+  auto const  widen = [&width](std::size_t candidate) {
+    if (candidate > width) {
+      width = candidate;
+    }
+  };
+  for (std::size_t index = 0; index < node.option_count_; ++index) {
+    if (detail::shown(node.options_.at(index).visibility_)) {
+      widen(detail::option_label_width(node.options_.at(index)));
+    }
+  }
+  for (std::size_t ancestor = node.parent_; ancestor != npos; ancestor = tree.nodes_.at(ancestor).parent_) {
+    auto const& parent = tree.nodes_.at(ancestor);
+    for (std::size_t index = 0; index < parent.option_count_; ++index) {
+      if (detail::shown(parent.options_.at(index).visibility_)) {
+        widen(detail::option_label_width(parent.options_.at(index)));
+      }
+    }
+  }
+  for (std::size_t index = 0; index < node.positional_count_; ++index) {
+    widen(node.positionals_.at(index).name_.size());
+  }
+  for (std::size_t index = 0; index < tree.count_; ++index) {
+    if (tree.nodes_.at(index).parent_ == command) {
+      widen(tree.nodes_.at(index).name_.size());
+    }
+  }
+
+  // Padding is emitted only when something follows it. A description-less entry
+  // ends at its label instead of trailing spaces to a column nobody can see —
+  // which matters more than it sounds: a derived tree has no descriptions at
+  // all, so every line of its help would otherwise carry invisible trailing
+  // whitespace.
+  auto const write_padded = [&sink, width](std::size_t used, std::string_view description, visibility where) {
+    auto const deprecated = where == visibility::deprecated;
+    if (description.empty() && !deprecated) {
+      return;
+    }
+    // Always at least two spaces, so an over-wide label pushes its description
+    // right rather than colliding with it.
+    sink.fill(' ', used < width ? width - used + 2 : 2);
+    sink.write(description);
+    if (deprecated) {
+      if (!description.empty()) {
+        sink.write(' ');
+      }
+      sink.write("(deprecated)");
+    }
+  };
+
+  if (node.positional_count_ > 0) {
+    sink.write("\nArguments:\n");
+    for (std::size_t index = 0; index < node.positional_count_; ++index) {
+      auto const& positional = node.positionals_.at(index);
+      sink.write("  ");
+      sink.write(positional.name_.view());
+      write_padded(positional.name_.size(), positional.description_.view(), visibility::visible);
+      sink.write('\n');
+    }
+  }
+
+  if (std::ranges::any_of(std::views::iota(std::size_t{0}, node.option_count_),
+                          [&node](std::size_t index) { return detail::shown(node.options_.at(index).visibility_); })) {
+    sink.write("\nOptions:\n");
+    for (std::size_t index = 0; index < node.option_count_; ++index) {
+      auto const& option = node.options_.at(index);
+      if (!detail::shown(option.visibility_)) {
+        continue;
+      }
+      sink.write("  ");
+      detail::write_option_label(option, sink);
+      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_);
+      sink.write('\n');
+    }
+  }
+
+  // Ancestors are walked leaf-first here; the nearest enclosing command's
+  // options are the ones a reader is most likely to be looking for.
+  auto wrote_global_heading = false;
+  for (std::size_t ancestor = node.parent_; ancestor != npos; ancestor = tree.nodes_.at(ancestor).parent_) {
+    auto const& parent = tree.nodes_.at(ancestor);
+    for (std::size_t index = 0; index < parent.option_count_; ++index) {
+      auto const& option = parent.options_.at(index);
+      if (!detail::shown(option.visibility_)) {
+        continue;
+      }
+      if (!wrote_global_heading) {
+        sink.write("\nGlobal options:\n");
+        wrote_global_heading = true;
+      }
+      sink.write("  ");
+      detail::write_option_label(option, sink);
+      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_);
+      sink.write('\n');
+    }
+  }
+
+  auto wrote_commands_heading = false;
+  for (std::size_t index = 0; index < tree.count_; ++index) {
+    auto const& child = tree.nodes_.at(index);
+    if (child.parent_ != command) {
+      continue;
+    }
+    if (!wrote_commands_heading) {
+      sink.write("\nCommands:\n");
+      wrote_commands_heading = true;
+    }
+    sink.write("  ");
+    sink.write(child.name_.view());
+    write_padded(child.name_.size(), child.summary_.view(), visibility::visible);
+    sink.write('\n');
+  }
+
+  return sink.result();
+}
+
+/// @brief The one-line explanation of a parse-failure category.
+/// @param category The failure category.
+/// @return A lowercase phrase, with no trailing punctuation and no context.
+///
+/// Exported on its own because a caller may want the phrase without etcli's
+/// surrounding layout — and because keeping it total over the enumeration
+/// means a new category is a compile error here rather than a silently empty
+/// diagnostic.
+export constexpr auto parse_error_text(parse_error_category category) -> std::string_view {
+  switch (category) {
+  case parse_error_category::none:
+    return {};
+  case parse_error_category::unknown_command:
+    return "unrecognized command";
+  case parse_error_category::unknown_long_option:
+    return "unrecognized option";
+  case parse_error_category::unknown_short_option:
+    return "unrecognized short option";
+  case parse_error_category::missing_option_value:
+    return "option requires a value";
+  case parse_error_category::unexpected_option_value:
+    return "option takes no value";
+  case parse_error_category::missing_required_positional:
+    return "missing required argument";
+  case parse_error_category::too_many_positionals:
+    return "unexpected extra argument";
+  case parse_error_category::capacity_exceeded:
+    return "too many occurrences";
+  }
+  return {};
+}
+
+/// @brief Render a parse failure as a diagnostic line.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree the parse ran against.
+/// @param error The failure to describe.
+/// @param sink The destination.
+/// @return What was written, what was required, and whether it truncated.
+///
+/// Renders nothing at all for `parse_error_category::none`, so a caller can
+/// call this unconditionally after a parse and print only what comes back.
+///
+/// The line names the offending token when there is one, and the missing
+/// declaration when there is not — a missing required positional has no token
+/// to quote, and quoting the empty string there would be worse than saying
+/// which argument is absent.
+export template <capacities Caps>
+constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error const& error, text_sink& sink) -> render_result {
+  if (error.category_ == parse_error_category::none) {
+    return sink.result();
+  }
+
+  sink.write("error: ");
+  sink.write(parse_error_text(error.category_));
+
+  if (error.category_ == parse_error_category::unknown_short_option && error.short_name_ != no_short_name) {
+    sink.write(" '-");
+    sink.write(error.short_name_);
+    sink.write('\'');
+  } else if (error.category_ == parse_error_category::missing_required_positional) {
+    auto const name = detail::missing_positional_name(tree, error);
+    if (!name.empty()) {
+      sink.write(" <");
+      sink.write(name);
+      sink.write('>');
+    }
+  } else if (!error.token_.empty()) {
+    sink.write(" '");
+    sink.write(error.token_);
+    sink.write('\'');
+  }
+
+  return sink.result();
+}
+
+} // namespace etcli

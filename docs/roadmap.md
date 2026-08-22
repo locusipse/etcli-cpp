@@ -1,13 +1,13 @@
 # Roadmap
 
-Current state: **M1 complete, including the introspection bridge.** The
-library declares command trees — by hand or derived from a plain struct —
-validates them at compile time, parses argv, converts values, applies actions,
-and derives typed results. 123 tests green on debug, asan, and release; lint
-clean.
+Current state: **feature-complete for a first consumer.** The library declares
+command trees — by hand or derived from a plain struct — validates them at
+compile time, parses argv, converts values, applies actions, derives typed
+results, and renders help and diagnostics into caller-owned storage. 137 tests
+green on debug, asan, and release; lint clean.
 
-Not yet here: help/diagnostic rendering, the compile-fail lane, fuzzing, and
-reflection itself. See M2 onward.
+Not yet here: the compile-fail lane, fuzzing, and reflection itself. See M2
+onward.
 
 ## M0 — Scaffold (complete)
 
@@ -60,8 +60,8 @@ Port-time changes worth knowing about:
 Still owed from argpcli's own roadmap — these were never implemented there
 either, so they are new work, not port work:
 
-- [ ] Help text rendering into caller-owned storage
-- [ ] Parse-error diagnostic rendering
+- [x] Help text rendering into caller-owned storage (`etcli:render`)
+- [x] Parse-error diagnostic rendering
 - [x] `etcli:introspect` wired to the declaration layer via `etcli:derive`
       (`cmd_from<Spec>()`), with `static_assert(derived == handwritten)` as
       the fidelity proof and ADR 0003 rule 2 enforced at configure time. M4

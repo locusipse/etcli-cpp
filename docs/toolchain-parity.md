@@ -122,6 +122,27 @@ reason — doxygen 1.18 also fails to associate a doc block with a function
 whose template header shares its line, which etcli's 130-column limit would
 otherwise produce.
 
+## clang-tidy 22.1.8 segfaults on some nested member access
+
+Encountered while adding `etcli:render`: `clang-tidy` crashed deterministically
+(exit 139, three runs out of three) on any TU that instantiated
+`render_parse_error`, while `clang++` compiled the same TU cleanly under
+`-Werror`. Narrowed by bisection to the function itself rather than to the
+test, to instantiation rather than to constant evaluation, and to that one
+function rather than to the partition.
+
+The trigger was not isolated to a precise language construct; what fixed it was
+hoisting a three-level nested member access (`tree.nodes_.at(...)` guarded by
+two `if`s, reaching `positionals_.at(...).name_.view()`) out into a named
+`detail::missing_positional_name()` helper. That is a better shape anyway — the
+nesting had a meaning worth naming — so it stands on its own merits rather than
+as a workaround, but the reason it was written that way is recorded here.
+
+If `make lint` ever dies with a signal inside clang-tidy rather than reporting
+a finding, suspect this class of thing before suspecting your code: a
+clang-tidy crash is not a lint failure, and the two look nothing alike in the
+output.
+
 ## Doxygen SIGBUS
 
 Doxygen 1.18.0 has a nondeterministic upstream defect that kills the process

@@ -3,13 +3,11 @@
 A C++26 modules-only, allocation-free library for declaring a command tree
 and parsing arguments against it.
 
-> **Status: parsing works; rendering does not.** The port from
-> [`locumipsum/argpcli`](https://github.com/locumipsum/argpcli) has landed —
-> command trees, compile-time validation, argv parsing, conversions, actions,
-> and typed results — along with the derivation bridge below. 123 tests green
-> on debug/asan/release. Help and error *rendering* are not implemented (they
-> were never implemented upstream either). See
-> [docs/roadmap.md](docs/roadmap.md) for exactly what is and is not here.
+> **Status: feature-complete for a first consumer.** Command trees (written or
+> derived), compile-time validation, argv parsing, conversions, actions, typed
+> results, and help/diagnostic rendering all work. 137 tests green on
+> debug/asan/release. Still open: the compile-fail lane, fuzzing, and
+> reflection itself. See [docs/roadmap.md](docs/roadmap.md).
 
 ## What it is for
 
@@ -53,6 +51,17 @@ constexpr auto tree = etcli::cmd_from<opts>("tool", "Does a thing");
 static_assert(etcli::valid(tree));
 
 auto state = etcli::parse<tree>(etcli::borrowed_arguments::from_process(argc, argv));
+
+// Help and diagnostics render into storage you own. Measure by rendering into
+// nothing, then render for real — same code path, so the two cannot disagree.
+etcli::text_sink measure{std::span<char>{}};
+auto const       needed = etcli::render_help(tree, 0, measure).required_;
+
+std::array<char, 1024> page{};
+etcli::text_sink       help{page};
+if (!etcli::render_help(tree, 0, help).truncated_) {
+  std::print("{}", help.view());
+}
 ```
 
 The derived tree is not a parallel representation — it is
@@ -73,7 +82,7 @@ change.
 | | |
 |---|---|
 | **[Modules only](docs/adr/0001-modules-only.md)** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
-| **[Allocation-free](docs/adr/0002-allocation-free-runtime.md)** | Parsing, conversion, results, errors, and rendering allocate nothing. Backed by an instrumented allocator that aborts at the offending call. |
+| **[Allocation-free](docs/adr/0002-allocation-free-runtime.md)** | Parsing, conversion, results, errors, and help rendering allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
 | **[One introspection seam](docs/adr/0003-reflection-seam.md)** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
 
 ## Requirements

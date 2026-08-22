@@ -9,10 +9,11 @@
   Homebrew LLVM 22.1.8 + libc++, CMake 4.4 + Ninja, CPM for the one
   dependency (Catch2, tests only). No headers, no runtime allocation, no
   macros in the public surface.
-- **Repo shape:** The argpcli port has landed (M1). Declaration, validation,
-  parsing, conversion, actions, and typed results all work; help and error
-  rendering do not exist yet. `docs/roadmap.md` is authoritative for what
-  exists — read it before assuming a capability.
+- **Repo shape:** Feature-complete for a first consumer. Declaration (written
+  or derived from a struct), validation, parsing, conversion, actions, typed
+  results, and help/diagnostic rendering all work. Still open: the
+  compile-fail lane, fuzzing, and reflection itself. `docs/roadmap.md` is
+  authoritative — read it before assuming a capability.
 
 ## Read first
 
@@ -33,7 +34,15 @@
 - **No dynamic allocation** in parsing, conversion, results, errors,
   rendering, or dispatch. Capacity exhaustion is a structured error or a
   compile error, never silent truncation, never a heap fallback. New runtime
-  paths arrive with allocation-guard coverage in the same change.
+  paths arrive with allocation-guard coverage in the same change. Rendering is
+  where this is easiest to abandon by accident — anything that returns text
+  writes into a caller's `span<char>` via `text_sink` and reports truncation,
+  never returns an owning string.
+- **Help layout is asserted exactly.** `render.t.cpp` compares whole pages
+  under `static_assert`. Changing spacing, section order, or wording is
+  supposed to fail the build and be re-approved by editing an expectation —
+  help text is a user interface, and a test that only checked "contains
+  --verbose" would let it rot while staying green.
 - **Introspection only through `etcli:introspect`.** No parser, validator,
   renderer, or result type may inspect a spec type directly — they consume
   `field_info`. Nothing outside the seam names `describe`. Constrain on the
