@@ -317,6 +317,40 @@ constexpr auto missing_positional_name(command_tree<Caps> const& tree, parse_err
   return node.positionals_.at(error.positional_index_).name_.view();
 }
 
+/// @brief The canonical long name of the option a failure concerns.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree the parse ran against.
+/// @param error The failure being described.
+/// @return The option's long name, or an empty view when it cannot be resolved.
+template <capacities Caps>
+constexpr auto failing_option_name(command_tree<Caps> const& tree, parse_error const& error) -> std::string_view {
+  if (error.command_index_ >= tree.count_ || error.option_index_ == npos) {
+    return {};
+  }
+  auto const& node = tree.nodes_.at(error.command_index_);
+  if (error.option_index_ >= node.option_count_) {
+    return {};
+  }
+  return node.options_.at(error.option_index_).long_name_.view();
+}
+
+/// @brief The constraint group a failure concerns.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree the parse ran against.
+/// @param error The failure being described.
+/// @return A pointer to the group, or null when it cannot be resolved.
+template <capacities Caps>
+constexpr auto failing_constraint(command_tree<Caps> const& tree, parse_error const& error) -> constraint_node<Caps> const* {
+  if (error.command_index_ >= tree.count_ || error.constraint_index_ == npos) {
+    return nullptr;
+  }
+  auto const& node = tree.nodes_.at(error.command_index_);
+  if (error.constraint_index_ >= node.constraint_count_) {
+    return nullptr;
+  }
+  return &node.constraints_.at(error.constraint_index_);
+}
+
 } // namespace detail
 
 /// @brief Render the usage line for one command.
@@ -448,17 +482,33 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
   // which matters more than it sounds: a derived tree has no descriptions at
   // all, so every line of its help would otherwise carry invisible trailing
   // whitespace.
-  auto const write_padded = [&sink, width](std::size_t used, std::string_view description, visibility where) {
+  // `required` is annotated rather than encoded in the label because an option's
+  // label already carries its spelling and value placeholder; a reader looking
+  // for what they must supply reads the annotation column, the same one
+  // `(deprecated)` uses. Positionals need no equivalent — usage already
+  // distinguishes them with `<>` versus `[]`.
+  auto const write_padded = [&sink, width](std::size_t used, std::string_view description, visibility where,
+                                           bool required = false) {
     auto const deprecated = where == visibility::deprecated;
-    if (description.empty() && !deprecated) {
+    if (description.empty() && !deprecated && !required) {
       return;
     }
     // Always at least two spaces, so an over-wide label pushes its description
     // right rather than colliding with it.
     sink.fill(' ', used < width ? width - used + 2 : 2);
     sink.write(description);
+    auto written = !description.empty();
+    // Requiredness before lifecycle: whether a reader must supply the option is
+    // the fact that changes what they type.
+    if (required) {
+      if (written) {
+        sink.write(' ');
+      }
+      sink.write("(required)");
+      written = true;
+    }
     if (deprecated) {
-      if (!description.empty()) {
+      if (written) {
         sink.write(' ');
       }
       sink.write("(deprecated)");
@@ -486,7 +536,7 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       }
       sink.write("  ");
       detail::write_option_label(option, sink);
-      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_);
+      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_);
       sink.write('\n');
     }
   }
@@ -507,7 +557,7 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       }
       sink.write("  ");
       detail::write_option_label(option, sink);
-      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_);
+      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_);
       sink.write('\n');
     }
   }
@@ -579,6 +629,10 @@ export constexpr auto parse_error_text(parse_error_category category) -> std::st
     return "unexpected extra argument";
   case parse_error_category::capacity_exceeded:
     return "too many occurrences";
+  case parse_error_category::missing_required_option:
+    return "missing required option";
+  case parse_error_category::constraint_violated:
+    return "constraint not satisfied";
   }
   return {};
 }
@@ -616,6 +670,30 @@ constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error co
       sink.write(" <");
       sink.write(name);
       sink.write('>');
+    }
+  } else if (error.category_ == parse_error_category::missing_required_option) {
+    auto const name = detail::failing_option_name(tree, error);
+    if (!name.empty()) {
+      sink.write(" '");
+      sink.write(name);
+      sink.write('\'');
+    }
+  } else if (error.category_ == parse_error_category::constraint_violated) {
+    // The group is restated in full rather than named, because a group's name
+    // is optional and a reader who has not read the help has no way to look one
+    // up. Naming it too, when it has a name, keeps the diagnostic and the
+    // Constraints section of help talking about the same thing.
+    if (auto const* group = detail::failing_constraint(tree, error); group != nullptr) {
+      sink.write(": ");
+      if (!group->name_.empty()) {
+        sink.write(group->name_.view());
+        sink.write(": ");
+      }
+      sink.write(detail::constraint_phrase(group->kind_));
+      for (std::size_t member = 0; member < group->members_.size(); ++member) {
+        sink.write(member == 0 ? " " : ", ");
+        sink.write(group->members_[member].view());
+      }
     }
   } else if (!error.token_.empty()) {
     sink.write(" '");

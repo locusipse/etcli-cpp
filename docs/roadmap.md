@@ -1,13 +1,17 @@
 # Roadmap
 
-Current state: **feature-complete for a first consumer.** The library declares
-command trees — by hand or derived from a plain struct — validates them at
-compile time, parses argv, converts values, applies actions, derives typed
-results, and renders help and diagnostics into caller-owned storage. 167 tests
-green on debug, asan, and release; lint clean.
+Current state: **the declaration and parse halves are complete; the result half
+is not.** The library declares command trees — by hand or derived from a plain
+struct — validates them at compile time, parses argv, enforces required options
+and constraint groups, converts option values, applies option actions, derives
+the typed result *type*, and renders help and diagnostics into caller-owned
+storage. 176 tests green on debug, asan, and release; lint clean.
 
-Not yet here: reflection itself, and integration into a real consumer. See M3
-onward.
+Not yet here: populating a typed result (nothing constructs a `command_result`),
+converting positionals, applying declared defaults, reflection itself, and
+integration into a real consumer. See M2.5 onward, and read M2.5 before
+believing a capability exists — the earlier milestones describe what was built,
+not everything a consumer needs.
 
 ## M0 — Scaffold (complete)
 
@@ -61,9 +65,9 @@ Still owed from argpcli's own roadmap — these were never implemented there
 either, so they are new work, not port work:
 
 - [x] Help text rendering into caller-owned storage (`etcli:render`), including
-      option and command aliases and declared constraint groups — all three are
-      enforced by the parser, so help omitting them meant the declaration and
-      the documentation disagreeing
+      option and command aliases, declared constraint groups, and required
+      options — all four are enforced by the parser, so help omitting them meant
+      the declaration and the documentation disagreeing
 - [x] Parse-error diagnostic rendering
 - [x] `etcli:introspect` wired to the declaration layer via `etcli:derive`
       (`cmd_from<Spec>()`), with `static_assert(derived == handwritten)` as
@@ -80,6 +84,51 @@ either, so they are new work, not port work:
       default on Clang, with a deterministic seed-corpus ctest and a
       `fuzz-smoke` target for exploratory runs. First campaign: 4,000,000
       executions under ASan+UBSan, zero findings.
+
+## M2.5 — Parse postconditions (partial)
+
+A review found that three pieces of declaration vocabulary were authored,
+validated, and then ignored at parse time. A caller could state something in a
+declaration and have the parser silently disagree — the worst failure mode this
+library has, because nothing reports it.
+
+Two are fixed:
+
+- [x] **Required options are enforced.** `option_node::required_` was declared,
+      derivable from `field_info::required_`, rendered in help, and checked by
+      nothing: a required option could be omitted and the parse succeeded.
+      `parse` now reports `missing_required_option` over the selected command
+      and its ancestors (an inherited option is recognized at a descendant, so
+      it is owed there), and help annotates the option `(required)`.
+- [x] **Constraint groups are enforced.** `constraint_node` was validated for
+      well-formedness at declaration time and never evaluated against a parse,
+      so `render.cppm`'s claim that constraints "are enforced by the library"
+      was false. `parse` now reports `constraint_violated` for an unsatisfied
+      `mutual_exclusion`, `at_least_one`, or `exactly_one` group.
+
+Both are postconditions rather than stage failures: neither is decidable
+mid-stream, so both run after the positional stage and rank below every syntax
+error. Both stayed `constexpr`, so `required_constraints.t.cpp` asserts whole
+parses under `static_assert`.
+
+Still open, and the reason this milestone is *partial* — the same class of
+declared-but-inert vocabulary, plus the layer that would consume it:
+
+- [ ] **`option_node::default_value_` is inert.** Stored and coherence-checked,
+      never applied to a result and never printed in help.
+- [ ] **Positionals have no conversion path.** `positional_result_type` is
+      exported but no `convert_positional` exists; a declared
+      `value_kind::signed_integer` positional is only ever a `string_view`.
+- [ ] **`command_result` has no producer.** Every use in the tree is
+      `std::same_as` or `tuple_size_v`; nothing constructs one. The round trip
+      *spec struct -> tree -> parse -> spec struct* does not close, which is why
+      `tests/consumer/main.cpp` reads `state.option_present(0, 0)` by hand
+      instead of reading its own `tool_options`.
+
+These three were assigned to "Milestone-3 tasks" in comments in `:actions` and
+`:result`, and then M3 was rewritten into planar integration — so they fell
+between milestones rather than being dropped deliberately. They are the
+remaining library work; M3 and M4 are integration and toolchain.
 
 ## M3 — Planar integration
 

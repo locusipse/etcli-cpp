@@ -221,6 +221,8 @@ constexpr auto is_capacity_category(etcli::parse_error_category category) -> boo
   case etcli::parse_error_category::unexpected_option_value:
   case etcli::parse_error_category::missing_required_positional:
   case etcli::parse_error_category::too_many_positionals:
+  case etcli::parse_error_category::missing_required_option:
+  case etcli::parse_error_category::constraint_violated:
     return false;
   case etcli::parse_error_category::capacity_exceeded:
     return true;

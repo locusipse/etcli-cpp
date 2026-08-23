@@ -163,12 +163,17 @@ void operator delete[](void* memory, std::align_val_t, std::nothrow_t const&) no
 //                             and the advanced-tier profile case; failure: the
 //                             composed-fold case.
 //
-// PARSE-ERROR CATEGORIES (all nine of parse_error_category) each produced under
+// PARSE-ERROR CATEGORIES (all eleven of parse_error_category) each produced under
 // the guard: none ("...compose...", empty-attached-value, and every success case);
 // unknown_command, unknown_long_option, unknown_short_option, missing_option_value,
 // unexpected_option_value, missing_required_positional, too_many_positionals,
 // capacity_exceeded (the parse-error matrix, and re-driven through parse in the
-// composed-fold case).
+// composed-fold case); missing_required_option and constraint_violated (the
+// postcondition case, which also renders both diagnostics under the guard).
+//
+// The last two are not stage failures and have no adapter to exercise: they are
+// checked after the stream is consumed, so they are reachable only through
+// `parse`, which is how the postcondition case drives them.
 //
 // OPTION TOKEN FORMS each parsed under the guard: long flag (--verbose), long
 // attached value (--output=out.bin), long empty attached value (--output=, the
@@ -612,6 +617,83 @@ TEST_CASE("the full command-option-positional walk does not allocate", "[allocat
   REQUIRE(positional_count == 4);  // source, dest, and two variadic extras
   REQUIRE_FALSE(errored);
   REQUIRE(exhausted);
+}
+
+TEST_CASE("required-option and constraint postconditions do not allocate",
+          "[allocation][parser][parse-state][required][constraints]") {
+  // The two postcondition walks are the only parse work that runs after the
+  // token stream is exhausted, and both scan the occurrence store against the
+  // declaration over the command's whole ancestry. Neither may reach for
+  // scratch storage to do it: the ancestry walk is a bounded index cursor and
+  // the member lookup is a nested scan over fixed-capacity arrays.
+  //
+  // Both the failing and the satisfied path are exercised, because building the
+  // failure is where a `std::string` for the option or group name would be the
+  // natural mistake — and the rendered diagnostic goes into caller storage here
+  // too, so the whole detect-then-report round trip is inside the guard.
+  static constexpr auto tree = etcli::cmd({
+      .name_    = "tool",
+      .summary_ = "Allocation-guard postcondition tree",
+      .options_ = etcli::options(
+          etcli::opt({.long_name_ = "--config",
+                      .value_     = etcli::value_kind::text,
+                      .action_    = etcli::option_action::set,
+                      .required_  = true}),
+          etcli::opt({.long_name_ = "--json", .value_ = etcli::value_kind::boolean, .action_ = etcli::option_action::set_true}),
+          etcli::opt({.long_name_ = "--text", .value_ = etcli::value_kind::boolean, .action_ = etcli::option_action::set_true})),
+      .constraints_ = etcli::constraints(etcli::constraint({.kind_    = etcli::constraint_kind::mutual_exclusion,
+                                                            .name_    = "format",
+                                                            .members_ = etcli::members("--json", "--text")})),
+      .subcommands_ = etcli::subcommands(etcli::cmd({
+          .name_    = "run",
+          .summary_ = "Run it",
+      })),
+  });
+
+  char const* missing_raw[]  = {"tool", "run"};
+  char const* conflict_raw[] = {"tool", "--config", "c", "--json", "--text"};
+  char const* clean_raw[]    = {"tool", "--config", "c", "--json"};
+
+  auto const missing_arguments  = etcli::borrowed_arguments::from_process(2, missing_raw);
+  auto const conflict_arguments = etcli::borrowed_arguments::from_process(5, conflict_raw);
+  auto const clean_arguments    = etcli::borrowed_arguments::from_process(4, clean_raw);
+
+  std::array<char, 128> message{};
+
+  allocation_forbidden = true;
+  // A required option omitted at a subcommand: the ancestry walk finds the
+  // root's declaration.
+  auto const missing          = etcli::parse<tree>(missing_arguments);
+  auto const missing_category = missing.error().category();
+  auto const missing_command  = missing.error().command_index();
+  auto const missing_option   = missing.error().option_index();
+
+  // Two members of a mutual-exclusion group present.
+  auto const conflict          = etcli::parse<tree>(conflict_arguments);
+  auto const conflict_category = conflict.error().category();
+  auto const conflict_group    = conflict.error().constraint_index();
+
+  // Both postconditions satisfied.
+  auto const clean        = etcli::parse<tree>(clean_arguments);
+  auto const clean_failed = clean.failed();
+
+  // Rendering both new diagnostics into caller-owned storage.
+  etcli::text_sink required_sink{message};
+  auto const       required_render = etcli::render_parse_error(tree, missing.error(), required_sink);
+  etcli::text_sink constraint_sink{message};
+  auto const       constraint_render = etcli::render_parse_error(tree, conflict.error(), constraint_sink);
+  allocation_forbidden               = false;
+
+  REQUIRE(missing_category == etcli::parse_error_category::missing_required_option);
+  REQUIRE(missing_command == 0); // declared on the root, owed at the subcommand
+  REQUIRE(missing_option == 0);
+  REQUIRE(conflict_category == etcli::parse_error_category::constraint_violated);
+  REQUIRE(conflict_group == 0);
+  REQUIRE_FALSE(clean_failed);
+  REQUIRE(required_render.required_ > 0);
+  REQUIRE_FALSE(required_render.truncated_);
+  REQUIRE(constraint_render.required_ > 0);
+  REQUIRE_FALSE(constraint_render.truncated_);
 }
 
 TEST_CASE("mapping every parse-error category does not allocate", "[allocation][parser][parse-errors]") {

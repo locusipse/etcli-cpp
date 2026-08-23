@@ -387,6 +387,51 @@ static_assert(etcli::valid(annotated));
 
 } // namespace
 
+namespace {
+
+// A required option is annotated in help for the same reason aliases and
+// constraints are: the parser rejects an invocation that omits it, so help that
+// looked identical for a required and an optional option would be documentation
+// disagreeing with behavior. The annotation shares the column `(deprecated)`
+// uses, and a description-less required option still gets one — which is the
+// case a derived tree produces, since derivation supplies no descriptions.
+constexpr auto required_page = etcli::cmd({
+    .name_    = "tool",
+    .summary_ = "Required options",
+    .options_ = etcli::options(
+        etcli::opt({.long_name_   = "--config",
+                    .short_name_  = 'c',
+                    .description_ = "Config file",
+                    .value_       = etcli::value_kind::text,
+                    .action_      = etcli::option_action::set,
+                    .required_    = true}),
+        etcli::opt(
+            {.long_name_ = "--bare", .value_ = etcli::value_kind::text, .action_ = etcli::option_action::set, .required_ = true}),
+        etcli::opt({.long_name_   = "--verbose",
+                    .description_ = "Chatter",
+                    .value_       = etcli::value_kind::boolean,
+                    .action_      = etcli::option_action::set_true})),
+});
+
+static_assert(etcli::valid(required_page));
+
+} // namespace
+
+TEST_CASE("help annotates required options", "[render][help][required]") {
+  std::array<char, 512> buffer{};
+  etcli::text_sink      sink{buffer};
+  REQUIRE_FALSE(etcli::render_help(required_page, 0, sink).truncated_);
+
+  REQUIRE(sink.view() == "Required options\n"
+                         "\n"
+                         "Usage: tool [OPTIONS]\n"
+                         "\n"
+                         "Options:\n"
+                         "  -c, --config <text>  Config file (required)\n"
+                         "      --bare <text>    (required)\n"
+                         "      --verbose        Chatter\n");
+}
+
 TEST_CASE("help shows alternate spellings and declared constraints", "[render][help]") {
   std::array<char, 1024> buffer{};
   etcli::text_sink       sink{buffer};

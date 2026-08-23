@@ -27,10 +27,15 @@ import std;
 // The result stays deliberately RAW, matching the milestone boundary: it records
 // which options and positionals were present, how many times, and their borrowed
 // value views, but it converts nothing to a typed result, applies no set/append/
-// count action, enforces no constraint or validator, and formats no diagnostic.
+// count action, runs no caller-supplied validator, and formats no diagnostic.
 // Typed conversion, action semantics, and dispatch are Milestone-3 work; the
 // presence and raw-value surface here is exactly what that stage needs to apply
-// defaults, required-checks, and actions.
+// defaults and actions.
+//
+// It DOES enforce the two postconditions the declaration states about the parse
+// as a whole — required options and constraint groups — because neither is
+// decidable by a stage mid-stream, and leaving them unchecked made a declared
+// `required_` or `constraint_node` metadata the parser read and ignored.
 //
 // Two accepted invariants are load-bearing, and this partition is where they
 // become a property of the WHOLE parse rather than of one stage:
@@ -137,6 +142,110 @@ template <auto Tree>
   return token.size() >= 2 && token.front() == '-';
 }
 
+// Whether the option declared at (@p command_index, @p option_index) occurred at
+// least once in @p occurrences. Occurrences record their *declaring* command, so
+// an inherited option is found under the ancestor that declares it — the same
+// identity `resolve_long_option` assigned when the token was recognized.
+template <typename Occurrences>
+[[nodiscard]] constexpr auto occurred(Occurrences const& occurrences, std::size_t command_index, std::size_t option_index)
+    -> bool {
+  for (std::size_t index = 0; index < occurrences.size(); ++index) {
+    auto const& occurrence = occurrences[index];
+    if (occurrence.command_index() == command_index && occurrence.option_index() == option_index) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// The first unsatisfied required option along the selected command's ancestry, or
+// no failure.
+//
+// The walk covers the selected command *and* its ancestors because that is
+// exactly the set of options the parser was willing to recognize: an inherited
+// option is accepted at any descendant, so a required one is owed at any
+// descendant too. Checking only the leaf would let a required global option be
+// skipped by naming a subcommand.
+//
+// Ancestors are walked leaf-first so the nearest declaration is reported first,
+// matching how help lists them.
+template <auto Tree, typename Occurrences>
+[[nodiscard]] constexpr auto first_missing_required_option(std::size_t command_index, Occurrences const& occurrences)
+    -> parse_error {
+  for (std::size_t current = command_index; current != npos; current = Tree.nodes_[current].parent_) {
+    auto const& command = Tree.nodes_[current];
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      if (!command.options_[index].required_ || occurred(occurrences, current, index)) {
+        continue;
+      }
+      // No token index and no token view: the failure is an *absence*, and
+      // pointing at an arbitrary token would misdirect the reader. The renderer
+      // names the missing option from the declaration instead.
+      return parse_error{
+          .category_      = parse_error_category::missing_required_option,
+          .command_index_ = current,
+          .option_index_  = index,
+      };
+    }
+  }
+  return {};
+}
+
+// Whether a constraint group is satisfied by the recorded occurrences.
+//
+// Members are resolved by canonical long name against the *declaring* command's
+// local options. `valid_constraints` already guarantees at consteval time that
+// every member resolves there, so a member that does not resolve here cannot
+// happen for a valid tree; it is treated as absent rather than asserted, because
+// this function is on the argv path and must stay total.
+template <auto Tree, typename Occurrences>
+[[nodiscard]] constexpr auto constraint_satisfied(std::size_t command_index, std::size_t group_index,
+                                                  Occurrences const& occurrences) -> bool {
+  auto const& command = Tree.nodes_[command_index];
+  auto const& group   = command.constraints_[group_index];
+
+  std::size_t present = 0;
+  for (std::size_t member = 0; member < group.members_.size(); ++member) {
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      if (command.options_[index].long_name_ == group.members_[member] && occurred(occurrences, command_index, index)) {
+        ++present;
+        break;
+      }
+    }
+  }
+
+  switch (group.kind_) {
+  case constraint_kind::mutual_exclusion:
+    return present <= 1;
+  case constraint_kind::at_least_one:
+    return present >= 1;
+  case constraint_kind::exactly_one:
+    return present == 1;
+  }
+  return true;
+}
+
+// The first violated constraint group along the selected command's ancestry, or
+// no failure. Ancestry for the same reason required options use it: a group
+// declared on an ancestor governs options that are recognized here.
+template <auto Tree, typename Occurrences>
+[[nodiscard]] constexpr auto first_violated_constraint(std::size_t command_index, Occurrences const& occurrences) -> parse_error {
+  for (std::size_t current = command_index; current != npos; current = Tree.nodes_[current].parent_) {
+    auto const& command = Tree.nodes_[current];
+    for (std::size_t group = 0; group < command.constraint_count_; ++group) {
+      if (constraint_satisfied<Tree>(current, group, occurrences)) {
+        continue;
+      }
+      return parse_error{
+          .category_         = parse_error_category::constraint_violated,
+          .command_index_    = current,
+          .constraint_index_ = group,
+      };
+    }
+  }
+  return {};
+}
+
 } // namespace detail
 
 /**
@@ -154,9 +263,11 @@ template <auto Tree>
  *
  * The state is deliberately raw: it records which options and positionals were
  * present, how many times, and their borrowed values, but performs no typed
- * conversion, action application, constraint enforcement, or rendering — those are
- * later-milestone concerns that consume this presence-and-values surface. Data
- * members precede the accessors per the project layout convention.
+ * conversion, action application, or rendering — those are later-milestone
+ * concerns that consume this presence-and-values surface. Required options and
+ * declared constraint groups are the exception: they are checked, because they
+ * are statements about the finished parse that no later stage is better placed
+ * to make. Data members precede the accessors per the project layout convention.
  *
  * @tparam Capacity Character capacity of each stored selection path segment.
  * @tparam MaxDepth Maximum representable selection path depth.
@@ -382,6 +493,14 @@ struct parse_state {
  * overview for the exact precedence and the command-versus-positional rule). The
  * occurrence stores are populated regardless of where the walk failed.
  *
+ * Once the stream is consumed without a syntax failure, two postconditions run:
+ * every required option must have occurred (`missing_required_option`), then
+ * every declared constraint group must be satisfied (`constraint_violated`).
+ * Both are checked over the selected command and its ancestors, because an
+ * inherited option is recognized at any descendant and so is owed there. Both
+ * rank below every syntax error: a misspelled option should be reported as
+ * misspelled, not as the requirement it happens to leave unmet.
+ *
  * On return the cursor rests where the last stage left it. The parse allocates
  * nothing and throws nothing; a malformed input is reported through the state's
  * @ref parse_state::error, never an exception.
@@ -435,6 +554,25 @@ export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<
 
   if (!error.failed() && positionals.has_error()) {
     error = to_parse_error(positionals.error(), command_index);
+  }
+
+  // Postconditions, checked only once the stream is fully consumed and only when
+  // nothing earlier failed. Both answer questions about the parse as a whole
+  // rather than about a token, so neither can be decided by a stage:
+  // "--output never appeared" and "--json and --quiet are mutually exclusive"
+  // are properties of the finished walk.
+  //
+  // They run last because a syntax error is the more actionable report: telling
+  // someone they omitted a required option when what they actually did was
+  // misspell it would send them looking in the wrong place. Required-option
+  // checking precedes constraints because a missing requirement is the more
+  // basic failure — a group whose members are all absent is usually a
+  // consequence of that, not a separate mistake.
+  if (!error.failed()) {
+    error = detail::first_missing_required_option<Tree>(command_index, options.occurrences());
+  }
+  if (!error.failed()) {
+    error = detail::first_violated_constraint<Tree>(command_index, options.occurrences());
   }
 
   result.error_ = error;

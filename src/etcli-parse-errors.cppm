@@ -30,9 +30,15 @@ import std;
 // option value, missing-required/too-many positionals, and bounded-state capacity
 // exhaustion. The tech-spec error model also names categories produced by later
 // milestones (invalid value, validation failed, counter overflow, duplicate
-// option, ambiguous token, group violation); those are deferred to the stages
-// that produce them (Milestone-3 conversion/validation and Milestone-4
-// constraints/precedence) and will *extend* @ref etcli::parse_error_category.
+// option, ambiguous token); those are deferred to the stages that produce them
+// and will *extend* @ref etcli::parse_error_category.
+//
+// Two categories are *postconditions* rather than stage failures:
+// `missing_required_option` and `constraint_violated`. Neither can be decided
+// while tokens are being consumed — "this option never appeared" and "this
+// group was not satisfied" are only knowable once the whole stream is gone —
+// so they are checked after the positional stage rather than mapped from a
+// stage adapter. They carry no offending token for the same reason.
 // Because the stage adapters switch over the enum with no silently-swallowing
 // `default`, adding a category is a compile-time-checked change: every adapter
 // that must handle it fails to compile until it does.
@@ -91,7 +97,9 @@ export enum class parse_error_category {
   unexpected_option_value,     ///< A flag option was given an attached `=value`.
   missing_required_positional, ///< A required positional slot received no value.
   too_many_positionals,        ///< More tokens remained than the positionals accept.
-  capacity_exceeded            ///< A bounded occurrence store overflowed its capacity.
+  capacity_exceeded,           ///< A bounded occurrence store overflowed its capacity.
+  missing_required_option,     ///< A required option was never supplied.
+  constraint_violated          ///< A declared constraint group was not satisfied.
 };
 
 /**
@@ -124,6 +132,15 @@ export struct parse_error {
   std::size_t positional_index_{npos};
   /** @brief The offending short-option character, or `no_short_name` when not applicable. */
   char short_name_{no_short_name};
+  /**
+   * @brief Index of the related constraint group within its declaring command, or `npos`.
+   *
+   * Set only for `parse_error_category::constraint_violated`. A group is
+   * identified by index rather than by name because a group's name is optional
+   * (@ref etcli::constraint_node::name_), so the index is the only identifier
+   * every group has.
+   */
+  std::size_t constraint_index_{npos};
 
   /**
    * @brief The failure category.
@@ -182,6 +199,14 @@ export struct parse_error {
   }
 
   /**
+   * @brief The related constraint group within its declaring command.
+   * @return The group index, or `npos` when no constraint context applies.
+   */
+  [[nodiscard]] constexpr auto constraint_index() const -> std::size_t {
+    return constraint_index_;
+  }
+
+  /**
    * @brief Whether this value records a failure.
    * @return True when @ref category_ is not `parse_error_category::none`.
    */
@@ -192,7 +217,7 @@ export struct parse_error {
   /**
    * @brief Compare two parse errors by their contents.
    * @return True when category, token index, token, command, option, positional,
-   *         and short-name context all match.
+   *         short-name, and constraint context all match.
    */
   constexpr auto operator==(parse_error const&) const -> bool = default;
 };

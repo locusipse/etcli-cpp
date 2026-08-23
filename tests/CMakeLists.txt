@@ -32,6 +32,7 @@ etcli_test(unit
     conversion.t.cpp
     option_action.t.cpp
     boolean_count.t.cpp
+    required_constraints.t.cpp
     typed_result.t.cpp)
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------

@@ -69,6 +69,47 @@ constexpr auto fuzz_tree = etcli::cmd({
 
 static_assert(etcli::valid(fuzz_tree));
 
+// A second tree carrying the two parse postconditions — a required option and a
+// constraint group — declared at the root so both walks climb an ancestry from
+// the subcommand.
+//
+// Kept separate rather than folded into `fuzz_tree` on purpose. A required
+// option there would make nearly every input fail the postcondition before the
+// grammar was fully explored, so the fuzzer would spend its budget rediscovering
+// one error instead of driving the option and positional stages. Two trees, one
+// walk each, costs a second parse per input and keeps both surfaces reachable.
+constexpr auto postcondition_tree = etcli::cmd({
+    .name_        = "guarded",
+    .summary_     = "Postcondition fuzz tree",
+    .options_     = etcli::options(etcli::opt({.long_name_  = "--config",
+                                               .short_name_ = 'c',
+                                               .value_      = etcli::value_kind::text,
+                                               .action_     = etcli::option_action::set,
+                                               .required_   = true}),
+                                   etcli::opt({.long_name_  = "--json",
+                                               .short_name_ = 'j',
+                                               .value_      = etcli::value_kind::boolean,
+                                               .action_     = etcli::option_action::set_true}),
+                                   etcli::opt({.long_name_  = "--text",
+                                               .short_name_ = 't',
+                                               .value_      = etcli::value_kind::boolean,
+                                               .action_     = etcli::option_action::set_true})),
+    .constraints_ = etcli::constraints(etcli::constraint(
+        {.kind_ = etcli::constraint_kind::mutual_exclusion, .name_ = "format", .members_ = etcli::members("--json", "--text")})),
+    .subcommands_ = etcli::subcommands(etcli::cmd({
+        .name_        = "emit",
+        .summary_     = "Emit something",
+        .options_     = etcli::options(etcli::opt({.long_name_ = "--target",
+                                                   .value_     = etcli::value_kind::text,
+                                                   .action_    = etcli::option_action::set,
+                                                   .required_  = true})),
+        .constraints_ = etcli::constraints(
+            etcli::constraint({.kind_ = etcli::constraint_kind::at_least_one, .members_ = etcli::members("--target")})),
+    })),
+});
+
+static_assert(etcli::valid(postcondition_tree));
+
 // Bounded token storage. An input with more NUL-separated runs than this is
 // truncated to the first `max_tokens` — a deliberate trade: the alternative is
 // allocating per input, and no realistic command line approaches this bound
@@ -127,6 +168,27 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   std::array<char, 8> cramped{};
   etcli::text_sink    diagnostic{cramped};
   sink += etcli::render_parse_error(fuzz_tree, state.error(), diagnostic).required_;
+
+  // The same token stream against the postcondition tree. The required-option
+  // and constraint walks climb an ancestry and scan the occurrence store against
+  // fixed-capacity declaration arrays, so they are bounds arithmetic over
+  // argv-derived state and belong in the walk. Their diagnostics name a
+  // declaration rather than a token, which is its own index path into the tree —
+  // rendered into a cramped buffer here for the same reason as above.
+  auto const guarded = etcli::parse<postcondition_tree>(arguments);
+  sink += guarded.command_index();
+  sink += static_cast<std::size_t>(guarded.failed());
+  sink += static_cast<std::size_t>(guarded.error().category());
+  sink += guarded.error().option_index();
+  sink += guarded.error().constraint_index();
+
+  std::array<char, 512> guarded_page{};
+  etcli::text_sink      guarded_help{guarded_page};
+  sink += etcli::render_help(postcondition_tree, guarded.command_index(), guarded_help).required_;
+
+  std::array<char, 8> guarded_cramped{};
+  etcli::text_sink    guarded_diagnostic{guarded_cramped};
+  sink += etcli::render_parse_error(postcondition_tree, guarded.error(), guarded_diagnostic).required_;
 
   fuzz_sink = sink;
   return 0;

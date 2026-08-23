@@ -50,6 +50,15 @@
   buffer, so the truncation path runs on every input. A new surface that reads
   untrusted input or does bounds arithmetic over caller storage should be
   touched there in the same change.
+- **Declaration vocabulary that nothing enforces is a bug, not a TODO.** A
+  field a caller can set that the parser reads and ignores is a silent wrong
+  answer: the declaration says one thing and the runtime does another, with no
+  diagnostic. `option_node::required_` and every `constraint_node` were exactly
+  that until the postcondition checks in `:parse_state` landed. Still inert and
+  still owed (docs/roadmap.md M2.5): `option_node::default_value_`, positional
+  value conversion, and populating `command_result`. Do not add a new
+  declaration field without the code that acts on it.
+
 - **Help layout is asserted exactly.** `render.t.cpp` compares whole pages
   under `static_assert`. Changing spacing, section order, or wording is
   supposed to fail the build and be re-approved by editing an expectation —

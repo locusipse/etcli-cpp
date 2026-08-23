@@ -322,7 +322,9 @@ struct positional_node {
  * @brief A constraint-group declaration stored as data.
  *
  * Records the relationship and the member options it references by long name.
- * Enforcement is a later milestone; this vocabulary only stores the metadata.
+ * `valid_constraints` checks the group is well-formed at declaration time, and
+ * `parse` enforces it against a finished parse, reporting
+ * `parse_error_category::constraint_violated`.
  *
  * @tparam Caps Capacity profile (defaults to the simple tier).
  */
