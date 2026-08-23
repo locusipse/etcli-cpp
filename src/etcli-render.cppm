@@ -211,7 +211,53 @@ constexpr auto write_option_label(option_node<Caps> const& option, text_sink& si
     sink.fill(' ', 4);
   }
   sink.write(option.long_name_.view());
+  // Alternate spellings the parser accepts. Omitting them from help means a
+  // caller can type something the CLI understands and never be told it exists,
+  // which is the declaration and the documentation disagreeing.
+  for (std::size_t index = 0; index < option.aliases_.size(); ++index) {
+    sink.write(", ");
+    sink.write(option.aliases_.items_.at(index).view());
+  }
   write_operand(option, sink);
+}
+
+/// @brief Render a command's name followed by any alternate spellings.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param command The command to render.
+/// @param sink The destination.
+template <capacities Caps>
+constexpr auto write_command_label(command_node<Caps> const& command, text_sink& sink) -> void {
+  sink.write(command.name_.view());
+  for (std::size_t index = 0; index < command.aliases_.size(); ++index) {
+    sink.write(", ");
+    sink.write(command.aliases_.items_.at(index).view());
+  }
+}
+
+/// @brief Measure the label column width a command would occupy.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param command The command to measure.
+/// @return The rendered label width, in characters.
+template <capacities Caps>
+constexpr auto command_label_width(command_node<Caps> const& command) -> std::size_t {
+  text_sink measure{std::span<char>{}};
+  write_command_label(command, measure);
+  return measure.result().required_;
+}
+
+/// @brief The phrase describing what a constraint group requires.
+/// @param kind The constraint relationship.
+/// @return A phrase reading naturally before a list of option names.
+constexpr auto constraint_phrase(constraint_kind kind) -> std::string_view {
+  switch (kind) {
+  case constraint_kind::mutual_exclusion:
+    return "at most one of";
+  case constraint_kind::at_least_one:
+    return "at least one of";
+  case constraint_kind::exactly_one:
+    return "exactly one of";
+  }
+  return {};
 }
 
 template <capacities Caps>
@@ -393,7 +439,7 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
   }
   for (std::size_t index = 0; index < tree.count_; ++index) {
     if (tree.nodes_.at(index).parent_ == command) {
-      widen(tree.nodes_.at(index).name_.size());
+      widen(detail::command_label_width(tree.nodes_.at(index)));
     }
   }
 
@@ -466,6 +512,26 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
     }
   }
 
+  // Declared constraints are enforced by the library but invisible in the
+  // declaration a reader sees, so help is the only place they can surface.
+  if (node.constraint_count_ > 0) {
+    sink.write("\nConstraints:\n");
+    for (std::size_t index = 0; index < node.constraint_count_; ++index) {
+      auto const& group = node.constraints_.at(index);
+      sink.write("  ");
+      if (!group.name_.empty()) {
+        sink.write(group.name_.view());
+        sink.write(": ");
+      }
+      sink.write(detail::constraint_phrase(group.kind_));
+      for (std::size_t member = 0; member < group.members_.size(); ++member) {
+        sink.write(member == 0 ? " " : ", ");
+        sink.write(group.members_.items_.at(member).view());
+      }
+      sink.write('\n');
+    }
+  }
+
   auto wrote_commands_heading = false;
   for (std::size_t index = 0; index < tree.count_; ++index) {
     auto const& child = tree.nodes_.at(index);
@@ -477,8 +543,8 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       wrote_commands_heading = true;
     }
     sink.write("  ");
-    sink.write(child.name_.view());
-    write_padded(child.name_.size(), child.summary_.view(), visibility::visible);
+    detail::write_command_label(child, sink);
+    write_padded(detail::command_label_width(child), child.summary_.view(), visibility::visible);
     sink.write('\n');
   }
 

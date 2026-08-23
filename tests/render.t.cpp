@@ -349,3 +349,96 @@ TEST_CASE("a derived tree renders help like any other", "[render][derive]") {
                          "      --verbose\n"
                          "      --output <text>\n");
 }
+
+namespace {
+
+// Aliases and constraints are both declared, both enforced by the parser, and
+// both were invisible in help until this fixture existed. A caller could type
+// `cp` or `--out` and have it work while help never mentioned either; a
+// mutual-exclusion group could reject an invocation for a reason help never
+// stated.
+constexpr auto annotated = etcli::cmd({
+    .name_        = "tool",
+    .summary_     = "Aliases and constraints",
+    .options_     = etcli::options(etcli::opt({.long_name_   = "--output",
+                                               .short_name_  = 'o',
+                                               .description_ = "Where to write",
+                                               .value_       = etcli::value_kind::text,
+                                               .action_      = etcli::option_action::set,
+                                               .aliases_     = etcli::option_aliases("--out")}),
+                                   etcli::opt({.long_name_   = "--json",
+                                               .description_ = "JSON output",
+                                               .value_       = etcli::value_kind::boolean,
+                                               .action_      = etcli::option_action::set_true}),
+                                   etcli::opt({.long_name_   = "--text",
+                                               .description_ = "Text output",
+                                               .value_       = etcli::value_kind::boolean,
+                                               .action_      = etcli::option_action::set_true})),
+    .constraints_ = etcli::constraints(etcli::constraint(
+        {.kind_ = etcli::constraint_kind::mutual_exclusion, .name_ = "format", .members_ = etcli::members("--json", "--text")})),
+    .subcommands_ = etcli::subcommands(etcli::cmd({
+        .name_    = "copy",
+        .summary_ = "Copy files",
+        .aliases_ = etcli::command_aliases("cp"),
+    })),
+});
+
+static_assert(etcli::valid(annotated));
+
+} // namespace
+
+TEST_CASE("help shows alternate spellings and declared constraints", "[render][help]") {
+  std::array<char, 1024> buffer{};
+  etcli::text_sink       sink{buffer};
+  REQUIRE_FALSE(etcli::render_help(annotated, 0, sink).truncated_);
+
+  REQUIRE(sink.view() == "Aliases and constraints\n"
+                         "\n"
+                         "Usage: tool [OPTIONS] <command>\n"
+                         "\n"
+                         "Options:\n"
+                         "  -o, --output, --out <text>  Where to write\n"
+                         "      --json                  JSON output\n"
+                         "      --text                  Text output\n"
+                         "\n"
+                         "Constraints:\n"
+                         "  format: at most one of --json, --text\n"
+                         "\n"
+                         "Commands:\n"
+                         "  copy, cp                    Copy files\n");
+}
+
+TEST_CASE("an unnamed constraint group renders without a label", "[render][help]") {
+  static constexpr auto unnamed = etcli::cmd(
+      {.name_    = "tool",
+       .summary_ = "Unnamed group",
+       .options_ = etcli::options(
+           etcli::opt({.long_name_ = "--a", .value_ = etcli::value_kind::boolean, .action_ = etcli::option_action::set_true}),
+           etcli::opt({.long_name_ = "--b", .value_ = etcli::value_kind::boolean, .action_ = etcli::option_action::set_true})),
+       .constraints_ = etcli::constraints(
+           etcli::constraint({.kind_ = etcli::constraint_kind::exactly_one, .members_ = etcli::members("--a", "--b")}))});
+  static_assert(etcli::valid(unnamed));
+
+  std::array<char, 512> buffer{};
+  etcli::text_sink      sink{buffer};
+  etcli::render_help(unnamed, 0, sink);
+
+  REQUIRE(sink.view().find("\nConstraints:\n  exactly one of --a, --b\n") != std::string_view::npos);
+}
+
+TEST_CASE("aliases widen the shared label column", "[render][help]") {
+  // The alias-aware label is what the column width is measured from, so the
+  // Commands section still lines up with Options rather than being computed
+  // from a name that is no longer what gets printed.
+  std::array<char, 1024> buffer{};
+  etcli::text_sink       sink{buffer};
+  etcli::render_help(annotated, 0, sink);
+
+  auto const text    = sink.view();
+  auto const json_at = text.find("JSON output");
+  auto const copy_at = text.find("Copy files");
+  auto const line_of = [text](std::size_t position) { return position - text.rfind('\n', position) - 1; };
+  REQUIRE(json_at != std::string_view::npos);
+  REQUIRE(copy_at != std::string_view::npos);
+  REQUIRE(line_of(json_at) == line_of(copy_at));
+}

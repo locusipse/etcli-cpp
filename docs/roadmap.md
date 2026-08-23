@@ -3,7 +3,7 @@
 Current state: **feature-complete for a first consumer.** The library declares
 command trees — by hand or derived from a plain struct — validates them at
 compile time, parses argv, converts values, applies actions, derives typed
-results, and renders help and diagnostics into caller-owned storage. 161 tests
+results, and renders help and diagnostics into caller-owned storage. 167 tests
 green on debug, asan, and release; lint clean.
 
 Not yet here: reflection itself, and integration into a real consumer. See M3
@@ -60,7 +60,10 @@ Port-time changes worth knowing about:
 Still owed from argpcli's own roadmap — these were never implemented there
 either, so they are new work, not port work:
 
-- [x] Help text rendering into caller-owned storage (`etcli:render`)
+- [x] Help text rendering into caller-owned storage (`etcli:render`), including
+      option and command aliases and declared constraint groups — all three are
+      enforced by the parser, so help omitting them meant the declaration and
+      the documentation disagreeing
 - [x] Parse-error diagnostic rendering
 - [x] `etcli:introspect` wired to the declaration layer via `etcli:derive`
       (`cmd_from<Spec>()`), with `static_assert(derived == handwritten)` as
@@ -166,8 +169,12 @@ pinned toolchain.
 
 - [x] LICENSE (MIT), CONTRIBUTING, SECURITY (with an explicit threat model),
       CODE_OF_CONDUCT
-- [x] CI covering the pinned toolchain — lint, three presets, the compile-fail
-      lane, the consumer gate, the fuzz replay, and a bounded fuzz smoke run
+- [~] CI covering the pinned toolchain — written and correct, but **deferred to
+      manual trigger** (`workflow_dispatch`). macOS runners bill Actions minutes
+      at 10x on a private repository, and every gate it runs is run locally on
+      the machine that pins the toolchain anyway. Enabling it is a four-line
+      edit, and going public is the moment: runners are free there, and CI stops
+      being optional once other people's changes start arriving.
 - [x] `scripts/toolchain-probe.sh` / `make toolchain-check`: fails when the
       LLVM major drifts off the pin, and announces when P2996 reflection
       becomes available. Automates the two standing "remember to re-check"

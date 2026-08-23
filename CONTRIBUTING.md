@@ -38,7 +38,11 @@ make asan        # the failure mode that replaces heap bugs in a library like th
 ```
 
 Everything must be green on `debug`, `asan`, and `release`, and `make lint`
-must pass, before a change is done. CI runs exactly these.
+must pass, before a change is done.
+
+Run them yourself. `.github/workflows/ci.yml` runs the same set, but it is on
+manual trigger while this repository is private (macOS runners bill Actions
+minutes at 10x), so nothing catches a skipped gate for you today.
 
 ## What a change is expected to bring with it
 

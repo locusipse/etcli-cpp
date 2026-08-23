@@ -5,7 +5,7 @@ and parsing arguments against it.
 
 > **Status: feature-complete for a first consumer.** Command trees (written or
 > derived), compile-time validation, argv parsing, conversions, actions, typed
-> results, and help/diagnostic rendering all work. 162 tests green on
+> results, and help/diagnostic rendering all work. 167 tests green on
 > debug/asan/release, including 24 that assert a malformed declaration does
 > **not** compile, and a libFuzzer lane that has run 4M executions over the
 > parser and renderer under ASan+UBSan without a finding. Still open:
@@ -114,7 +114,9 @@ cmake --build --preset debug --target fuzz-smoke   # 30s exploratory fuzz run
 make toolchain-check                               # verify the pin, probe for reflection
 ```
 
-CI runs exactly these on every push.
+These are the gates. A GitHub Actions workflow that runs all of them exists at
+`.github/workflows/ci.yml`, currently on manual trigger only — see the comment
+at the top of that file for why, and for how to enable it.
 
 `make` on its own lists the targets. Each preset builds into its own
 `build/<preset>/`; configuring also drops a git-ignored `compile_commands.json`
