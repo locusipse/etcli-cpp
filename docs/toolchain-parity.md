@@ -40,8 +40,18 @@ flag on this build; libc++ 22 ships no `<meta>`. P2996 is in C++26 and GCC's
 feature branch has merged to trunk, but upstream Clang does not carry it and
 the complete implementation is still Bloomberg's `clang-p2996` fork.
 
-**Re-run these two probes on every toolchain bump.** The day both succeed is
-the day ADR 0003's swap becomes a one-file change that is worth making.
+**These probes are automated.** `scripts/toolchain-probe.sh` (also
+`make toolchain-check`, and a required CI step) runs both on every push, and
+announces loudly when they start passing — that day is when ADR 0003's swap
+becomes a one-file change worth making. Reflection *becoming available* is
+deliberately not a build failure: failing on good news trains people to ignore
+the check.
+
+The same script fails when the LLVM major drifts off the pin, with instructions
+to re-run the probes and update this document and the script's
+`PINNED_LLVM_MAJOR` in the same change. That is what turns the "re-pin to LLVM
+23 as soon as it is stable" note below from a good intention into something
+that actually happens.
 
 ## Derived import-std flag set (macOS, verified)
 

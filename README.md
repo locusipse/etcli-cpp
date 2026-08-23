@@ -90,6 +90,9 @@ change.
 ## Requirements
 
 macOS on Apple Silicon, Homebrew LLVM 22.1.8 with libc++, CMake 4.4, Ninja.
+`make toolchain-check` verifies your toolchain matches the pin (and tells you
+the day P2996 reflection becomes available, which is what ADR 0003 is waiting
+for).
 The presets own the compiler, standard-library, module-manifest, and linker
 configuration — see [docs/toolchain-parity.md](docs/toolchain-parity.md) for
 the pin and how it was verified.
@@ -108,7 +111,10 @@ make release
 make lint        # pinned clang-format + clang-tidy + doxygen (needs a built debug tree)
 
 cmake --build --preset debug --target fuzz-smoke   # 30s exploratory fuzz run
+make toolchain-check                               # verify the pin, probe for reflection
 ```
+
+CI runs exactly these on every push.
 
 `make` on its own lists the targets. Each preset builds into its own
 `build/<preset>/`; configuring also drops a git-ignored `compile_commands.json`
@@ -162,3 +168,9 @@ path 1 is the recommended one today.
 - [`rdrsss/etcli-zig`](https://github.com/rdrsss/etcli-zig) — the Zig
   predecessor this library replaces; unrelated code, same job
 - `rdrsss/planar` (branch `rewrite/cpp26`) — the first consumer
+
+## License
+
+MIT — see [LICENSE](LICENSE). Contributions are welcome; start with
+[CONTRIBUTING.md](CONTRIBUTING.md). Security reports go to the process in
+[SECURITY.md](SECURITY.md), which also states the threat model plainly.

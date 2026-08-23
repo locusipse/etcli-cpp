@@ -160,11 +160,24 @@ every toolchain bump; when they pass:
 
 ## M5 — Public readiness
 
-The repository is private and stays private until this milestone. Going
-public means committing to an API and to a story for people who are not on
-this exact pinned toolchain.
+The repository is private and stays private until this milestone. Going public
+means committing to an API and to a story for people who are not on this exact
+pinned toolchain.
 
-- [ ] API frozen enough to version
-- [ ] LICENSE, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT
-- [ ] CI covering the pinned toolchain
-- [ ] README aimed at someone who has never seen the stack
+- [x] LICENSE (MIT), CONTRIBUTING, SECURITY (with an explicit threat model),
+      CODE_OF_CONDUCT
+- [x] CI covering the pinned toolchain — lint, three presets, the compile-fail
+      lane, the consumer gate, the fuzz replay, and a bounded fuzz smoke run
+- [x] `scripts/toolchain-probe.sh` / `make toolchain-check`: fails when the
+      LLVM major drifts off the pin, and announces when P2996 reflection
+      becomes available. Automates the two standing "remember to re-check"
+      notes in docs/toolchain-parity.md.
+- [ ] **API frozen enough to version.** The judgment call, and an operator
+      decision rather than an engineering task. The surface has not changed
+      shape since the port, but `field_info` gained members when the derivation
+      bridge landed, which is exactly the kind of change a tag makes expensive.
+- [ ] README aimed at someone who has never seen this stack
+
+Note that M3 has a decision waiting that this milestone would also resolve: if
+etcli goes public, planar can vendor it by pinned release archive with no
+exception to its vendoring rule.
