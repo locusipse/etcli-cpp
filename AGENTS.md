@@ -25,7 +25,7 @@ what is specific to this repository.
 | Runnable programs; the guides quote them, and `ctest` builds and runs them | [examples/](examples/) |
 | Versioning, what is public API, what counts as breaking, the release checklist | [docs/release.md](docs/release.md) |
 | What changed, release by release | [CHANGELOG.md](CHANGELOG.md) |
-| The CI workflow | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| The CI workflow (manual trigger only; never automatic) | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | What is missing against etcli-zig, and the order it lands in | [docs/parity.md](docs/parity.md) |
 | What has been built, milestone by milestone, and what is still inert | [docs/roadmap.md](docs/roadmap.md) |
 | Why a choice was made: modules only, allocation-free, the introspection seam | [docs/adr/README.md](docs/adr/README.md) |

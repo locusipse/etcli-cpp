@@ -24,7 +24,6 @@ the first tag will be `v0.1.0`.
   made `import std;` stable, so the per-release experimental gate is gone.
 - The installed package is relocatable on CMake 4.5. `consumer_check` now
   fails if exported module paths point at the source tree.
-- CI runs on every push to `main` and on every pull request.
 - The repository moved to `locusipse/etcli-cpp`; GitHub redirects the old
   address. The module (`import etcli;`) and the CMake package
   (`find_package(etcli)`, `etcli::etcli`) keep their names.

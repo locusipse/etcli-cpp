@@ -37,7 +37,8 @@ feature branch has merged to trunk, but upstream Clang does not carry it and
 the complete implementation is still Bloomberg's `clang-p2996` fork.
 
 **These probes are automated.** `scripts/toolchain-probe.sh` (also
-`make toolchain-check`, and a required CI step) runs both on every push, and
+`make toolchain-check`, run locally before a change is done, and a step of the
+manually triggered CI workflow) runs both, and
 announces loudly when they start passing — that day is when ADR 0003's swap
 becomes a one-file change worth making. Reflection *becoming available* is
 deliberately not a build failure: failing on good news trains people to ignore

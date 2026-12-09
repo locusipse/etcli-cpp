@@ -125,8 +125,8 @@ cmake --build --preset debug --target fuzz-smoke   # 30s exploratory fuzz run
 make toolchain-check                               # verify the pin, probe for reflection
 ```
 
-These are the gates. `.github/workflows/ci.yml` runs all of them on every
-pull request and every push to `main`.
+These are the gates, and they run locally. `.github/workflows/ci.yml` runs
+the same set only when started by hand; CI never runs automatically.
 
 `make` on its own lists the targets. Each preset builds into its own
 `build/<preset>/`; configuring also drops a git-ignored `compile_commands.json`

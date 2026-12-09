@@ -226,8 +226,9 @@ on this exact pinned toolchain.
 
 - [x] LICENSE (MIT), CONTRIBUTING, SECURITY (with an explicit threat model),
       CODE_OF_CONDUCT
-- [x] CI covering the pinned toolchain, on every push to `main` and every
-      pull request (enabled 2026-12-09, for going public).
+- [x] CI covering the pinned toolchain, on manual trigger only. Automatic CI
+      on pushes and pull requests is ruled out: it floods the feedback loop
+      with notifications. The gates run locally.
 - [x] `scripts/toolchain-probe.sh` / `make toolchain-check`: fails when the
       LLVM major drifts off the pin, and announces when P2996 reflection
       becomes available. Automates the two standing "remember to re-check"
