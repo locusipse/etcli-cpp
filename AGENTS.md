@@ -33,7 +33,7 @@ what is specific to this repository.
 | The library: one `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
 | Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target | [tests/](tests/) |
 | Target factories, configure-time invariants, install rules | [cmake/](cmake/) |
-| What etcli-zig does, as the reference for parity | [etcli-zig spec](https://github.com/locusipse/etcli-zig/blob/master/docs/spec.md) |
+| What etcli-zig does, as the reference for parity | [etcli-zig spec](https://github.com/locusipse/etcli-zig/blob/main/docs/spec.md) |
 | C++ style, layout and tests | [C++ standards](https://github.com/locusipse/project-standards/tree/main/cpp) |
 | Branches, commits and pull requests | [Git rules](https://github.com/locusipse/project-standards/blob/main/general/git.md) |
 | Contributing, security, conduct | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
