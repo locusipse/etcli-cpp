@@ -1,8 +1,8 @@
 # etcli — top-level build entry.
 #
 # Pure C++26 modules (ADR 0001): no header tree for first-party code,
-# Ninja-only (module dependency scanning requires it), `import std;` behind
-# CMake's per-release experimental gate. See docs/toolchain-parity.md for
+# Ninja-only (module dependency scanning requires it), `import std;` as
+# CMake 4.5 provides it. See docs/toolchain-parity.md for
 # the pinned toolchain this file assumes — CMakePresets.json is the
 # supported way to configure; a bare `cmake -S . -B build` works but skips
 # the pins the presets carry.
@@ -14,7 +14,7 @@
 # planar_module(), etcli has exactly one public module behind
 # etcli_library() — see cmake/module.cmake.
 
-cmake_minimum_required(VERSION 4.3)
+cmake_minimum_required(VERSION 4.5)
 
 # --- In-source-build rejection, before project() ---------------------------
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
@@ -24,33 +24,13 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
     "from the source root before retrying.")
 endif()
 
-# --- `import std;` experimental gate ----------------------------------------
+# --- `import std;` -----------------------------------------------------------
 #
-# CMake gates `import std;` support behind a per-release UUID that must be
-# set before CXX is enabled by project() below. The UUID is not a secret or
-# a stable API — it changes between CMake feature releases as the underlying
-# P1689/modules-json format changes, and using the wrong one degrades to a
-# CMake authoring warning followed by a hard configure failure ("Experimental
-# `import std` support not enabled"), not a silent fallback. Fail loudly
-# rather than guess for an unrecognized minor. This table is kept
-# byte-equivalent to planar's on purpose: both trees are built by the same
-# operator on the same pinned CMake, and a divergence here is a
-# configure-time failure in one tree and not the other.
-if(CMAKE_VERSION VERSION_LESS 4.4)
-  set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD
-      "451f2fe2-a8a2-47c3-bc32-94786d8fc91b") # CMake 4.3.x
-elseif(CMAKE_VERSION VERSION_LESS 4.5)
-  set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD
-      "f35a9ac6-8463-4d38-8eec-5d6008153e7d") # CMake 4.4.x — verified, docs/toolchain-parity.md
-else()
-  message(FATAL_ERROR
-    "Unsupported CMake ${CMAKE_VERSION}: this project's import-std gate "
-    "table (CMakeLists.txt) only covers 4.3.x and 4.4.x. Discover the new "
-    "minor's gate UUID (grep the cmake binary for CxxImportStd, or read "
-    "Source/cmExperimental.cxx from that CMake's own release tag), add a "
-    "row here, and record the finding in docs/toolchain-parity.md before "
-    "building etcli with it.")
-endif()
+# Up to CMake 4.4, `import std;` sat behind an experimental gate whose
+# activation value changed every release. CMake 4.5 made it stable for all
+# C++20+ code (Help/release/4.5.rst, "Languages"), so the minimum is 4.5 and
+# no gate is set. A toolchain that cannot provide `import std` is reported
+# after project() through CMAKE_CXX_COMPILER_IMPORT_STD_ERROR_MESSAGE.
 
 # ------------------------------------------------------------------------------
 # Project
@@ -59,6 +39,10 @@ project(etcli
   VERSION 0.1.0
   DESCRIPTION "C++26 modules-only, allocation-free CLI and argument-parsing library"
   LANGUAGES CXX)
+
+if(CMAKE_CXX_COMPILER_IMPORT_STD_ERROR_MESSAGE)
+  message(FATAL_ERROR "${CMAKE_CXX_COMPILER} cannot provide `import std`: ${CMAKE_CXX_COMPILER_IMPORT_STD_ERROR_MESSAGE}")
+endif()
 
 if(NOT CMAKE_GENERATOR STREQUAL "Ninja")
   message(FATAL_ERROR

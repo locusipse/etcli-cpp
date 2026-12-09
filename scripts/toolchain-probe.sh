@@ -25,7 +25,7 @@ set -uo pipefail
 
 # The pinned major from docs/toolchain-parity.md. Bump this in the same change
 # that updates that document, never before it.
-readonly PINNED_LLVM_MAJOR=22
+readonly PINNED_LLVM_MAJOR=23
 
 readonly LLVM_PREFIX="${ETCLI_LLVM_PREFIX:-/opt/homebrew/opt/llvm}"
 readonly CXX="${LLVM_PREFIX}/bin/clang++"

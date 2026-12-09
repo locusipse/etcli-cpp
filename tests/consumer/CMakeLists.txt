@@ -7,12 +7,7 @@
 # notice if the install rules, the export set, or the module FILE_SET
 # regressed.
 
-cmake_minimum_required(VERSION 4.3)
-
-# The consuming project must set the import-std gate itself, before project().
-# Forwarded from the parent configure by scripts/test-consumer.cmake so this
-# fixture never carries a second hardcoded copy of the UUID table.
-set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "${IMPORT_STD_UUID}")
+cmake_minimum_required(VERSION 4.5)
 
 project(etcli_consumer LANGUAGES CXX)
 
