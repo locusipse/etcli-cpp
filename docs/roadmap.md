@@ -137,8 +137,9 @@ remaining library work; M3 and M4 are integration and toolchain.
 
 ## M3 — Planar integration (superseded)
 
-Superseded on 2026-12-09: Planar's CLI is Zig, and the first C++ consumer is
-centurion-engine ([parity.md](parity.md), step 6). Kept for its findings.
+Superseded on 2026-12-09: Planar's CLI is Zig, so the first C++ consumers are
+other first-party programs ([parity.md](parity.md), step 6). Kept for its
+findings.
 
 **The original form of this milestone was wrong.** It said "replace
 `src/lib/cli/` with etcli", written at scaffold time before planar's
@@ -220,18 +221,13 @@ every toolchain bump; when they pass:
 
 ## M5 — Public readiness
 
-The repository is private and stays private until this milestone. Going public
-means committing to an API and to a story for people who are not on this exact
-pinned toolchain.
+Going public means committing to an API and to a story for people who are not
+on this exact pinned toolchain.
 
 - [x] LICENSE (MIT), CONTRIBUTING, SECURITY (with an explicit threat model),
       CODE_OF_CONDUCT
-- [~] CI covering the pinned toolchain — written and correct, but **deferred to
-      manual trigger** (`workflow_dispatch`). macOS runners bill Actions minutes
-      at 10x on a private repository, and every gate it runs is run locally on
-      the machine that pins the toolchain anyway. Enabling it is a four-line
-      edit, and going public is the moment: runners are free there, and CI stops
-      being optional once other people's changes start arriving.
+- [x] CI covering the pinned toolchain, on every push to `main` and every
+      pull request (enabled 2026-12-09, for going public).
 - [x] `scripts/toolchain-probe.sh` / `make toolchain-check`: fails when the
       LLVM major drifts off the pin, and announces when P2996 reflection
       becomes available. Automates the two standing "remember to re-check"
@@ -240,8 +236,10 @@ pinned toolchain.
       decision rather than an engineering task. The surface has not changed
       shape since the port, but `field_info` gained members when the derivation
       bridge landed, which is exactly the kind of change a tag makes expensive.
-- [ ] README aimed at someone who has never seen this stack
+- [x] README aimed at someone who has never seen this stack, plus a spec,
+      an architecture document, a quickstart, guides and examples
+      (2026-12-09)
+- [x] Release and API policy: [release.md](release.md)
 
-Note that M3 has a decision waiting that this milestone would also resolve: if
-etcli goes public, planar can vendor it by pinned release archive with no
-exception to its vendoring rule.
+Going public also settles M3's vendoring question: consumers pin a release
+archive and its SHA-256 ([release.md](release.md)).

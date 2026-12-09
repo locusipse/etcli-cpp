@@ -159,3 +159,28 @@ function(etcli_test name)
       "is built but its TEST_CASEs are not registered individually with ctest.")
   endif()
 endfunction()
+
+# etcli_example(<name> SOURCES <*.cpp>...)
+#
+# One example program under examples/, linking the library. Examples are real
+# consumers: they get the full warning set and no test framework, and ctest
+# runs them with fixed arguments (examples/CMakeLists.txt) so a snippet the
+# guides quote cannot stop compiling or change behaviour unnoticed.
+function(etcli_example name)
+  set(options)
+  set(one_value_args)
+  set(multi_value_args SOURCES)
+  cmake_parse_arguments(ARG "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
+
+  if(NOT ARG_SOURCES)
+    message(FATAL_ERROR "etcli_example(${name}): no SOURCES given.")
+  endif()
+
+  add_executable(${name} ${ARG_SOURCES})
+  set_target_properties(${name} PROPERTIES
+    CXX_STANDARD 26
+    CXX_STANDARD_REQUIRED ON
+    CXX_MODULE_STD ON)
+  etcli_apply_warnings(${name})
+  target_link_libraries(${name} PRIVATE etcli::etcli)
+endfunction()

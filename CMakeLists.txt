@@ -91,6 +91,7 @@ add_subdirectory(src)
 
 if(ETCLI_BUILD_TESTS)
   add_subdirectory(tests)
+  add_subdirectory(examples)
 endif()
 
 # ADR 0001 enforcement over the configured source tree — run last, after

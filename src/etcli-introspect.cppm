@@ -4,7 +4,7 @@
 ///
 /// Everything etcli knows about a user's command/option struct enters through
 /// this file and nowhere else. That is the whole point: the pinned toolchain
-/// (Homebrew LLVM 22.1.8, docs/toolchain-parity.md) has no P2996 reflection —
+/// (Homebrew LLVM 23, docs/toolchain-parity.md) has no P2996 reflection —
 /// `^^T` does not parse and libc++ ships no `<meta>` — so the descriptions
 /// below are supplied by an explicit `describe<Spec>` specialization today.
 /// When reflection is available, the ONLY file that changes is this one:

@@ -24,7 +24,7 @@ import std;
 // the grammar has a single definition shared by name/path validation and tree
 // validation.
 //
-// ADR 0002 (stack-only runtime) and ADR 0001 (modules-only C++23) require this
+// ADR 0002 (stack-only runtime) and ADR 0001 (modules-only C++26) require this
 // whole stage to be compile-time and value-only: every predicate is `consteval`,
 // every scratch buffer is a fixed-size `std::array` dimensioned by the tree's
 // capacity profile, and nothing here allocates.
