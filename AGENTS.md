@@ -1,1 +1,184 @@
-CLAUDE.md
+# etcli-cpp
+
+`etcli`, a C++26 library for command-line programs: modules only,
+allocation-free, with command trees validated at compile time, argv parsing,
+typed results and help rendering. It is being brought to parity with
+[etcli-zig](https://github.com/locusipse/etcli-zig) so that every
+first-party locusipse C++ CLI parses its arguments with it
+([docs/parity.md](docs/parity.md)). The repository moved from `rdrsss/etcli`
+on 2026-12-09; the module and the CMake package keep the name `etcli`.
+It is private until the open-source readiness audit.
+
+Follow [project-standards](https://github.com/locusipse/project-standards).
+For locusipse members, the workspace guide also applies. This guide adds only
+what is specific to this repository.
+
+## Context routing table
+
+| If the work is about… | Read first |
+|---|---|
+| What the library is, building it, consuming it | [README.md](README.md) |
+| What is missing against etcli-zig, and the order it lands in | [docs/parity.md](docs/parity.md) |
+| What has been built, milestone by milestone, and what is still inert | [docs/roadmap.md](docs/roadmap.md) |
+| Why a choice was made: modules only, allocation-free, the introspection seam | [docs/adr/README.md](docs/adr/README.md) |
+| The compiler and CMake pin, how it was verified, the reflection probes, warning carve-outs | [docs/toolchain-parity.md](docs/toolchain-parity.md) |
+| The library: one `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
+| Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target | [tests/](tests/) |
+| Target factories, configure-time invariants, install rules | [cmake/](cmake/) |
+| What etcli-zig does, as the reference for parity | [etcli-zig spec](https://github.com/locusipse/etcli-zig/blob/master/docs/spec.md) |
+| C++ style, layout and tests | [C++ standards](https://github.com/locusipse/project-standards/tree/main/cpp) |
+| Branches, commits and pull requests | [Git rules](https://github.com/locusipse/project-standards/blob/main/general/git.md) |
+| Contributing, security, conduct | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+
+Register every new top-level directory or document in this table.
+
+## Workflow
+
+Follow [git.md](https://github.com/locusipse/project-standards/blob/main/general/git.md):
+branch by intent, never commit to `main`, open draft pull requests, and the
+owner merges. Sign off every commit (`git commit -s`).
+
+Before reporting work done, run the gates in [Build and test](#build-and-test):
+the `debug` and `asan` presets with `ctest`, and `make lint`. Ask the owner
+before a `release` build on the shared Mac.
+
+## Hard rules
+
+- **Modules only.** No `.h`/`.hpp` anywhere. No textual `#include <...>` in a
+  library unit — `import std;` only. Test TUs may include Catch2 headers, in
+  include-then-import order. `cmake/invariants.cmake` fails configure on
+  violations; do not weaken it to land a change.
+- **No dynamic allocation** in parsing, conversion, results, errors,
+  rendering, or dispatch. Capacity exhaustion is a structured error or a
+  compile error, never silent truncation, never a heap fallback. New runtime
+  paths arrive with allocation-guard coverage in the same change. Rendering is
+  where this is easiest to abandon by accident — anything that returns text
+  writes into a caller's `span<char>` via `text_sink` and reports truncation,
+  never returns an owning string.
+- **A new compile-time rule arrives with a compile-fail fixture.** If you add
+  a `static_assert` or validator that rejects a malformed declaration, add a
+  case under `tests/compile_fail/` and register it in `tests/CMakeLists.txt`
+  with the marker text your diagnostic emits. A rule with no fixture can be
+  deleted later and nothing will notice — which is precisely how compile-time
+  guarantees rot.
+- **Anything that touches argv or writes into a caller's buffer belongs in the
+  fuzz walk.** `tests/fuzz/token_fuzzer.cpp` parses a hostile token stream and
+  then renders from the result, into both a generous and a deliberately tiny
+  buffer, so the truncation path runs on every input. A new surface that reads
+  untrusted input or does bounds arithmetic over caller storage should be
+  touched there in the same change.
+- **Declaration vocabulary that nothing enforces is a bug, not a TODO.** A
+  field a caller can set that the parser reads and ignores is a silent wrong
+  answer: the declaration says one thing and the runtime does another, with no
+  diagnostic. `option_node::required_` and every `constraint_node` were exactly
+  that until the postcondition checks in `:parse_state` landed. Still inert and
+  still owed (docs/roadmap.md M2.5): `option_node::default_value_`, positional
+  value conversion, and populating `command_result`. Do not add a new
+  declaration field without the code that acts on it.
+
+- **Help layout is asserted exactly.** `render.t.cpp` compares whole pages
+  under `static_assert`. Changing spacing, section order, or wording is
+  supposed to fail the build and be re-approved by editing an expectation —
+  help text is a user interface, and a test that only checked "contains
+  --verbose" would let it rot while staying green.
+- **Introspection only through `etcli:introspect`.** No parser, validator,
+  renderer, or result type may inspect a spec type directly — they consume
+  `field_info`. Nothing outside the seam names `describe`. Constrain on the
+  `described` concept, never on the existence of a specialization. The seam
+  is `consteval` and stays that way.
+- **Everything spec-shaped is `consteval`; everything argv-shaped is
+  `constexpr`.** Keep the parse path constant-evaluable so tests can
+  `static_assert` whole parses — the suite's 450 `static_assert`s are only
+  possible because nothing in that path escapes constant evaluation. Losing
+  that is a real regression even when the runtime behavior is unchanged.
+- **One library target.** Module partitions all belong to the `etcli` target
+  (`cmake/module.cmake`); splitting them across targets produces duplicate
+  BMI ownership that Ninja reports as a dependency cycle.
+- **Pinned tools.** Use `/opt/homebrew/opt/llvm/bin/clang-format` and
+  `clang-tidy`, not whatever `PATH` finds. These are versioned dialects.
+
+## Build and test
+
+```sh
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+make asan       # ASan + UBSan — the failure mode that replaces heap bugs here
+make release
+make lint       # clang-format + clang-tidy + doxygen; needs a BUILT debug tree
+make format     # rewrite in place
+
+ctest --preset debug -L compile-fail   # just the must-not-compile lane
+ctest --preset debug -L fuzz           # deterministic seed-corpus replay
+ctest --preset debug -R consumer_check # just the installed-package gate
+cmake --build --preset debug --target fuzz-smoke   # 30s exploratory fuzz run
+```
+
+`compile_fail.*` and `consumer_check` drive the build system, so they hold a
+shared `RESOURCE_LOCK` and never run concurrently with each other — `ctest -j`
+is safe. `tests/compile_fail/` is excluded from `make lint`: those fixtures
+are supposed to be ill-formed.
+
+All gates are green as of the M1 port commit. `make lint` requires a
+built debug tree, not merely a configured one: clang-tidy needs a compilation
+database with materialized module BMIs.
+
+Doxygen runs with `WARN_AS_ERROR=YES` over `src/`, so every exported entity
+needs a doc comment — including `@param`/`@return`. A new export without docs
+fails the gate.
+
+## Conventions
+
+- Identifier naming is enforced by clang-tidy: `lower_case` everywhere, `_`
+  suffix on public non-static members, `_` prefix on private members, and
+  `CamelCase` template parameters as the deliberate exception — the visual
+  signal separating a template parameter from a concrete type. Static data
+  members are plain `lower_case` with no suffix (this catches people out;
+  `describe<T>::fields`, not `fields_`).
+- Partition files are `etcli-<partition>.cppm` for partition
+  `etcli:<partition>`. Only `etcli.cppm` re-exports; a consumer writes
+  `import etcli;` and never names a partition.
+- Comments explain why, not what. The existing files are the reference for
+  density: a decision that took thought gets a paragraph, a mechanical line
+  gets nothing.
+- Warning carve-outs are scoped to the target that needs them and recorded in
+  `docs/toolchain-parity.md` § Warning-set carve-outs. Never global.
+
+## etcli's renderer is a default, not a requirement
+
+A consumer with its own byte-exact help format renders it themselves, from the
+declaration tree — every field of `command_node`, `option_node`, and
+`positional_node` is exported for exactly that reason.
+`tests/foreign_renderer.t.cpp` is the standing proof, reproducing the help
+format of planar's former C++ CLI byte-for-byte using only public types.
+
+Keep it that way. If something a foreign renderer needs is only reachable
+through `detail`, that is a gap in the exported surface, not a reason for the
+consumer to reach in.
+
+## The two front doors
+
+etcli has two ways to declare a CLI, and both are supported:
+
+- The **value API** — `cmd({...})`, `opt({...})`, `pos({...})`. Full
+  expressive range: aliases, constraint groups, choice sets, `append`/`count`
+  actions, per-command capacity profiles.
+- The **derived API** — `cmd_from<Spec>()` over a described struct
+  (`etcli:derive`). Concise, and the path reflection eventually makes
+  automatic.
+
+They are not parallel implementations. `cmd_from<Spec>()` produces an ordinary
+`command_tree`, and `derive.t.cpp` asserts it is `static_assert`-equal to the
+hand-written equivalent. Keep it that way: if you add behavior to derivation
+that the value API cannot express, you have created a second declaration
+system, and the equality assertions will tell you so.
+
+What is deliberately NOT derivable, and should stay that way: `append` and
+`count` actions (statements about repetition, not properties of a type),
+`choice` value sets (a closed candidate list is authored, not inferred), and a
+command's name, summary, and subcommand structure (facts about the program,
+which reflection will not supply either — they are arguments to `cmd_from`).
+
+## Where the code came from
+
+etcli was ported from argpcli (`locumipsum/argpcli`, branch
+`feat/argpcli-m1-declaration`), which no longer resolves on GitHub. The port
+is complete; nothing here should need it.
