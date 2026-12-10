@@ -18,7 +18,7 @@ ordinary aggregate, and the library derives the command tree, option names,
 arities, and bindings from the type. No macros, no registration lists, no
 declaration vocabulary duplicating what the struct already says.
 
-Reflection is not available on the pinned toolchain yet (clang 22.1.8 has no
+Reflection is not available on the pinned toolchain yet (clang 23.1.7 has no
 P2996 — [measured, not assumed](docs/toolchain-parity.md#reflection-not-available-on-this-pin)),
 so introspection currently enters through one explicit seam that becomes
 reflection-backed in a single-file change later. That seam is the load-bearing
@@ -89,7 +89,7 @@ change.
 
 ## Requirements
 
-macOS on Apple Silicon, Homebrew LLVM 22.1.8 with libc++, CMake 4.4, Ninja.
+macOS on Apple Silicon, Homebrew LLVM 23 with libc++, CMake 4.5 or newer, Ninja.
 `make toolchain-check` verifies your toolchain matches the pin (and tells you
 the day P2996 reflection becomes available, which is what ADR 0003 is waiting
 for).
@@ -98,9 +98,7 @@ configuration — see [docs/toolchain-parity.md](docs/toolchain-parity.md) for
 the pin and how it was verified.
 
 Ninja is not a preference: it is the only generator that scans C++ module
-dependencies. `import std;` sits behind a CMake experimental gate keyed to
-the CMake feature release, and an unrecognized CMake minor fails configure
-loudly rather than guessing.
+dependencies.
 
 ## Build, test, lint
 
@@ -124,31 +122,23 @@ symlink at the root for clangd.
 
 ## Consuming it
 
-Two supported paths. Both are expected to keep working, and the second is the
-one that rots silently, so it is [tracked as a standing gate](docs/roadmap.md)
-rather than trusted:
+Two supported paths, both checked on every test run:
 
 ```cmake
-# 1. From source (what planar will do) — the reliable path
+# 1. From source
 CPMAddPackage(NAME etcli ...)
 target_link_libraries(app PRIVATE etcli::etcli)
 
-# 2. From an installed package — works, but see the caveat
+# 2. From an installed package
 find_package(etcli REQUIRED)
 target_link_libraries(app PRIVATE etcli::etcli)
 ```
 
 The installed package ships module interface units, which your build
 recompiles. BMIs are not portable across compiler versions or flags and are
-never installed.
-
-**Caveat on path 2:** on CMake 4.4.2 the exported module property file records
-absolute *source-tree* paths, so an installed package still depends on this
-checkout existing where it was built. That is a CMake defect, not a design
-choice —
-[measured and documented](docs/toolchain-parity.md#installed-module-packages-are-not-relocatable-cmake-442),
-reported on by the `consumer_check` gate on every test run, and the reason
-path 1 is the recommended one today.
+never installed. The `consumer_check` test installs into a throwaway prefix,
+builds a separate project against it, and fails if the package depends on
+the source tree.
 
 ## Layout
 

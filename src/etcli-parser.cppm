@@ -136,8 +136,8 @@ template <auto Tree>
 // (and therefore the same `command_path` type the general `derive_path` default
 // produces).
 template <auto Tree>
-inline constexpr std::size_t selection_path_depth = tree_path_depth<Tree>() > default_path_depth ? tree_path_depth<Tree>()
-                                                                                                 : default_path_depth;
+inline constexpr std::size_t selection_path_depth =
+    tree_path_depth<Tree>() > default_path_depth ? tree_path_depth<Tree>() : default_path_depth;
 
 } // namespace detail
 

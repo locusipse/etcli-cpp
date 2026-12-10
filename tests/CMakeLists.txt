@@ -51,7 +51,6 @@ add_test(NAME consumer_check
     "-DTOOLCHAIN_CXX_FLAGS=${CMAKE_CXX_FLAGS}"
     "-DTOOLCHAIN_LINKER_FLAGS=${CMAKE_EXE_LINKER_FLAGS}"
     "-DTOOLCHAIN_STDLIB_MODULES_JSON=${CMAKE_CXX_STDLIB_MODULES_JSON}"
-    "-DIMPORT_STD_UUID=${CMAKE_EXPERIMENTAL_CXX_IMPORT_STD}"
     -P "${CMAKE_SOURCE_DIR}/scripts/test-consumer.cmake")
 # Shares the build-tree lock with the compile-fail lane: this test installs
 # from the same build directory those tests build into.

@@ -19,7 +19,7 @@
 #
 # Required -D arguments: SOURCE_DIR, BUILD_DIR, CMAKE_COMMAND is implicit.
 
-foreach(required IN ITEMS SOURCE_DIR BUILD_DIR WORK_DIR CXX_COMPILER IMPORT_STD_UUID)
+foreach(required IN ITEMS SOURCE_DIR BUILD_DIR WORK_DIR CXX_COMPILER)
   if(NOT DEFINED ${required})
     message(FATAL_ERROR "test-consumer.cmake: -D${required} is required")
   endif()
@@ -73,28 +73,22 @@ if(NOT _installed_count EQUAL _source_count)
     "check the FILE_SET CXX_MODULES install rule in cmake/install.cmake.")
 endif()
 
-# --- probe the export's path mode (known CMake 4.4.2 limitation) -----------
+# --- the export must be relocatable -----------------------------------------
 #
-# Reports rather than fails: an absolute source path here is the documented
-# limitation recorded in cmake/install.cmake and docs/toolchain-parity.md, and
-# failing on it would mean committing a red test for someone else's defect.
-# Failing on the OPPOSITE would be worse — punishing the fix. So this prints
-# which mode is in effect, and the message is the thing to watch after a CMake
-# bump.
+# Up to CMake 4.4 the module property file recorded absolute source-tree paths,
+# so an installed package broke when this checkout moved. CMake 4.5 records
+# them under ${_IMPORT_PREFIX} (docs/toolchain-parity.md). Fail if that ever
+# regresses: an installed package that depends on the source tree is broken.
 file(GLOB _module_props "${_prefix}/lib/cmake/etcli/modules/target-etcli-*.cmake")
-if(_module_props)
-  list(GET _module_props 0 _module_prop)
-  file(READ "${_module_prop}" _module_prop_text)
-  if(_module_prop_text MATCHES "${SOURCE_DIR}/src/")
-    message(STATUS
-      "consumer_check: exported module paths still point at the source tree "
-      "(known CMake ${CMAKE_VERSION} limitation; package is not relocatable).")
-  else()
-    message(STATUS
-      "consumer_check: exported module paths no longer reference the source "
-      "tree — CMake may have fixed relocatable module exports. Re-read "
-      "docs/toolchain-parity.md and cmake/install.cmake and update both.")
-  endif()
+if(NOT _module_props)
+  message(FATAL_ERROR "consumer_check: no module property file under ${_prefix}/lib/cmake/etcli/modules/")
+endif()
+list(GET _module_props 0 _module_prop)
+file(READ "${_module_prop}" _module_prop_text)
+if(_module_prop_text MATCHES "${SOURCE_DIR}/src/")
+  message(FATAL_ERROR
+    "consumer_check: exported module paths point at the source tree "
+    "(${_module_prop}); the installed package is not relocatable.")
 endif()
 
 run_step("configure" "${CMAKE_COMMAND}"
@@ -103,7 +97,6 @@ run_step("configure" "${CMAKE_COMMAND}"
   "-DCMAKE_CXX_FLAGS=${TOOLCHAIN_CXX_FLAGS}"
   "-DCMAKE_EXE_LINKER_FLAGS=${TOOLCHAIN_LINKER_FLAGS}"
   "-DCMAKE_CXX_STDLIB_MODULES_JSON=${TOOLCHAIN_STDLIB_MODULES_JSON}"
-  "-DIMPORT_STD_UUID=${IMPORT_STD_UUID}"
   "-DCMAKE_PREFIX_PATH=${_prefix}")
 
 run_step("build" "${CMAKE_COMMAND}" --build "${_build}")

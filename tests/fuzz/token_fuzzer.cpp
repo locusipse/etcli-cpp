@@ -122,6 +122,7 @@ volatile std::size_t fuzz_sink = 0;
 
 } // namespace
 
+// NOLINTNEXTLINE(readability-identifier-naming): libFuzzer requires this name.
 extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) -> int {
   std::string_view const blob{reinterpret_cast<char const*>(data), size};
 
