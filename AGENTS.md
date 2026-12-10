@@ -7,7 +7,7 @@ typed results and help rendering. It is being brought to parity with
 first-party locusipse C++ CLI parses its arguments with it
 ([docs/parity.md](docs/parity.md)). The repository moved from `rdrsss/etcli`
 on 2026-12-09; the module and the CMake package keep the name `etcli`.
-It is private until the open-source readiness audit.
+The repository is public under the MIT licence.
 
 Follow [project-standards](https://github.com/locusipse/project-standards).
 For locusipse members, the workspace guide also applies. This guide adds only
@@ -18,6 +18,14 @@ what is specific to this repository.
 | If the work is about… | Read first |
 |---|---|
 | What the library is, building it, consuming it | [README.md](README.md) |
+| What etcli does today: the tree model, parsing rules, validation, rendering, known issues (with SPEC- IDs to cite) | [docs/spec.md](docs/spec.md) |
+| How it is built: partitions, main flows, memory, test lanes | [docs/architecture.md](docs/architecture.md) |
+| A first CLI in a few minutes | [docs/quickstart.md](docs/quickstart.md) |
+| Using a feature in depth | [docs/guides/README.md](docs/guides/README.md) |
+| Runnable programs; the guides quote them, and `ctest` builds and runs them | [examples/](examples/) |
+| Versioning, what is public API, what counts as breaking, the release checklist | [docs/release.md](docs/release.md) |
+| What changed, release by release | [CHANGELOG.md](CHANGELOG.md) |
+| The CI workflow (manual trigger only; never automatic) | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | What is missing against etcli-zig, and the order it lands in | [docs/parity.md](docs/parity.md) |
 | What has been built, milestone by milestone, and what is still inert | [docs/roadmap.md](docs/roadmap.md) |
 | Why a choice was made: modules only, allocation-free, the introspection seam | [docs/adr/README.md](docs/adr/README.md) |
@@ -25,12 +33,28 @@ what is specific to this repository.
 | The library: one `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
 | Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target | [tests/](tests/) |
 | Target factories, configure-time invariants, install rules | [cmake/](cmake/) |
-| What etcli-zig does, as the reference for parity | [etcli-zig spec](https://github.com/locusipse/etcli-zig/blob/master/docs/spec.md) |
+| What etcli-zig does, as the reference for parity | [etcli-zig spec](https://github.com/locusipse/etcli-zig/blob/main/docs/spec.md) |
 | C++ style, layout and tests | [C++ standards](https://github.com/locusipse/project-standards/tree/main/cpp) |
 | Branches, commits and pull requests | [Git rules](https://github.com/locusipse/project-standards/blob/main/general/git.md) |
 | Contributing, security, conduct | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 
 Register every new top-level directory or document in this table.
+
+## Rules
+
+- **Public repository.** Nothing private goes here: no links to or content
+  from private locusipse repositories, product plans or internal names
+  beyond what is already public.
+- **Docs follow the code.** A behaviour change updates `docs/spec.md` in the
+  same change; a structural change updates `docs/architecture.md`; a new
+  decision gets an ADR; a user-visible change gets a `CHANGELOG.md` entry.
+  Guide snippets are copied from `examples/` or `tests/`, which `ctest`
+  builds, so change the source and the snippet together.
+- **Compatibility is named.** A change to the exported API, rendered text,
+  parse errors, validation rules or default capacities says so in the
+  changelog and follows [docs/release.md](docs/release.md).
+- **Consumers pin a tag.** Releases are tags (`vX.Y.Z`); tagging needs the
+  owner's go-ahead.
 
 ## Workflow
 
@@ -88,7 +112,7 @@ before a `release` build on the shared Mac.
   is `consteval` and stays that way.
 - **Everything spec-shaped is `consteval`; everything argv-shaped is
   `constexpr`.** Keep the parse path constant-evaluable so tests can
-  `static_assert` whole parses — the suite's 450 `static_assert`s are only
+  `static_assert` whole parses — the suite's 570 `static_assert`s are only
   possible because nothing in that path escapes constant evaluation. Losing
   that is a real regression even when the runtime behavior is unchanged.
 - **One library target.** Module partitions all belong to the `etcli` target

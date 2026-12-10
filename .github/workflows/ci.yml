@@ -5,23 +5,13 @@ name: ci
 # specification, and an unverified CI lane would turn it into a claim. When a
 # Linux lane is verified locally, it gets a job here — not before.
 
-# DEFERRED: manual trigger only. This repository is private, where macOS
-# runners bill Actions minutes at 10x, so an automatic 45-minute job on every
-# push is real money for a project currently verified locally on the same
-# machine that pins the toolchain. The workflow is kept — and kept correct —
-# so that enabling it is a four-line edit rather than a rewrite.
+# Manual trigger only, by policy: CI does not run automatically on pushes or
+# pull requests. Automatic runs flood the feedback loop of agents and people
+# working on a branch with notifications. The gates below run locally before
+# a change is reported done; run this workflow by hand (workflow_dispatch)
+# when a hosted run is wanted.
 #
-# To turn it back on, restore:
-#
-#   push:
-#     branches: [main]
-#   pull_request:
-#
-# The obvious moment is when the repository goes public (roadmap M5), where
-# runners are free and CI stops being optional because other people's changes
-# start arriving.
-#
-# Until then the same gates run locally, and are not optional there:
+# The same gates, locally:
 #   make toolchain-check && make lint && make test && make asan && make release
 on:
   workflow_dispatch:

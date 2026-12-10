@@ -1,0 +1,40 @@
+# Example programs. Each is built and then run by ctest with fixed arguments;
+# the docs quote these files, so a run that stops matching its expected output
+# fails the suite. Label: examples.
+
+etcli_example(greet SOURCES greet.cpp)
+etcli_example(files SOURCES files.cpp)
+etcli_example(derived SOURCES derived.cpp)
+
+# etcli_example_run(<test-name> <target> <expected-regex> [args...])
+#
+# PASS_REGULAR_EXPRESSION decides the result on its own, so a run expected to
+# fail with a usage error is checked by its message rather than its exit code.
+function(etcli_example_run test_name target expected)
+  add_test(NAME example.${test_name} COMMAND ${target} ${ARGN})
+  set_tests_properties(example.${test_name} PROPERTIES
+    LABELS "examples"
+    PASS_REGULAR_EXPRESSION "${expected}")
+endfunction()
+
+etcli_example_run(greet.default greet "Hello, world\\.")
+etcli_example_run(greet.options greet "HELLO, ADA!\nHELLO, ADA!\n$" --name Ada --times 2 --shout)
+etcli_example_run(greet.bundled greet "Hello, Ada\\." -nAda)
+etcli_example_run(greet.help greet "Usage: greet \\[OPTIONS\\]" --help)
+etcli_example_run(greet.unknown greet "greet: error: unrecognized option '--nmae'" --nmae Ada)
+etcli_example_run(greet.bad_number greet "--times needs a whole number" --times many)
+
+etcli_example_run(files.copy files "copy: to=out force=true verbosity=2 color=true\n  source: a.txt\n  source: b.txt" copy -vv --to out -f a.txt b.txt)
+etcli_example_run(files.alias files "copy: to=out force=true verbosity=0 color=false" cp --no-color --to=out --overwrite a.txt)
+etcli_example_run(files.list files "list: sort=size format=json verbosity=0 color=true\n  include: \\*.md\n  include: \\*.txt" ls --include *.md -i *.txt --sort size --json)
+# Options come after the command words: an option stops command selection,
+# so `files -v copy` reports `copy` as an unrecognized command.
+etcli_example_run(files.option_first files "error: unrecognized command 'copy'" -v copy --to out a.txt)
+etcli_example_run(files.help files "Usage: files list \\[OPTIONS\\]" list --help)
+etcli_example_run(files.required files "error: missing required option" copy a.txt)
+etcli_example_run(files.exclusive files "error:.*format" list --json --text)
+etcli_example_run(files.choice files "--sort must be one of: name, size" list --sort date)
+
+etcli_example_run(derived.copy derived "would copy notes.txt -> backup/notes.txt \\(verbose=false\\)" --dry-run notes.txt backup/notes.txt)
+etcli_example_run(derived.help derived "--dry-run" --help)
+etcli_example_run(derived.missing derived "error: missing required argument <destination>" notes.txt)

@@ -79,6 +79,19 @@ may name `describe` — a rule the build enforces at configure time, not a
 convention. Together those are what make the reflection swap a one-file
 change.
 
+## Documentation
+
+| Start here | |
+|---|---|
+| [Quickstart](docs/quickstart.md) | A first CLI in a few minutes |
+| [Guides](docs/guides/README.md) | Each feature in depth, with snippets from the examples |
+| [Examples](examples/) | Complete programs; `ctest` builds and runs them |
+| [Specification](docs/spec.md) | What the library does today, with citable IDs |
+| [Architecture](docs/architecture.md) | How it is built: partitions, flows, memory, tests |
+| [Parity with etcli-zig](docs/parity.md) | What is missing, and the order it lands in |
+| [Releases and API policy](docs/release.md) | Versioning and what counts as breaking |
+| [Changelog](CHANGELOG.md) | What changed |
+
 ## Three commitments
 
 | | |
@@ -112,9 +125,8 @@ cmake --build --preset debug --target fuzz-smoke   # 30s exploratory fuzz run
 make toolchain-check                               # verify the pin, probe for reflection
 ```
 
-These are the gates. A GitHub Actions workflow that runs all of them exists at
-`.github/workflows/ci.yml`, currently on manual trigger only — see the comment
-at the top of that file for why, and for how to enable it.
+These are the gates, and they run locally. `.github/workflows/ci.yml` runs
+the same set only when started by hand; CI never runs automatically.
 
 `make` on its own lists the targets. Each preset builds into its own
 `build/<preset>/`; configuring also drops a git-ignored `compile_commands.json`
@@ -149,6 +161,8 @@ the source tree.
 | `cmake/module.cmake` | `etcli_library()` / `etcli_test()` — the only two target factories |
 | `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |
+| `examples/` | Complete programs, built and run by `ctest` (label `examples`) |
+| `docs/` | Spec, architecture, quickstart, guides, parity plan, release policy |
 | `docs/adr/` | Accepted architectural decisions |
 | `docs/toolchain-parity.md` | The pin, how it was verified, and the reflection probes |
 | `docs/roadmap.md` | What is not here yet |

@@ -10,8 +10,8 @@
 #      P2996 reflection becomes available, because that is the day ADR 0003's
 #      seam becomes a one-file change worth making.
 #
-# Both are checks a machine should be doing. This script does them, and CI runs
-# it on every push, so neither depends on somebody remembering.
+# Both are checks a machine should be doing. This script does them, and
+# `make toolchain-check` runs it as one of the local gates.
 #
 # Exit status:
 #   0  toolchain matches the pin (reflection availability is REPORTED, not

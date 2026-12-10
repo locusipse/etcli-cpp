@@ -22,7 +22,7 @@ import std;
 // owning `std::string`/`std::string_view` member) and the tree is flattened in
 // pre-order with each node recording only its parent index. These types honor
 // that model directly. ADR 0002 (stack-only runtime) and ADR 0001
-// (modules-only C++23) require that the whole name/path layer be
+// (modules-only C++26) require that the whole name/path layer be
 // compile-time/value-only with no dynamic allocation; capacity exhaustion is
 // surfaced as a flagged, structured condition, never a silent truncation.
 //

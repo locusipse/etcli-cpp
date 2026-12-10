@@ -1,4 +1,5 @@
-# etcli_check_invariants() — configure-time enforcement of ADR 0001.
+# etcli_check_invariants() — configure-time enforcement of ADR 0001 (modules
+# only) and of ADR 0003 rule 2 (nothing outside the seam names `describe`).
 #
 # planar has cmake/architecture.cmake walking its module graph for the D15
 # layering rule. etcli has one library target, so there is no layering to
@@ -34,7 +35,10 @@ function(etcli_check_invariants)
     "${CMAKE_SOURCE_DIR}/src/*.ipp"
     "${CMAKE_SOURCE_DIR}/tests/*.h"
     "${CMAKE_SOURCE_DIR}/tests/*.hpp"
-    "${CMAKE_SOURCE_DIR}/tests/*.hxx")
+    "${CMAKE_SOURCE_DIR}/tests/*.hxx"
+    "${CMAKE_SOURCE_DIR}/examples/*.h"
+    "${CMAKE_SOURCE_DIR}/examples/*.hpp"
+    "${CMAKE_SOURCE_DIR}/examples/*.hxx")
   foreach(_header IN LISTS _headers)
     file(RELATIVE_PATH _rel "${CMAKE_SOURCE_DIR}" "${_header}")
     list(APPEND _violations

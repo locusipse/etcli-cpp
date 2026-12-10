@@ -16,7 +16,7 @@ import std;
 // constant-evaluated values (no owning `std::string`/`std::string_view` or
 // `std::tuple` members), nodes live in pre-order navigated by a parent index,
 // and capacities follow the Q804 two-tier model. ADR 0002 (stack-only runtime)
-// and ADR 0001 (modules-only C++23) require the whole vocabulary to be
+// and ADR 0001 (modules-only C++26) require the whole vocabulary to be
 // compile-time/value-only with no dynamic allocation; capacity exhaustion is a
 // hard error or a flagged condition, never a silent truncation.
 //

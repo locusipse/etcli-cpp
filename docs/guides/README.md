@@ -1,0 +1,22 @@
+# Guides
+
+One topic per guide. Start with the [quickstart](../quickstart.md).
+
+| Guide | What it covers |
+|---|---|
+| [Commands and trees](commands-and-trees.md) | Declaring a tree, subcommands, aliases, how commands are numbered, where options may go |
+| [Options and positionals](options-and-positionals.md) | Value kinds, actions (set, append, count, set_true, set_false), negation, choices, required options, constraint groups, variadic positionals, completion metadata |
+| [Deriving from a struct](deriving-from-a-struct.md) | `cmd_from`, the `describe` seam, naming rules, what cannot be derived |
+| [Parsing and results](parsing-and-results.md) | `parse`, reading options and positionals, converting values, dispatching on the matched command |
+| [Help and errors](help-and-errors.md) | Rendering help, usage and parse errors into caller-owned buffers; measuring first |
+| [Capacities](capacities.md) | The fixed bounds of a tree, raising them, and what happens when a declaration exceeds them |
+| [Testing a CLI](testing-a-cli.md) | Checking a tree and whole parses at compile time; running a program in ctest |
+
+Every code snippet is copied from a file under [examples/](../../examples/)
+or [tests/](../../tests/), which the test suite builds; each guide names its
+source. The examples run under ctest with fixed arguments (label
+`examples`).
+
+Where etcli does not do something yet, the guide says so and links
+[parity.md](../parity.md), which lists every gap against etcli-zig and the
+order they close in.
