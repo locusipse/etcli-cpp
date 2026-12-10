@@ -4,13 +4,13 @@ etcli-cpp is to become the argument library of every first-party locusipse
 C++ CLI, as [etcli-zig](https://github.com/locusipse/etcli-zig) is for every
 Zig CLI. This document lists what etcli-zig does that etcli-cpp does not,
 what etcli-cpp does that etcli-zig does not, and the order the gaps close in.
-The reference is etcli-zig's [spec](https://github.com/locusipse/etcli-zig/blob/main/docs/spec.md)
-(cited as `SPEC-…`) at commit `d9f6f37`, compared with etcli-cpp at
+The reference is etcli-zig's specification (cited as `SPEC-…`; kept with
+the owning product's documents, outside this repository) at commit `d9f6f37`, compared with etcli-cpp at
 `5ef0f9f` on 2026-12-09.
 
 Parity means the same capabilities, not the same API. etcli-cpp keeps its
 three invariants: modules only, no allocation at runtime, and one
-introspection seam ([ADRs](adr/README.md)). Every gap below is closed inside
+introspection seam (ADR 0001 to 0003). Every gap below is closed inside
 them. Where etcli-zig generates at comptime, etcli-cpp generates in
 `consteval`/`constexpr` code into caller-owned storage.
 
@@ -54,7 +54,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 |---|---|---|
 | `--name value`, `--name=value`, `-nvalue`, bool bundles, `--` | have | have |
 | Flags inherited by subcommands | have | have |
-| Options anywhere after the command words, including after positionals | have | **gap**: options are recognized only between the last command word and the first positional; `tool copy a.txt --force` takes `--force` as a positional ([spec](spec.md)) |
+| Options anywhere after the command words, including after positionals | have | **gap**: options are recognized only between the last command word and the first positional; `tool copy a.txt --force` takes `--force` as a positional (spec) |
 | Choice membership with a nearest-match suggestion | have | partial: membership only |
 | Typed result for the matched command | `ArgsType` | **partial**: the type exists, nothing fills it in (roadmap M2.5) |
 | No allocation in the parser | have | have, with an allocation guard |
@@ -116,7 +116,7 @@ order follows what the first consumer needs.
 2. **Close the inert vocabulary** (roadmap M2.5): apply defaults, convert
    positionals, fill in `command_result`. After this, a consumer reads its own
    struct instead of `state.option_present(0, 0)`.
-   The same step fixes what writing [spec.md](spec.md) found: options after
+   The same step fixes what writing the specification found: options after
    positionals, a usage line that ignores inherited options, help that shows
    a value-taking boolean option as a plain flag, `--no-<name>` reserved for
    every boolean option rather than only negatable ones, and `parse` not
