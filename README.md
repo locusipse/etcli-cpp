@@ -1,15 +1,15 @@
-# etcli
+# etcli-cpp
 
 A C++26 modules-only, allocation-free library for declaring a command tree
 and parsing arguments against it.
 
-> **Status: feature-complete for a first consumer.** Command trees (written or
-> derived), compile-time validation, argv parsing, conversions, actions, typed
-> results, and help/diagnostic rendering all work. 167 tests green on
-> debug/asan/release, including 24 that assert a malformed declaration does
-> **not** compile, and a libFuzzer lane that has run 4M executions over the
-> parser and renderer under ASan+UBSan without a finding. Still open:
-> reflection itself. See [docs/roadmap.md](docs/roadmap.md).
+> **Status: not yet ready for a consumer.** Command trees (written or derived),
+> compile-time validation, argv parsing, conversions, actions, and
+> help/diagnostic rendering work, with a compile-fail lane and a libFuzzer
+> lane. Defaults are not applied, positionals are not converted, and nothing
+> fills in a typed result yet; handlers, a runner, completion scripts, man
+> pages and schemas are missing. [docs/parity.md](docs/parity.md) lists every
+> gap against etcli-zig and the order they close in.
 
 ## What it is for
 
@@ -155,11 +155,10 @@ the source tree.
 
 ## Related
 
-- [`locumipsum/argpcli`](https://github.com/locumipsum/argpcli) — the C++23
-  implementation etcli was ported from
-- [`rdrsss/etcli-zig`](https://github.com/rdrsss/etcli-zig) — the Zig
-  predecessor this library replaces; unrelated code, same job
-- `rdrsss/planar` (branch `rewrite/cpp26`) — the first consumer
+- [`locusipse/etcli-zig`](https://github.com/locusipse/etcli-zig) — the Zig
+  sibling; etcli-cpp is being brought to parity with it
+  ([docs/parity.md](docs/parity.md))
+- `argpcli` — the C++23 implementation etcli was ported from
 
 ## License
 

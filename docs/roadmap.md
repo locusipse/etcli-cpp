@@ -1,5 +1,10 @@
 # Roadmap
 
+> **2026-12-09:** this repository moved to `locusipse/etcli-cpp`. The work
+> ahead is ordered in [parity.md](parity.md): parity with etcli-zig, then the
+> engine as first consumer. M2.5's open items are its step 2; M3 below is
+> superseded (Planar's CLI is Zig).
+
 Current state: **the declaration and parse halves are complete; the result half
 is not.** The library declares command trees — by hand or derived from a plain
 struct — validates them at compile time, parses argv, enforces required options
@@ -130,7 +135,10 @@ These three were assigned to "Milestone-3 tasks" in comments in `:actions` and
 between milestones rather than being dropped deliberately. They are the
 remaining library work; M3 and M4 are integration and toolchain.
 
-## M3 — Planar integration
+## M3 — Planar integration (superseded)
+
+Superseded on 2026-12-09: Planar's CLI is Zig, and the first C++ consumer is
+centurion-engine ([parity.md](parity.md), step 6). Kept for its findings.
 
 **The original form of this milestone was wrong.** It said "replace
 `src/lib/cli/` with etcli", written at scaffold time before planar's
