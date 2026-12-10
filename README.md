@@ -22,7 +22,7 @@ Reflection is not available on the pinned toolchain yet (clang 23.1.7 has no
 P2996 — [measured, not assumed](docs/toolchain-parity.md#reflection-not-available-on-this-pin)),
 so introspection currently enters through one explicit seam that becomes
 reflection-backed in a single-file change later. That seam is the load-bearing
-design decision in the repository: [ADR 0003](docs/adr/0003-reflection-seam.md).
+design decision in the repository: ADR 0003, kept with the owning product's documents, outside this repository.
 
 ```cpp
 import etcli;
@@ -86,8 +86,6 @@ change.
 | [Quickstart](docs/quickstart.md) | A first CLI in a few minutes |
 | [Guides](docs/guides/README.md) | Each feature in depth, with snippets from the examples |
 | [Examples](examples/) | Complete programs; `ctest` builds and runs them |
-| [Specification](docs/spec.md) | What the library does today, with citable IDs |
-| [Architecture](docs/architecture.md) | How it is built: partitions, flows, memory, tests |
 | [Parity with etcli-zig](docs/parity.md) | What is missing, and the order it lands in |
 | [Releases and API policy](docs/release.md) | Versioning and what counts as breaking |
 | [Changelog](CHANGELOG.md) | What changed |
@@ -96,9 +94,9 @@ change.
 
 | | |
 |---|---|
-| **[Modules only](docs/adr/0001-modules-only.md)** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
-| **[Allocation-free](docs/adr/0002-allocation-free-runtime.md)** | Parsing, conversion, results, errors, and help rendering allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
-| **[One introspection seam](docs/adr/0003-reflection-seam.md)** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
+| **Modules only** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
+| **Allocation-free** | Parsing, conversion, results, errors, and help rendering allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
+| **One introspection seam** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
 
 ## Requirements
 
@@ -162,8 +160,7 @@ the source tree.
 | `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |
 | `examples/` | Complete programs, built and run by `ctest` (label `examples`) |
-| `docs/` | Spec, architecture, quickstart, guides, parity plan, release policy |
-| `docs/adr/` | Accepted architectural decisions |
+| `docs/` | Quickstart, guides, parity plan, release policy |
 | `docs/toolchain-parity.md` | The pin, how it was verified, and the reflection probes |
 | `docs/roadmap.md` | What is not here yet |
 

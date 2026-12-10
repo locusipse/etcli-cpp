@@ -4,7 +4,8 @@
 
 Read, in this order:
 
-1. [`docs/adr/`](docs/adr/) — the three decisions everything else follows from:
+1. The three decisions everything else follows from (ADR 0001 to 0003,
+   kept with the owning product's documents, outside this repository):
    modules only, allocation-free, one introspection seam. These are invariants,
    not preferences, and each is enforced by something in the build rather than
    by review.

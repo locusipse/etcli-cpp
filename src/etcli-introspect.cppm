@@ -24,7 +24,7 @@
 ///      never exist at runtime, so a runtime dependency on introspection would
 ///      be exactly the coupling that makes the swap impossible later.
 ///
-/// See docs/adr/0003-reflection-seam.md for the decision and its alternatives.
+/// ADR 0003, the reflection seam, records the decision and its alternatives.
 
 export module etcli:introspect;
 
