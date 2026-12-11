@@ -5,8 +5,8 @@ allocation-free, with command trees validated at compile time, argv parsing,
 typed results and help rendering. It is being brought to parity with
 [etcli-zig](https://github.com/locusipse/etcli-zig) so that every
 first-party locusipse C++ CLI parses its arguments with it
-([docs/parity.md](docs/parity.md)). The repository moved from `rdrsss/etcli`
-on 2026-12-09; the module and the CMake package keep the name `etcli`.
+([docs/parity.md](docs/parity.md)). The repository moved to the locusipse
+organization on 2026-12-09 and was renamed etcli-cpp; the module and the CMake package keep the name `etcli`.
 The repository is public under the MIT licence.
 
 Follow [project-standards](https://github.com/locusipse/project-standards).
@@ -200,6 +200,6 @@ which reflection will not supply either — they are arguments to `cmd_from`).
 
 ## Where the code came from
 
-etcli was ported from argpcli (`locumipsum/argpcli`, branch
-`feat/argpcli-m1-declaration`), which no longer resolves on GitHub. The port
+etcli was ported from argpcli, an earlier C++23 library that was never
+published. The port
 is complete; nothing here should need it.

@@ -3,13 +3,17 @@
 A C++26 modules-only, allocation-free library for declaring a command tree
 and parsing arguments against it.
 
-> **Status: not yet ready for a consumer.** Command trees (written or derived),
-> compile-time validation, argv parsing, conversions, actions, and
-> help/diagnostic rendering work, with a compile-fail lane and a libFuzzer
-> lane. Defaults are not applied, positionals are not converted, and nothing
-> fills in a typed result yet; handlers, a runner, completion scripts, man
-> pages and schemas are missing. [docs/parity.md](docs/parity.md) lists every
-> gap against etcli-zig and the order they close in.
+## Status
+
+Status (2026-12-10): not yet ready for a consumer, and no release is tagged.
+Command trees (written or derived), compile-time validation, argv parsing,
+conversions, actions, and help and diagnostic rendering work, with a
+compile-fail lane and a libFuzzer lane. Defaults are not applied, positionals
+are not converted, and nothing fills in a typed result yet; handlers, a
+runner, completion scripts, man pages and schemas are missing.
+[docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
+order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
+The build and tests are verified on macOS on Apple Silicon only.
 
 ## What it is for
 
@@ -79,26 +83,9 @@ may name `describe` — a rule the build enforces at configure time, not a
 convention. Together those are what make the reflection swap a one-file
 change.
 
-## Documentation
+## Getting started
 
-| Start here | |
-|---|---|
-| [Quickstart](docs/quickstart.md) | A first CLI in a few minutes |
-| [Guides](docs/guides/README.md) | Each feature in depth, with snippets from the examples |
-| [Examples](examples/) | Complete programs; `ctest` builds and runs them |
-| [Parity with etcli-zig](docs/parity.md) | What is missing, and the order it lands in |
-| [Releases and API policy](docs/release.md) | Versioning and what counts as breaking |
-| [Changelog](CHANGELOG.md) | What changed |
-
-## Three commitments
-
-| | |
-|---|---|
-| **Modules only** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
-| **Allocation-free** | Parsing, conversion, results, errors, and help rendering allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
-| **One introspection seam** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
-
-## Requirements
+### Requirements
 
 macOS on Apple Silicon, Homebrew LLVM 23 with libc++, CMake 4.5 or newer, Ninja.
 `make toolchain-check` verifies your toolchain matches the pin (and tells you
@@ -111,7 +98,7 @@ the pin and how it was verified.
 Ninja is not a preference: it is the only generator that scans C++ module
 dependencies.
 
-## Build, test, lint
+### Build, test, lint
 
 ```sh
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug
@@ -130,7 +117,7 @@ the same set only when started by hand; CI never runs automatically.
 `build/<preset>/`; configuring also drops a git-ignored `compile_commands.json`
 symlink at the root for clangd.
 
-## Consuming it
+### Consuming it
 
 Two supported paths, both checked on every test run:
 
@@ -149,6 +136,25 @@ recompiles. BMIs are not portable across compiler versions or flags and are
 never installed. The `consumer_check` test installs into a throwaway prefix,
 builds a separate project against it, and fails if the package depends on
 the source tree.
+
+## Documentation
+
+| Start here | |
+|---|---|
+| [Quickstart](docs/quickstart.md) | A first CLI in a few minutes |
+| [Guides](docs/guides/README.md) | Each feature in depth, with snippets from the examples |
+| [Examples](examples/) | Complete programs; `ctest` builds and runs them |
+| [Parity with etcli-zig](docs/parity.md) | What is missing, and the order it lands in |
+| [Releases and API policy](docs/release.md) | Versioning and what counts as breaking |
+| [Changelog](CHANGELOG.md) | What changed |
+
+## Three commitments
+
+| | |
+|---|---|
+| **Modules only** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
+| **Allocation-free** | Parsing, conversion, results, errors, and help rendering allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
+| **One introspection seam** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
 
 ## Layout
 
