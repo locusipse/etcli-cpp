@@ -30,7 +30,7 @@ not everything a consumer needs.
 
 ## M1 — argpcli port (complete)
 
-Ported from `locumipsum/argpcli`, branch `feat/argpcli-m1-declaration`.
+Ported from argpcli, an earlier C++23 library that was never published.
 
 - [x] Identity rename `argpcli` -> `etcli` across module, namespace, target
 - [x] All 12 partitions: names, declaration, validation, input, parser,
