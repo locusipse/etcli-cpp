@@ -39,3 +39,39 @@ vendor/**/.git/
 # ============================================================================
 
 .worktrees/
+
+# C++ (cpp:gitignore)
+*.d
+*.slo
+*.lo
+*.o
+*.obj
+*.gch
+*.pch
+*.ilk
+*.pdb
+*.so
+*.dylib
+*.dll
+*.so.*
+*.mod
+*.smod
+*.lai
+*.la
+*.a
+*.lib
+*.exe
+*.out
+*.app
+/build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+install_manifest.txt
+CMakeUserPresets.json
+external/
+*.tmp
+*.log
+*.bak
+*.dwo
+Testing/
