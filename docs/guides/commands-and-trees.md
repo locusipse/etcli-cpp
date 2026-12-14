@@ -13,7 +13,7 @@ command structure:
 constexpr auto tree = etcli::cmd({
     .name_        = "files",
     .summary_     = "Copy and list files",
-    .options_     = etcli::options(/* --help, --verbose, --color */),
+    .options_     = etcli::options(/* --verbose, --color */),
     .subcommands_ = etcli::subcommands(
         etcli::cmd({
             .name_        = "copy",
@@ -52,8 +52,10 @@ Fields are designated initializers and must appear in the order above.
 `etcli::valid(tree)` checks the whole tree: name grammar, duplicate names and
 aliases, generated `--no-` names colliding with others, positional order,
 constraint members that do not exist, defaults that contradict their action,
-and more. Use it in a `static_assert`, and a bad declaration does not
-compile. Each rule has a fixture in
+the reserved names `--help` and `-h`, and more. A bad declaration does not
+compile: `parse` checks `valid(tree)` itself, so an invalid tree cannot be
+parsed, and a `static_assert(etcli::valid(tree))` next to the declaration
+reports the same failure where the tree is written. Each rule has a fixture in
 [tests/compile_fail/](../../tests/compile_fail/) that must fail to build.
 
 ## How commands are numbered
@@ -69,9 +71,8 @@ constexpr std::size_t root_cmd = 0;
 constexpr std::size_t copy_cmd = 1;
 constexpr std::size_t list_cmd = 2;
 
-constexpr std::size_t help_opt    = 0; // on root, inherited
-constexpr std::size_t verbose_opt = 1; // on root, inherited
-constexpr std::size_t color_opt   = 2; // on root, inherited
+constexpr std::size_t verbose_opt = 0; // on root, inherited
+constexpr std::size_t color_opt   = 1; // on root, inherited
 constexpr std::size_t to_opt      = 0; // on copy
 constexpr std::size_t force_opt   = 1; // on copy
 ```
@@ -81,28 +82,45 @@ same numbers ([parsing and results](parsing-and-results.md#typed-results)).
 
 ## Selecting a command
 
-The parser reads command words from the start of the arguments. It matches
-each word against the current command's children, by name first and then by
-alias, and descends. An alias selects the same command, with the same number:
-`files cp` and `files copy` both match command 1.
-
-Selection stops at the first word that is not a child command. That
-includes any option. So options, inherited ones included, come **after** the
-command words:
+Command words and options may stand anywhere before `--`. A word that equals
+the name or an alias of a child of the current command moves the path to that
+child, wherever it stands; an alias selects the same command, with the same
+number: `files cp` and `files copy` both match command 1. Every other word is
+a positional of the command finally selected.
 
 ```text
-files copy -vv --to out a.txt     # accepted
-files -vv copy --to out a.txt     # error: unrecognized command 'copy'
+files copy -vv --to out a.txt     # selects copy
+files -vv copy --to out a.txt     # the same command line
+files copy a.txt --to out -vv     # so is this
 ```
 
-etcli-zig and many other parsers accept global options before the command
-word; etcli does not yet.
+Matching is exact. A word that is the name of a child always selects it, so a
+command that has subcommands cannot take a positional with the same text; put
+it after `--`, where every token is a positional and no word is a command:
+
+```text
+files copy -- list a.txt          # sources: list, a.txt
+```
+
+While the path is being resolved, an option of a command already on the path
+that takes a value keeps its value from being read as a command word:
+`tool --profile copy copy a.txt` gives `--profile` the value `copy`. An option
+of a command not yet reached is not known at that point, so
+`tool --out copy a` reads `--out` as a flag, selects `copy`, and then `--out`
+takes `a`. Once the whole line is read, every option is matched against the
+selected command and its ancestors.
+
+The staged functions `select_command`, `parse_options` and `parse_positionals`
+read a line in that order and stop where the next stage starts, so `-v copy`
+stops `select_command` at the root. `parse` does not call them in turn; it reads
+the whole line, using the same option and positional readers. They stay for a
+program that wants the stages.
 
 ## Inherited options
 
 An option declared on a command is accepted by all of its descendants. In
-`files`, `--help`, `--verbose` and `--color` are declared on the root, so
-`files copy --help` and `files list -v` work. Help lists them under
+`files`, `--verbose` and `--color` are declared on the root, so
+`files copy --color` and `files list -v` work. Help lists them under
 "Global options". You read an inherited option with the number of the
 command that declares it, not the matched command; see
 [parsing and results](parsing-and-results.md).

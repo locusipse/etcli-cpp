@@ -25,7 +25,7 @@ what is specific to this repository.
 | What changed, release by release | [CHANGELOG.md](CHANGELOG.md) |
 | The CI workflow (manual trigger only; never automatic) | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | What is missing against etcli-zig, and the order it lands in | [docs/parity.md](docs/parity.md) |
-| What has been built, milestone by milestone, and what is still inert | [docs/roadmap.md](docs/roadmap.md) |
+| What has been built, milestone by milestone, and what is still missing | [docs/roadmap.md](docs/roadmap.md) |
 | The compiler and CMake pin, how it was verified, the reflection probes, warning carve-outs | [docs/toolchain-parity.md](docs/toolchain-parity.md) |
 | The library: one `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
 | Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target | [tests/](tests/) |
@@ -109,7 +109,7 @@ before a `release` build on the shared Mac.
   is `consteval` and stays that way.
 - **Everything spec-shaped is `consteval`; everything argv-shaped is
   `constexpr`.** Keep the parse path constant-evaluable so tests can
-  `static_assert` whole parses — the suite's 570 `static_assert`s are only
+  `static_assert` whole parses — the suite's `static_assert`s are only
   possible because nothing in that path escapes constant evaluation. Losing
   that is a real regression even when the runtime behavior is unchanged.
 - **One library target.** Module partitions all belong to the `etcli` target
@@ -138,7 +138,7 @@ shared `RESOURCE_LOCK` and never run concurrently with each other — `ctest -j`
 is safe. `tests/compile_fail/` is excluded from `make lint`: those fixtures
 are supposed to be ill-formed.
 
-All gates are green as of the M1 port commit. `make lint` requires a
+`make lint` requires a
 built debug tree, not merely a configured one: clang-tidy needs a compilation
 database with materialized module BMIs.
 

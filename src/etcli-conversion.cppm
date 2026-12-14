@@ -1,5 +1,6 @@
 export module etcli:conversion;
 
+import :names;
 import :declaration;
 import std;
 
@@ -283,6 +284,77 @@ constexpr auto converts_as(value_kind kind, std::string_view input, completion<C
     return convert_choice(input, metadata).has_value();
   }
   return false;
+}
+
+// The outcome of checking a token against a choice's candidates at parse time.
+// `member_` is true when the token equals one candidate exactly. Otherwise
+// `suggestion_` is the index of the candidate nearest to it within edit distance
+// 2 (the first declared on a tie), or `npos` when none is that close. The index,
+// not the text, is what an error carries: the candidate text lives in the
+// declaration, so the error stays a small value and the renderer reads the text
+// from the tree.
+struct choice_check {
+  bool        member_{false};
+  std::size_t suggestion_{npos};
+};
+
+// The distance between @p left and @p right when it is at most @p bound, or
+// `bound + 1` when it is larger. Two-row dynamic programme over fixed arrays of
+// `Capacity + 1` entries, where `Capacity` bounds @p right (a candidate, so at
+// most `max_text_`); @p left is first rejected by length when it is more than
+// @p bound longer or shorter, so it never exceeds `Capacity + bound`. No
+// allocation, constant-evaluable.
+template <std::size_t Capacity>
+constexpr auto bounded_edit_distance(std::string_view left, std::string_view right, std::size_t bound) -> std::size_t {
+  auto const far = bound + 1;
+  if (left.size() > right.size() + bound || right.size() > left.size() + bound || right.size() > Capacity) {
+    return far;
+  }
+  std::array<std::size_t, Capacity + 1> previous{};
+  std::array<std::size_t, Capacity + 1> current{};
+  for (std::size_t column = 0; column <= right.size(); ++column) {
+    previous[column] = column;
+  }
+  for (std::size_t row = 0; row < left.size(); ++row) {
+    current[0]    = row + 1;
+    auto smallest = current[0];
+    for (std::size_t column = 0; column < right.size(); ++column) {
+      auto const substitution = previous[column] + (left[row] == right[column] ? 0U : 1U);
+      auto const deletion     = previous[column + 1] + 1;
+      auto const insertion    = current[column] + 1;
+      current[column + 1]     = std::min({substitution, deletion, insertion});
+      smallest                = std::min(smallest, current[column + 1]);
+    }
+    if (smallest > bound) {
+      return far;
+    }
+    previous = current;
+  }
+  return previous[right.size()] <= bound ? previous[right.size()] : far;
+}
+
+// Check a token against a `choices` completion. A completion of another kind has
+// no candidates, so nothing is a member and nothing is suggested.
+template <capacities Caps>
+constexpr auto check_choice(std::string_view token, completion<Caps> const& metadata) -> choice_check {
+  choice_check result{};
+  if (metadata.kind_ != completion_kind::choices) {
+    return result;
+  }
+  constexpr std::size_t bound = 2;
+  std::size_t           best  = bound + 1;
+  for (std::size_t index = 0; index < metadata.candidates_.size(); ++index) {
+    auto const candidate = metadata.candidates_[index].view();
+    if (candidate == token) {
+      return choice_check{.member_ = true, .suggestion_ = npos};
+    }
+    auto const distance = bounded_edit_distance<Caps.max_text_>(token, candidate, bound);
+    if (distance < best) {
+      best               = distance;
+      result.suggestion_ = index;
+    }
+  }
+  return result;
 }
 
 } // namespace detail

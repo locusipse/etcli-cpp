@@ -59,12 +59,7 @@ and `etcli::valid` checks it at compile time. From
 constexpr auto tree = etcli::cmd({
     .name_    = "greet",
     .summary_ = "Print a greeting",
-    .options_ = etcli::options(etcli::opt({.long_name_   = "--help",
-                                           .short_name_  = 'h',
-                                           .description_ = "Show this help",
-                                           .value_       = etcli::value_kind::boolean,
-                                           .action_      = etcli::option_action::set_true}),
-                               etcli::opt({.long_name_     = "--name",
+    .options_ = etcli::options(etcli::opt({.long_name_     = "--name",
                                            .short_name_    = 'n',
                                            .description_   = "Who to greet",
                                            .value_         = etcli::value_kind::text,
@@ -76,29 +71,31 @@ constexpr auto tree = etcli::cmd({
                                            .value_         = etcli::value_kind::signed_integer,
                                            .action_        = etcli::option_action::set,
                                            .default_value_ = "1"}),
-                               etcli::opt({.long_name_   = "--shout",
-                                           .description_ = "Use capital letters",
-                                           .value_       = etcli::value_kind::boolean,
-                                           .action_      = etcli::option_action::set_true})),
+                               etcli::opt({.long_name_ = "--shout", .description_ = "Use capital letters"})),
 });
 
 static_assert(etcli::valid(tree));
 ```
 
-etcli does not add `--help` for you. Declare it like any other option.
+An option that names no action gets the one its kind implies: a boolean option
+like `--shout` is a flag (`--shout`, `--shout=true`, `--shout=false`), and every
+other kind takes a value. `--help` and `-h` are not declared: the parse
+recognizes them itself, and the names are reserved.
 
 ## Parse and answer
 
-`parse` reads the arguments into a state that allocates nothing. Check for
-`--help` first, then for a parse error:
+`parse` reads the arguments into a state that allocates nothing. It checks
+`valid(tree)` at compile time itself, so a tree that breaks a rule does not
+build. Check whether help was asked for first, then for a parse error:
 
 ```cpp
   auto const arguments = etcli::borrowed_arguments::from_process(argc, argv);
   auto const state     = etcli::parse<tree>(arguments);
 
-  // Options are recorded even when a later stage fails, so `--help` wins
-  // over an error elsewhere on the line.
-  if (state.option_present(root, help_opt)) {
+  // `--help` and `-h` are the parse's own: it stops there with a help outcome
+  // (nothing after the token is read, so a later error does not hide it) and the
+  // program renders the page.
+  if (state.help_requested()) {
     return print_help(state.command_index());
   }
   if (state.failed()) {
@@ -130,7 +127,6 @@ Print a greeting
 Usage: greet [OPTIONS]
 
 Options:
-  -h, --help         Show this help
   -n, --name <text>  Who to greet (default: world)
   -t, --times <int>  How many times (default: 1)
       --shout        Use capital letters

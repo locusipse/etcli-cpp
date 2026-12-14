@@ -117,11 +117,16 @@ export enum class value_kind {
  * append to a bounded list, count occurrences, or set a boolean true/false.
  */
 export enum class option_action {
-  set,      ///< Replace the stored value with the parsed value.
-  append,   ///< Append the parsed value to bounded repeated storage.
-  count,    ///< Increment a bounded occurrence counter (for example `-vvv`).
-  set_true, ///< Store boolean true on occurrence.
-  set_false ///< Store boolean false on occurrence.
+  set,       ///< Replace the stored value with the parsed value.
+  append,    ///< Append the parsed value to bounded repeated storage.
+  count,     ///< Increment a bounded occurrence counter (for example `-vvv`).
+  set_true,  ///< Store boolean true on occurrence; also takes `=true` and `=false`.
+  set_false, ///< Store boolean false on occurrence.
+  /// No action was declared. It means `set_true` for a boolean option and `set`
+  /// for every other kind, however the node was built; @ref effective_action
+  /// gives the action it stands for, and every reader of an action uses that.
+  /// `opt` and `options` also store the resolved action.
+  automatic
 };
 
 /**
@@ -265,7 +270,7 @@ struct option_node {
   /** @brief Scalar value category. */
   value_kind value_{value_kind::boolean};
   /** @brief Occurrence action. */
-  option_action action_{option_action::set};
+  option_action action_{option_action::automatic};
   /** @brief Generated-surface visibility. */
   visibility visibility_{visibility::visible};
   /** @brief Whether the option must be supplied. */
@@ -290,6 +295,27 @@ struct option_node {
    */
   constexpr auto operator==(option_node const&) const -> bool = default;
 };
+
+/**
+ * @brief The action an option performs, with @ref option_action::automatic resolved.
+ *
+ * An option that names no action is a flag (`set_true`) when its value is
+ * `boolean` and takes a value (`set`) otherwise. The rule holds for every node,
+ * built through `opt` or by aggregate initialization, so everything that reads an
+ * option's action reads it through this function. An explicit action, including
+ * `set` on a boolean option, is returned as declared.
+ *
+ * @tparam Caps Capacity profile of the option.
+ * @param option The option to read.
+ * @return The declared action, or the one its value kind implies.
+ */
+export template <capacities Caps>
+[[nodiscard]] constexpr auto effective_action(option_node<Caps> const& option) -> option_action {
+  if (option.action_ != option_action::automatic) {
+    return option.action_;
+  }
+  return option.value_ == value_kind::boolean ? option_action::set_true : option_action::set;
+}
 
 /**
  * @brief A value-oriented positional declaration.
@@ -659,6 +685,19 @@ consteval auto dynamic_completion(std::string_view provider) -> completion<Caps>
 // non-deduced context so the braced initializer targets the profile's node type.
 // ---------------------------------------------------------------------------
 
+namespace detail {
+
+// An option that names no action gets the one its kind implies (`effective_action`).
+// `opt` and `options` store it so a built tree reads the same as a hand-written
+// one that names the action; a node built around them is read the same way.
+template <capacities Caps>
+consteval auto with_resolved_action(option_node<Caps> node) -> option_node<Caps> {
+  node.action_ = effective_action(node);
+  return node;
+}
+
+} // namespace detail
+
 /**
  * @brief Author one option declaration from a designated-initializer aggregate.
  * @tparam Caps Capacity profile (defaults to the simple tier).
@@ -667,7 +706,7 @@ consteval auto dynamic_completion(std::string_view provider) -> completion<Caps>
  */
 export template <capacities Caps = default_capacities>
 consteval auto opt(std::type_identity_t<option_node<Caps>> node) -> option_node<Caps> {
-  return node;
+  return detail::with_resolved_action(node);
 }
 
 /**
@@ -703,7 +742,7 @@ export template <capacities Caps = default_capacities, typename... Options>
 consteval auto options(Options... declared_options) -> option_set<Caps> {
   static_assert(sizeof...(Options) <= Caps.max_options_, "etcli declaration: too many options");
   option_set<Caps> result{};
-  (void)((result.items_.at(result.count_++) = declared_options), ...);
+  (void)((result.items_.at(result.count_++) = detail::with_resolved_action<Caps>(declared_options)), ...);
   return result;
 }
 

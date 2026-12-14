@@ -37,8 +37,17 @@ namespace {
 constexpr auto fuzz_tree = etcli::cmd({
     .name_        = "tool",
     .summary_     = "Parser-robustness fuzz tree",
-    .options_     = etcli::options(etcli::opt(
-        {.long_name_ = "--config", .short_name_ = 'c', .value_ = etcli::value_kind::text, .action_ = etcli::option_action::set})),
+    .options_     = etcli::options(etcli::opt({.long_name_  = "--config",
+                                               .short_name_ = 'c',
+                                               .value_      = etcli::value_kind::text,
+                                               .action_     = etcli::option_action::set}),
+                                   // A bare boolean (a flag that also takes `=true` and `=false`), a negatable
+                                   // one, and a choice: the placement, boolean and choice-check paths.
+                                   etcli::opt({.long_name_ = "--verbose", .short_name_ = 'v'}),
+                                   etcli::opt({.long_name_ = "--color", .negatable_ = true}),
+                                   etcli::opt({.long_name_  = "--format",
+                                               .value_      = etcli::value_kind::choice,
+                                               .completion_ = etcli::choice_completion("json", "text")})),
     .subcommands_ = etcli::subcommands(
         etcli::cmd({
             .name_        = "copy",
@@ -58,7 +67,10 @@ constexpr auto fuzz_tree = etcli::cmd({
                                                        .action_     = etcli::option_action::append})),
             .positionals_ = etcli::positionals(
                 etcli::pos({.name_ = "source", .value_ = etcli::value_kind::text, .required_ = false}),
-                etcli::pos({.name_ = "dest", .value_ = etcli::value_kind::text, .required_ = false}),
+                etcli::pos({.name_       = "dest",
+                            .value_      = etcli::value_kind::choice,
+                            .required_   = false,
+                            .completion_ = etcli::choice_completion("keep", "move")}),
                 etcli::pos({.name_ = "extra", .value_ = etcli::value_kind::text, .required_ = false, .maximum_count_ = 3})),
         }),
         etcli::cmd({
@@ -186,6 +198,8 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   sink += state.positionals().size();
   sink += static_cast<std::size_t>(state.failed());
   sink += static_cast<std::size_t>(state.terminated());
+  sink += static_cast<std::size_t>(state.help_requested());
+  sink += state.error().suggestion_index();
   sink += static_cast<std::size_t>(state.error().category());
   for (std::size_t index = 0; index < state.options().size(); ++index) {
     sink += state.options()[index].value().size();
@@ -216,6 +230,7 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   auto const guarded = etcli::parse<postcondition_tree>(arguments);
   sink += guarded.command_index();
   sink += static_cast<std::size_t>(guarded.failed());
+  sink += static_cast<std::size_t>(guarded.help_requested());
   sink += static_cast<std::size_t>(guarded.error().category());
   sink += guarded.error().option_index();
   sink += guarded.error().constraint_index();
@@ -234,7 +249,8 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   auto const typed = etcli::parse<result_tree>(arguments);
   sink += typed.command_index();
   sink += static_cast<std::size_t>(typed.failed());
-  if (!typed.failed()) {
+  sink += static_cast<std::size_t>(typed.help_requested());
+  if (!typed.failed() && !typed.help_requested()) {
     etcli::result_storage<result_tree, 0, 2> cramped_storage{};
     auto const                               cramped_result = etcli::result_from<result_tree, 0>(typed, cramped_storage);
     sink += static_cast<std::size_t>(cramped_result.has_value());

@@ -3,6 +3,7 @@ export module etcli:parser;
 import :names;
 import :declaration;
 import :input;
+import :option_grammar;
 import std;
 
 // ---------------------------------------------------------------------------
@@ -56,6 +57,17 @@ import std;
 // satisfy either is a Milestone-4 grammar concern (roadmap slug
 // `grammar-precedence`); here a token that is not a child command simply stops
 // selection. Abbreviated or case-folded command names are likewise out of scope.
+//
+// Two selections live here. `select_command` is the staged one described above:
+// it takes command words from the front of the stream and stops at the first
+// token that is not one. `parse` does not use it. With command words allowed
+// anywhere before `--` (`tool -v copy a.txt --force`), the command is not known
+// until the stream has been read, so `parse` calls `detail::resolve_command`,
+// which reads the whole stream once, takes every command word, and records where
+// the words were so the option and positional readers can step over them. An
+// option of a command already on the path that takes a value keeps its value
+// from being read as a command word (`tool --profile copy copy`); an option of a
+// command not yet reached is not known at that point, and is read as a flag.
 // ---------------------------------------------------------------------------
 
 namespace etcli {
@@ -138,6 +150,35 @@ template <auto Tree>
 template <auto Tree>
 inline constexpr std::size_t selection_path_depth =
     tree_path_depth<Tree>() > default_path_depth ? tree_path_depth<Tree>() : default_path_depth;
+
+// Whether an option-shaped token takes the token after it as its value, judged
+// against the options of the command at @p current and its ancestors only. A
+// long option without an attached `=value` takes one when its action does; a
+// short cluster does when its last character is a value-taking option with
+// nothing of the cluster left over. An unknown spelling takes none: the option
+// reader reports it later, against the command finally selected.
+template <auto Tree>
+[[nodiscard]] constexpr auto token_takes_next_value(std::size_t current, std::string_view token) -> bool {
+  if (token.starts_with("--")) {
+    if (token.find('=') != std::string_view::npos) {
+      return false;
+    }
+    auto const match = resolve_long_option<Tree>(current, token);
+    return match.matched() && !match.negated_ &&
+           option_takes_value(effective_action(Tree.nodes_[match.command_index_].options_[match.option_index_]));
+  }
+  std::string_view const cluster = token.substr(1);
+  for (std::size_t position = 0; position < cluster.size(); ++position) {
+    auto const match = resolve_short_option<Tree>(current, cluster[position]);
+    if (!match.matched()) {
+      return false;
+    }
+    if (option_takes_value(effective_action(Tree.nodes_[match.command_index_].options_[match.option_index_]))) {
+      return position + 1 == cluster.size();
+    }
+  }
+  return false;
+}
 
 } // namespace detail
 
@@ -290,5 +331,111 @@ export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<
   result.path_  = detail::canonical_path<Tree, MaxDepth>(current);
   return result;
 }
+
+namespace detail {
+
+// The outcome of resolving the command path over a whole stream: the selection
+// and the argv index of each command word taken, in order.
+template <std::size_t Capacity, std::size_t MaxDepth>
+struct resolution {
+  command_selection<Capacity, MaxDepth> selection_{};
+  std::array<std::size_t, MaxDepth>     words_{};
+  std::size_t                           word_count_{};
+
+  [[nodiscard]] constexpr auto words() const -> std::span<std::size_t const> {
+    return std::span<std::size_t const>{words_.data(), word_count_};
+  }
+};
+
+// Resolve the command path over the stream from @p cursor (taken by value: the
+// caller's cursor is not moved). Reads to the end of the stream or to the first
+// `--` or help token, whichever comes first, so a command word after either is
+// not a command word. See the partition overview.
+template <auto Tree, std::size_t MaxDepth>
+[[nodiscard]] constexpr auto resolve_command(argument_cursor cursor) -> resolution<selection_capacity<Tree>, MaxDepth> {
+  static_assert(MaxDepth >= tree_path_depth<Tree>(),
+                "etcli parse: MaxDepth is smaller than the tree's deepest command path; the canonical path "
+                "would silently truncate. Increase MaxDepth (its default already sizes itself from the tree).");
+  resolution<selection_capacity<Tree>, MaxDepth> result{};
+  if (Tree.size() == 0) {
+    return result;
+  }
+
+  std::size_t current   = 0;
+  std::size_t depth     = 0;
+  bool        saw_other = false;
+  while (!cursor.exhausted()) {
+    std::string_view const token = cursor.peek();
+    if (token == "--" || token == "--help" || token == "-h") {
+      saw_other = true;
+      break;
+    }
+    std::size_t const index = cursor.index();
+    (void)cursor.advance();
+    if (!is_option_token(token)) {
+      auto const child = matching_child<Tree>(current, token);
+      if (child != npos) {
+        result.words_[result.word_count_++] = index;
+        current                             = child;
+        ++depth;
+      } else {
+        saw_other = true;
+      }
+      continue;
+    }
+    saw_other = true;
+    if (!cursor.exhausted() && token_takes_next_value<Tree>(current, token)) {
+      (void)cursor.advance();
+    }
+  }
+
+  result.selection_.index_ = current;
+  result.selection_.depth_ = depth;
+  result.selection_.stop_  = saw_other ? selection_stop::non_command_token : selection_stop::exhausted;
+  result.selection_.path_  = canonical_path<Tree, MaxDepth>(current);
+  return result;
+}
+
+// A cursor over the stream with the command words taken out, which is the tail
+// the option and positional readers see: `tool task --name add` with `task` and
+// `add` words reads as `--name` alone, so `--name` finds no value. `index()` is
+// still the argv index, so errors name the token the caller typed.
+class tail_cursor {
+  argument_cursor*             _inner;
+  std::span<std::size_t const> _words;
+  std::size_t                  _next_word{0};
+
+  constexpr auto settle() -> void {
+    while (!_inner->exhausted() && _next_word < _words.size() && _inner->index() == _words[_next_word]) {
+      (void)_inner->advance();
+      ++_next_word;
+    }
+  }
+
+public:
+  constexpr tail_cursor(argument_cursor& inner, std::span<std::size_t const> words) : _inner{&inner}, _words{words} {
+    settle();
+  }
+
+  [[nodiscard]] constexpr auto exhausted() const -> bool {
+    return _inner->exhausted();
+  }
+
+  [[nodiscard]] constexpr auto index() const -> std::size_t {
+    return _inner->index();
+  }
+
+  [[nodiscard]] constexpr auto peek() const -> std::string_view {
+    return _inner->peek();
+  }
+
+  constexpr auto advance() -> std::string_view {
+    std::string_view const token = _inner->advance();
+    settle();
+    return token;
+  }
+};
+
+} // namespace detail
 
 } // namespace etcli

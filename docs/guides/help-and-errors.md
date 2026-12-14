@@ -31,15 +31,14 @@ List matching files
 Usage: files list [OPTIONS]
 
 Options:
-  -i, --include <text>    Pattern to include; repeatable
-      --sort <name|size>  Sort order
-      --json              Print JSON
-      --text              Print plain text
+  -i, --include <text>     Pattern to include; repeatable
+      --sort <name|size>   Sort order
+      --json               Print JSON
+      --text               Print plain text
 
 Global options:
-  -h, --help              Show this help
-  -v, --verbose           More output; repeat for more
-      --color             Colour the output
+  -v, --verbose            More output; repeat for more
+      --color, --no-color  Colour the output
 
 Constraints:
   format: at most one of --json, --text
@@ -52,12 +51,19 @@ constraint groups. Hidden options are left out; deprecated ones are marked
 fixed and checked character by character in
 [tests/render.t.cpp](../../tests/render.t.cpp).
 
-`render_usage(tree, command, sink)` writes the usage line alone.
+`render_usage(tree, command, sink)` writes the usage line alone. It shows
+` [OPTIONS]` when the command or an ancestor declares a visible option, so a
+subcommand with none of its own, whose parent declares some, still shows it.
+A negatable option lists its `--no-<name>` spelling after its aliases, and a
+boolean option that takes a separate value (`.action_ = set`) shows `<bool>`.
 
-etcli does not answer `--help` by itself. Declare a `--help` option on the
-root and check it after parsing ([parsing and results](parsing-and-results.md)).
-A runner that does this for you is planned ([parity.md](../parity.md),
-step 3).
+The parse answers `--help` and `-h` itself, but does not print anything: it
+ends with a help outcome, `state.help_requested()`, and
+`state.command_index()` names the command selected up to that token, so
+`files list --help` and `files --help list` ask for different pages. The
+program renders the page and chooses the exit code
+([parsing and results](parsing-and-results.md)). A runner that does this for
+you is planned ([parity.md](../parity.md), step 3).
 
 ## Measuring first
 
@@ -104,12 +110,17 @@ greet: error: unrecognized option '--nmae'
 files: error: missing required option '--to'
 files: error: constraint not satisfied: format: at most one of --json, --text
 derived: error: missing required argument <destination>
+files: error: unrecognized choice value 'date'; did you mean 'name'?
 ```
 
 The error itself is data. `parse_error` carries a `category()`
 (`unknown_long_option`, `unknown_command`, `missing_option_value`,
-`missing_required_option`, `constraint_violated` and others), the command,
-option or positional it concerns, and the offending token. A program can
+`unknown_choice`, `missing_required_option`, `constraint_violated` and
+others), the command, option or positional it concerns, and the offending
+token. An `unknown_choice` error also carries `suggestion_index()`: the index,
+among the candidates of the option or positional it names, of the one nearest
+to the token within edit distance 2 (the first declared on a tie), or
+`etcli::npos`. It is the only suggestion etcli makes. A program can
 render its own messages from it; `parse_error_text(category)` gives the
 standard wording.
 
