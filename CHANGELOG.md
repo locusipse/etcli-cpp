@@ -10,6 +10,18 @@ the first tag will be `v0.1.0`.
 
 ### Added
 
+- Declared defaults are applied (change P-151). An absent option's result holds
+  its `default_value_` converted by its kind, and help shows
+  `(default: <text>)`. `positional_node` gains `default_value_`, and an
+  optional, single-valued positional holds it when no token fills it.
+- `apply_positional`, the positional counterpart of `apply_option_action`: it
+  converts each token by the positional's `value_` kind, and a token that does
+  not convert is a `conversion_failed` error with its token index.
+  `option_action_error` gains `positional_index_`.
+- `result_from<Tree, Command>(state, storage)` builds a command's
+  `command_result` from a parse, in constant evaluation too, with
+  `result_storage` for the repeated fields, and `option_value_type` and
+  `positional_value_type`, the scalar behind a field.
 - `docs/spec.md`, `docs/architecture.md`, `docs/quickstart.md`, `docs/guides/`
   and `examples/`. The examples are built and run by `ctest`.
 - `docs/parity.md`: what etcli-cpp lacks against
@@ -20,6 +32,20 @@ the first tag will be `v0.1.0`.
 
 ### Changed
 
+- **Compatibility:** the field of an `append` option or a variadic positional in
+  `command_result` is a `std::span` of its value type over caller storage, and a
+  `count` option's field is a `std::uint64_t`. `option_result_type` and
+  `positional_result_type` name these field types; the scalar they used to name
+  is `option_value_type` and `positional_value_type`.
+  `apply_option_action`'s signatures use the scalar.
+- **Compatibility:** validation (`coherent_defaults`, rule SPEC-VAL-8) rejects a
+  default that does not convert as its kind says, a default on a positional
+  that is required or variadic, and any default on a `set_true` option other
+  than `true` on a negatable one. A negatable `set_true` option may default to
+  `true`.
+- **Compatibility:** `apply_option_action` also asserts `coherent_defaults`.
+- **Compatibility:** `render_help` appends `(default: <text>)` to an option or a
+  positional that declares a default.
 - Requires LLVM 23 and CMake 4.5 (was LLVM 22.1.8 and CMake 4.4). CMake 4.5
   made `import std;` stable, so the per-release experimental gate is gone.
 - The installed package is relocatable on CMake 4.5. `consumer_check` now
@@ -31,9 +57,7 @@ the first tag will be `v0.1.0`.
 
 ### Fixed
 
-- The README no longer claims the library is ready for a consumer: defaults
-  are not applied, positionals are not converted, and nothing fills in a
-  typed result yet.
+- The README no longer claims the library is ready for a consumer.
 
 ## Before the changelog
 

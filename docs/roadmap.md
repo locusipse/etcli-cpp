@@ -2,19 +2,21 @@
 
 > **2026-12-09:** this repository moved to `locusipse/etcli-cpp`. The work
 > ahead is ordered in [parity.md](parity.md): parity with etcli-zig, then the
-> engine as first consumer. M2.5's open items are its step 2; M3 below is
-> superseded (Planar's CLI is Zig).
+> engine as first consumer. M2.5's inert vocabulary closed in step 2's first
+> pull request (change P-151); the rest of step 2 is parse behaviour. M3 below
+> is superseded (Planar's CLI is Zig).
 
-Current state: **the declaration and parse halves are complete; the result half
-is not.** The library declares command trees — by hand or derived from a plain
-struct — validates them at compile time, parses argv, enforces required options
-and constraint groups, converts option values, applies option actions, derives
-the typed result *type*, and renders help and diagnostics into caller-owned
-storage. 176 tests green on debug, asan, and release; lint clean.
+Current state: **the declaration, parse and result halves are in place.** The
+library declares command trees — by hand or derived from a plain struct —
+validates them at compile time, parses argv, enforces required options and
+constraint groups, converts option and positional values, applies option and
+positional actions and declared defaults, builds the typed result of the matched
+command (`result_from`), and renders help and diagnostics into caller-owned
+storage. Green on debug, asan and release; lint clean.
 
-Not yet here: populating a typed result (nothing constructs a `command_result`),
-converting positionals, applying declared defaults, reflection itself, and
-integration into a real consumer. See M2.5 onward, and read M2.5 before
+Not yet here: the parse behaviour step 2 still owes (options before command
+words, `--help`, choice membership during the parse; [parity.md](parity.md)),
+reflection itself, and integration into a real consumer. Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
 not everything a consumer needs.
 
@@ -90,7 +92,7 @@ either, so they are new work, not port work:
       `fuzz-smoke` target for exploratory runs. First campaign: 4,000,000
       executions under ASan+UBSan, zero findings.
 
-## M2.5 — Parse postconditions (partial)
+## M2.5 — Parse postconditions and the inert vocabulary
 
 A review found that three pieces of declaration vocabulary were authored,
 validated, and then ignored at parse time. A caller could state something in a
@@ -116,24 +118,31 @@ mid-stream, so both run after the positional stage and rank below every syntax
 error. Both stayed `constexpr`, so `required_constraints.t.cpp` asserts whole
 parses under `static_assert`.
 
-Still open, and the reason this milestone is *partial* — the same class of
-declared-but-inert vocabulary, plus the layer that would consume it:
+The same class of declared-but-inert vocabulary, and the layer that would
+consume it, closed in change P-151 (parity step 2, first pull request):
 
-- [ ] **`option_node::default_value_` is inert.** Stored and coherence-checked,
-      never applied to a result and never printed in help.
-- [ ] **Positionals have no conversion path.** `positional_result_type` is
-      exported but no `convert_positional` exists; a declared
-      `value_kind::signed_integer` positional is only ever a `string_view`.
-- [ ] **`command_result` has no producer.** Every use in the tree is
-      `std::same_as` or `tuple_size_v`; nothing constructs one. The round trip
-      *spec struct -> tree -> parse -> spec struct* does not close, which is why
-      `tests/consumer/main.cpp` reads `state.option_present(0, 0)` by hand
-      instead of reading its own `tool_options`.
+- [x] **`option_node::default_value_` is applied.** An absent option's result
+      holds its default converted by its kind, and help shows
+      `(default: <text>)`. A default that does not convert, or sits on a
+      `count`, `set_false` or non-negatable `set_true` option, is a compile
+      error; a negatable `set_true` option may default to `true`, so `--no-x`
+      turns a flag that is on by default off.
+- [x] **Positionals are converted.** `apply_positional` is the positional
+      counterpart of `apply_option_action`, and a positional may declare a
+      default (`positional_node::default_value_`).
+- [x] **`command_result` has a producer.** `result_from<Tree, Command>(state,
+      storage)` builds it from a parse, in constant evaluation too. A repeated
+      field (an `append` option, a variadic positional) is a `std::span` over
+      a caller's `result_storage`; a `count` option's field is a
+      `std::uint64_t`.
 
-These three were assigned to "Milestone-3 tasks" in comments in `:actions` and
-`:result`, and then M3 was rewritten into planar integration — so they fell
-between milestones rather than being dropped deliberately. They are the
-remaining library work; M3 and M4 are integration and toolchain.
+These three had been assigned to "Milestone-3 tasks" in comments in `:actions`
+and `:result`, and then M3 was rewritten into planar integration — so they fell
+between milestones rather than being dropped deliberately.
+
+The pinned libc++ cannot convert a floating value in a constant expression, so a
+floating default is checked at declaration by its spelling, and a result with a
+floating field is built at run time.
 
 ## M3 — Planar integration (superseded)
 
@@ -173,7 +182,8 @@ consumer needs on day one:
   summary, a 51-character flag description), so it needs an advanced-tier
   `capacities` profile. This fails at compile time rather than truncating.
 - etcli refuses a declared `default_value_` on a `set_true`/`set_false`/`count`
-  option, because the action already determines the default. planar's help
+  option, because the action already determines the default (a negatable
+  `set_true` option may default to `true`). planar's help
   nonetheless prints `default=false` for those flags, so the consumer derives
   that annotation from the action. etcli's rule is correct and stays.
 

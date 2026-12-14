@@ -8,9 +8,10 @@ and parsing arguments against it.
 Status (2026-12-10): not yet ready for a consumer, and no release is tagged.
 Command trees (written or derived), compile-time validation, argv parsing,
 conversions, actions, and help and diagnostic rendering work, with a
-compile-fail lane and a libFuzzer lane. Defaults are not applied, positionals
-are not converted, and nothing fills in a typed result yet; handlers, a
-runner, completion scripts, man pages and schemas are missing.
+compile-fail lane and a libFuzzer lane. Defaults are applied, positionals are
+converted, and `result_from` fills in a typed result. Options before command
+words and a built-in `--help` are still missing, as are handlers, a runner,
+completion scripts, man pages and schemas.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.

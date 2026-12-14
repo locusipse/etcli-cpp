@@ -10,11 +10,12 @@ Declare an option with `etcli::opt` and list them with `etcli::options`.
 From [examples/greet.cpp](../../examples/greet.cpp):
 
 ```cpp
-                               etcli::opt({.long_name_   = "--times",
-                                           .short_name_  = 't',
-                                           .description_ = "How many times",
-                                           .value_       = etcli::value_kind::signed_integer,
-                                           .action_      = etcli::option_action::set}),
+                               etcli::opt({.long_name_     = "--times",
+                                           .short_name_    = 't',
+                                           .description_   = "How many times",
+                                           .value_         = etcli::value_kind::signed_integer,
+                                           .action_        = etcli::option_action::set,
+                                           .default_value_ = "1"}),
 ```
 
 | Field | Meaning |
@@ -27,7 +28,7 @@ From [examples/greet.cpp](../../examples/greet.cpp):
 | `visibility_` | `visible` (default), `hidden` (parsed, left out of help) or `deprecated` (help marks it). |
 | `required_` | The parse fails when the option is missing. |
 | `negatable_` | Also accept `--no-<name>`. |
-| `default_value_` | Stored and checked, but **not applied yet** ([parity.md](../parity.md)). |
+| `default_value_` | The value of the option when it is absent, as text; see below. |
 | `aliases_` | Other long names: `etcli::option_aliases("--overwrite")`. |
 | `completion_` | Completion metadata; see below. |
 
@@ -46,7 +47,8 @@ bundles of short flags (`-vf`) and `--` to end options.
 | `choice` | `etcli::choice_value` (index of the candidate) | `<a\|b>` |
 
 The parser stores the raw text. Conversion happens when you call
-`apply_option_action` ([parsing and results](parsing-and-results.md)).
+`result_from` or `apply_option_action`
+([parsing and results](parsing-and-results.md)).
 
 ### Actions
 
@@ -79,6 +81,41 @@ A count option:
                                                .value_       = etcli::value_kind::boolean,
                                                .action_      = etcli::option_action::count}),
 ```
+
+### Defaults
+
+`default_value_` is the option's value when it does not appear. It is text,
+converted by `value_`, so `.default_value_ = "3"` on a `signed_integer` option
+gives `std::int64_t{3}` in the typed result, and help shows it as
+`(default: 3)`. `greet`'s `--name` and `--times` declare one:
+
+```cpp
+                               etcli::opt({.long_name_     = "--name",
+                                           .short_name_    = 'n',
+                                           .description_   = "Who to greet",
+                                           .value_         = etcli::value_kind::text,
+                                           .action_        = etcli::option_action::set,
+                                           .default_value_ = "world"}),
+```
+
+A default that does not convert (`"many"` for an integer) or names no
+candidate of a `choice` is a compile error. A default is not an occurrence: the
+option is still absent for `option_present`, and it satisfies neither
+`required_` nor a constraint group. The actions that determine their own value
+take none: `count` and `set_false` never, and `set_true` only as `"true"`
+on a negatable option, so a flag can be on by default and `--no-<name>` turns it
+off:
+
+```cpp
+        etcli::opt({.long_name_     = "--color",
+                    .description_   = "Colour the output",
+                    .value_         = etcli::value_kind::boolean,
+                    .action_        = etcli::option_action::set_true,
+                    .negatable_     = true,
+                    .default_value_ = "true"}),
+```
+
+For an `append` option the default is the one value stored when none is given.
 
 ### Negation
 
@@ -159,7 +196,8 @@ Declare positionals with `etcli::pos` and list them with
 | `name_` | Shown in usage as `<name>`. |
 | `required_` | Required positionals must come before optional ones. |
 | `maximum_count_` | More than 1 makes it variadic; only the last positional may be. |
-| `value_` | Declared, but positionals are **not converted yet**: every value is a `std::string_view` ([parity.md](../parity.md)). |
+| `value_` | The value kind, as for an option: `result_from` and `apply_positional` convert each token by it. A token that does not convert is a `conversion_failed` error with the token's index. |
+| `default_value_` | The value when no token fills the positional, as text. Only an optional, single-valued positional may declare one. Help shows it as `(default: <text>)`. |
 
 Positionals are local to their command; they are not inherited.
 

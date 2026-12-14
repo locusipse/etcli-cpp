@@ -92,10 +92,10 @@ before a `release` build on the shared Mac.
   field a caller can set that the parser reads and ignores is a silent wrong
   answer: the declaration says one thing and the runtime does another, with no
   diagnostic. `option_node::required_` and every `constraint_node` were exactly
-  that until the postcondition checks in `:parse_state` landed. Still inert and
-  still owed (docs/roadmap.md M2.5): `option_node::default_value_`, positional
-  value conversion, and populating `command_result`. Do not add a new
-  declaration field without the code that acts on it.
+  that until the postcondition checks in `:parse_state` landed, and
+  `option_node::default_value_`, positional value conversion and
+  `command_result` until `result_from` and `apply_positional` did (docs/roadmap.md
+  M2.5). Do not add a new declaration field without the code that acts on it.
 
 - **Help layout is asserted exactly.** `render.t.cpp` compares whole pages
   under `static_assert`. Changing spacing, section order, or wording is

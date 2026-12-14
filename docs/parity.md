@@ -37,16 +37,16 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | `--no-<name>` negation | have | have (`negatable_`) |
 | Required flags | have | have, enforced |
 | Flag groups: mutually exclusive, at least one, exactly one | have | have, enforced |
-| Flag defaults | have | **partial**: `default_value_` stored, never applied or shown |
-| Positional defaults | have | **gap** |
-| Positional value conversion | have | **gap**: every positional is a string |
+| Flag defaults | have | have (`default_value_` applied and shown in help; a negatable `set_true` flag may default to `true`) |
+| Positional defaults | have | have (`default_value_` on an optional, single-valued positional) |
+| Positional value conversion | have | have (`apply_positional`, `result_from`) |
 | Custom value validators | `validator` | **gap** |
 | `value_name` placeholder in help and man pages | have | **gap** |
 | Environment fallback (`Flag.env`) | have, runner only | **gap** |
 | Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap** |
 | Static and file/directory value completion | have | partial: declared (`completion`), nothing generates from it |
 | Dynamic value completion | `Completion.dynamic` | partial: a reserved provider name only |
-| Compile-time validation of the tree, with compile-fail tests | have | have (24 fixtures) |
+| Compile-time validation of the tree, with compile-fail tests | have | have (29 fixtures) |
 
 ### Parsing
 
@@ -55,8 +55,8 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | `--name value`, `--name=value`, `-nvalue`, bool bundles, `--` | have | have |
 | Flags inherited by subcommands | have | have |
 | Options anywhere after the command words, including after positionals | have | **gap**: options are recognized only between the last command word and the first positional; `tool copy a.txt --force` takes `--force` as a positional (spec) |
-| Choice membership with a nearest-match suggestion | have | partial: membership only |
-| Typed result for the matched command | `ArgsType` | **partial**: the type exists, nothing fills it in (roadmap M2.5) |
+| Choice membership with a nearest-match suggestion | have | partial: membership is checked when a value is converted, with no suggestion |
+| Typed result for the matched command | `ArgsType` | have (`result_from`; a repeated field is a span over caller storage) |
 | No allocation in the parser | have | have, with an allocation guard |
 | Structured parse errors | error set plus detail | have (`parse_error`, categories) |
 
@@ -113,23 +113,25 @@ order follows what the first consumer needs.
    CMake 4.4 to LLVM 23 and CMake 4.5, which the C++ programs that will
    consume etcli-cpp already require. Reflection is still unavailable on
    LLVM 23.1.7 ([toolchain-parity.md](toolchain-parity.md)).
-2. **Close the inert vocabulary** (roadmap M2.5): apply defaults, convert
-   positionals, fill in `command_result`. After this, a consumer reads its own
-   struct instead of `state.option_present(0, 0)`.
-   The same step fixes what writing the specification found: options after
-   positionals, a usage line that ignores inherited options, help that shows
-   a value-taking boolean option as a plain flag, `--no-<name>` reserved for
-   every boolean option rather than only negatable ones, and `parse` not
-   requiring `valid(tree)`. Writing the examples found more: options before
-   the command word stop command selection (`tool -v copy` fails), there is no
-   built-in `--help`, choice membership is checked only when the action is
-   applied rather than during the parse, help never shows `--no-<name>`, and a
-   derived option has no description because `field_info` carries none.
+2. **Close the inert vocabulary** (roadmap M2.5; change P-151, in two pull
+   requests). *First pull request, done 2026-12-14:* defaults applied and
+   shown in help, positionals converted and given defaults, and
+   `result_from` filling in `command_result`, so a consumer reads its own
+   struct instead of `state.option_present(0, 0)`. *Second pull request,
+   still owed:* the parse behaviour the specification found. Options after
+   positionals and before command words (`tool -v copy` fails today), a
+   usage line that ignores inherited options, help that shows a value-taking
+   boolean option as a plain flag, `--no-<name>` reserved for every boolean
+   option rather than only negatable ones and not shown in help, `parse` not
+   requiring `valid(tree)`, no built-in `--help`, choice membership checked
+   only when the action is applied rather than during the parse, and a
+   derived option with no description because `field_info` carries none
+   (recorded, not fixed).
 3. **Run a program:** handlers, dispatch and a runner with etcli-zig's policy
    (help and `--version` to stdout with 0, usage errors to stderr with 2,
    handler errors with 1), deprecation warnings and coloured help.
 4. **Declaration parity:** hidden and deprecated commands, `value_name`,
-   positional defaults, custom validators, `duration` and `path` kinds,
+   custom validators, `duration` and `path` kinds,
    nearest-match suggestions, environment fallback in the runner, `doc`
    content for man pages.
 5. **Generators:** completion scripts for bash, zsh and fish with static
