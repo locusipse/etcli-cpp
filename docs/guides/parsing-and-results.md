@@ -10,9 +10,10 @@ It allocates nothing and throws nothing. From
   auto const arguments = etcli::borrowed_arguments::from_process(argc, argv);
   auto const state     = etcli::parse<tree>(arguments);
 
-  // Options are recorded even when a later stage fails, so `--help` wins
-  // over an error elsewhere on the line.
-  if (state.option_present(root, help_opt)) {
+  // `--help` and `-h` are the parse's own: it stops there with a help outcome
+  // (nothing after the token is read, so a later error does not hide it) and the
+  // program renders the page.
+  if (state.help_requested()) {
     return print_help(state.command_index());
   }
   if (state.failed()) {
@@ -27,11 +28,39 @@ with a span of `std::string_view`, as the tests do.
 The state **borrows** the argument strings. Keep `argv`, or the array you
 passed, alive as long as you read the state.
 
-A parse runs in stages: select the command, read options, read
-positionals, then check required options and constraint groups. The first
-error wins, and errors in the syntax rank above a missing required option.
-Options read before a failure stay recorded, which is why the example checks
-`--help` before `failed()`.
+`parse` requires a valid tree: it checks `valid(tree)` at compile time itself,
+and a tree that breaks any declaration rule does not compile.
+
+A parse reads the line in two passes over the same tokens. The first resolves
+the command path: command words and options may stand anywhere before `--`, so
+`files -v copy a.txt --force` selects `copy`. The second reads options against
+the selected command and its ancestors and assigns the other words to its
+positionals ([commands and trees](commands-and-trees.md#selecting-a-command)).
+After `--`, every token is a positional. Then required options and constraint
+groups are checked. The first error wins, and errors in the syntax rank above
+a missing required option: an error met while reading options (including a
+`choice` option's value outside its candidates), then an unknown command, then a
+positional error (including a `choice` positional's value outside its
+candidates), then a missing required option, then a violated constraint group.
+
+`--help` or `-h`, as a token of its own before `--`, ends the parse with a help
+outcome: `help_requested()` is true, `failed()` is false, and
+`command_index()` and `path()` name the command selected up to that token. No
+later token is read and no postcondition is checked, so `files copy -h --bogus`
+is a help request, not an unknown-option error. After `--` they are
+positionals, and a token that is an option's separate value is a value. The
+names `--help` and `-h` are reserved: declaring an option with either is a
+compile error.
+
+## Boolean options
+
+A boolean option with no explicit action is a flag. It accepts `--x`, which
+sets `true`; `--x=true` and `--x=false`, which set that value; and, when
+`negatable_`, `--no-x`, which sets `false`. Any other text after `=` is an
+`unexpected_option_value` error. A separate token is never its value:
+`--x true` sets `--x` and leaves `true` as a positional. An option that should
+take that separate token says `.action_ = etcli::option_action::set`; help then
+shows it as `--x <bool>`.
 
 ## Reading results
 
@@ -159,10 +188,11 @@ A choice converts to the index of its candidate; `choice_name` gives back
 the spelling:
 
 ```cpp
-  // A choice converts to the index of the declared candidate.
+  // The parse has already checked the value against the candidates (`--sort date`
+  // never gets here), so converting it cannot fail; it yields the index of the
+  // declared candidate.
   auto const sort = etcli::apply_option_action<tree, list_cmd, sort_opt>(state.options().occurrences());
   if (!sort) {
-    std::println(std::cerr, "files: --sort must be one of: name, size");
     return exit_usage;
   }
   constexpr auto const&  sort_choices = tree.nodes_[list_cmd].options_[sort_opt].completion_;

@@ -24,22 +24,26 @@ From [examples/greet.cpp](../../examples/greet.cpp):
 | `short_name_` | Optional single letter. |
 | `description_` | One line for help. |
 | `value_` | The value kind; see below. |
-| `action_` | What an occurrence does; see below. |
+| `action_` | What an occurrence does; see below. Left out, it is `set_true` for a `boolean` option and `set` for every other kind. |
 | `visibility_` | `visible` (default), `hidden` (parsed, left out of help) or `deprecated` (help marks it). |
 | `required_` | The parse fails when the option is missing. |
-| `negatable_` | Also accept `--no-<name>`. |
+| `negatable_` | Also accept `--no-<name>`; help shows it. |
 | `default_value_` | The value of the option when it is absent, as text; see below. |
 | `aliases_` | Other long names: `etcli::option_aliases("--overwrite")`. |
 | `completion_` | Completion metadata; see below. |
 
 The parser accepts `--name value`, `--name=value`, `-n value`, `-nvalue`,
-bundles of short flags (`-vf`) and `--` to end options.
+bundles of short flags (`-vf`) and `--` to end options. Options may stand
+anywhere before `--`, among the command words and the positionals
+([commands and trees](commands-and-trees.md#selecting-a-command)). `--help` and
+`-h` are the parse's own and cannot be declared
+([help and errors](help-and-errors.md)).
 
 ### Value kinds
 
 | `value_kind` | Converts to | Help shows |
 |---|---|---|
-| `boolean` | `bool` | nothing (a flag) |
+| `boolean` | `bool` | nothing (a flag), or `<bool>` when the action is `set` |
 | `signed_integer` | `std::int64_t` | `<int>` |
 | `unsigned_integer` | `std::uint64_t` | `<uint>` |
 | `floating` | `double` | `<float>` |
@@ -57,10 +61,14 @@ The parser stores the raw text. Conversion happens when you call
 | `set` | stores its value; the last one wins | `apply_option_action(...)->value()` |
 | `append` | adds its value to caller-owned storage | `->values()` |
 | `count` | adds one (`-vvv` is 3) | `option_count(...)` or `->count()` |
-| `set_true` | sets `true` | `option_present(...)` or `->value()` |
+| `set_true` | sets `true`, or the value of `=true` or `=false` | `option_present(...)` or `->value()` |
 | `set_false` | sets `false` | `->value()` |
 
-`count`, `set_true` and `set_false` take no value. The examples in
+`count`, `set_true` and `set_false` take no value. `set_true` is what a boolean
+option without an action gets, so `opt({.long_name_ = "--shout"})` is a flag:
+`--shout`, `--shout=true` and `--shout=false`. A separate token is not its
+value, so `--shout true` leaves `true` as a positional. To take it as a value,
+say `.action_ = etcli::option_action::set`. The examples in
 [examples/files.cpp](../../examples/files.cpp) show each one. A repeatable
 option:
 
@@ -130,7 +138,11 @@ With `negatable_ = true`, a boolean `set` or `set_true` option also accepts
                                                .negatable_   = true})),
 ```
 
-Help does not show the `--no-color` spelling yet.
+Help lists the spelling after the option's aliases (`--color, --no-color`).
+`--no-<name>` takes no value (`--no-color=x` is an error). Only a negatable
+option accepts or reserves it: `--no-verbose` is an unknown option when
+`--verbose` is not negatable, and an option you declare as `--no-verbose`
+beside it is an ordinary option.
 
 ### Choices
 
@@ -145,11 +157,11 @@ also renders them in help:
                                                        .completion_  = etcli::choice_completion("name", "size")}),
 ```
 
-The parser does not check membership. A value outside the set is reported
-when `apply_option_action` converts it, so your program reports it: run
-`files list --sort date` to see the example's message. etcli-zig rejects it
-during parsing and suggests the nearest candidate
-([parity.md](../parity.md)).
+The parser checks membership as it reads the value, for options and for
+positionals. A value that is not exactly one candidate fails with
+`unknown_choice`, and the error carries the candidate within edit distance 2 of
+the value, nearest first, as a suggestion. Run `files list --sort date` to see
+it: `error: unrecognized choice value 'date'; did you mean 'name'?`.
 
 ### Required options
 

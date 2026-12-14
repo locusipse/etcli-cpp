@@ -11,7 +11,6 @@ From [examples/derived.cpp](../../examples/derived.cpp):
 
 ```cpp
 struct copy_options {
-  bool             help_{};
   bool             verbose_{};
   bool             dry_run_{};
   std::string_view source_{};
@@ -21,17 +20,16 @@ struct copy_options {
 namespace etcli {
 template <>
 struct describe<copy_options> {
-  static constexpr std::array<field_info, 5> fields{{
-      {.name_ = "help_", .index_ = 0, .value_ = value_kind_of<bool>()},
-      {.name_ = "verbose_", .index_ = 1, .value_ = value_kind_of<bool>()},
-      {.name_ = "dry_run_", .index_ = 2, .value_ = value_kind_of<bool>()},
+  static constexpr std::array<field_info, 4> fields{{
+      {.name_ = "verbose_", .index_ = 0, .value_ = value_kind_of<bool>()},
+      {.name_ = "dry_run_", .index_ = 1, .value_ = value_kind_of<bool>()},
       {.name_     = "source_",
-       .index_    = 3,
+       .index_    = 2,
        .value_    = value_kind_of<std::string_view>(),
        .role_     = field_role::positional,
        .required_ = true},
       {.name_     = "destination_",
-       .index_    = 4,
+       .index_    = 3,
        .value_    = value_kind_of<std::string_view>(),
        .role_     = field_role::positional,
        .required_ = true},
@@ -56,7 +54,7 @@ default; the toolchain does not support reflection yet
 - A positional's name drops the trailing `_` and keeps inner underscores:
   `input_file_` becomes `<input_file>`.
 - Options and positionals are numbered separately, each in field order. In
-  the example, `--help` is option 0 and `<source>` is positional 0.
+  the example, `--verbose` is option 0 and `<source>` is positional 0.
 
 `field_info` says, per field: `name_`, `index_`, `value_` (use
 `value_kind_of<T>()`), `role_` (`option` by default, or `positional`) and
@@ -83,7 +81,6 @@ Arguments:
   destination
 
 Options:
-      --help
       --verbose
       --dry-run
 ```
@@ -91,8 +88,9 @@ Options:
 ## Getting the struct back
 
 The round trip from struct to tree to parse to struct does not close yet:
-nothing fills a `copy_options` from the parse ([parity.md](../parity.md),
-step 2). The example fills it by hand:
+`result_from` gives a tuple of the command's fields, not a `copy_options`, and
+nothing fills the struct from the parse yet ([parity.md](../parity.md)). The
+example fills it by hand:
 
 ```cpp
 // Fill the struct from the parse by hand. The library does not do this yet
@@ -100,7 +98,6 @@ step 2). The example fills it by hand:
 template <typename State>
 auto to_options(State const& state) -> copy_options {
   return {
-      .help_        = state.option_present(root, help_opt),
       .verbose_     = state.option_present(root, verbose_opt),
       .dry_run_     = state.option_present(root, dry_run_opt),
       .source_      = state.positional_value(source_pos),

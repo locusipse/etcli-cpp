@@ -22,6 +22,22 @@ the first tag will be `v0.1.0`.
   `command_result` from a parse, in constant evaluation too, with
   `result_storage` for the repeated fields, and `option_value_type` and
   `positional_value_type`, the scalar behind a field.
+- The parse reads a line as etcli-zig does (change P-151, second pull request).
+  Command words and options may stand anywhere before `--`, so
+  `tool -v copy a.txt --force` selects `copy`, sets both options and leaves
+  `a.txt` the only positional; after `--` every token is a positional.
+- `parse_state::help_requested()`: `--help` or `-h`, as a token of its own
+  before `--`, ends the parse with a help outcome naming the command selected up
+  to the token. `option_parse::help_requested()` is the same for the staged
+  `parse_options`.
+- `parse_error_category::unknown_choice` (with `option_error_kind::unknown_choice`
+  and `positional_error_kind::unknown_choice`): the value of a `choice` option or
+  positional is checked during the parse. The error carries
+  `suggestion_index()`, the candidate within edit distance 2 of the value, and
+  `render_parse_error` ends its line with `; did you mean '<candidate>'?`.
+- `option_action::automatic`, the default of `option_node::action_`, which `opt`
+  and `options` replace with the action the value kind implies.
+- `unreserved_names`, part of `valid`.
 - `docs/spec.md`, `docs/architecture.md`, `docs/quickstart.md`, `docs/guides/`
   and `examples/`. The examples are built and run by `ctest`.
 - `docs/parity.md`: what etcli-cpp lacks against
@@ -46,6 +62,48 @@ the first tag will be `v0.1.0`.
 - **Compatibility:** `apply_option_action` also asserts `coherent_defaults`.
 - **Compatibility:** `render_help` appends `(default: <text>)` to an option or a
   positional that declares a default.
+- **Compatibility:** a `boolean` option with no explicit action is `set_true`, a
+  flag, where it was `set`, which took a value. `--x`, `--x=true` and
+  `--x=false` set it, and `--x true` now leaves `true` as a positional where it
+  used to be the value. A declaration that relied on a separate value says
+  `.action_ = etcli::option_action::set`; help then shows `<bool>`.
+  `option_node::action_` defaults to `option_action::automatic`, which `opt` and
+  `options` resolve; a tree built around them is rejected by `coherent_actions`.
+- **Compatibility:** `--help` and `-h` mean help. The parse ends with a help
+  outcome on either token before `--`, instead of reading it as an option or a
+  positional, and `--help` as a long name or alias and `h` as a short name are
+  reserved: `valid` rejects an option that declares one
+  (`declaration_reserved_help`). A program that declared its own `--help`
+  option reads `state.help_requested()` instead.
+- **Compatibility:** `parse` requires a valid tree. `valid(tree)` is checked at
+  compile time inside `parse`, so a tree that breaks any rule, including one
+  whose strings overflow `max_text_`, no longer compiles where it used to parse
+  (`parse_invalid_tree`).
+- **Compatibility:** command words and options are read anywhere before `--`.
+  A word that equals a child command's name selects the child wherever it
+  stands, where an option or a positional used to end command selection: a
+  program that took such a word as a positional (`tool foo copy`) now has
+  `foo` and the later words in the positionals of the command found last. A
+  command line that reported `unrecognized command` because an option came
+  before the command word (`tool -v copy`) now parses.
+- **Compatibility:** `parse_error_category` gains `unknown_choice`, and a choice
+  value outside its candidates is a parse error, where it used to parse and fail
+  when `apply_option_action` converted it. `parse_error_text` gives it
+  "unrecognized choice value". `parse_error`, `option_error` and
+  `positional_error` gain `suggestion_index_`.
+- **Compatibility:** `--no-<name>` is reserved, and generated, only for a
+  `negatable_` option. A boolean option that is not negatable no longer
+  reserves the name (`distinct_generated_names`), and `--no-<name>` is an
+  unknown option for it.
+- **Compatibility:** `render_help` lists `--no-<name>` after a negatable option's
+  aliases, shows `<bool>` for a boolean option with action `set`, and
+  `render_usage` shows ` [OPTIONS]` when only an ancestor's visible options
+  apply.
+- `select_command`, `parse_options` and `parse_positionals` stay exported and
+  read a line in that staged order; `parse` no longer calls them in turn, and
+  shares their option and positional readers. `parse_options` therefore also
+  recognizes `--help` and `-h`, `=true` and `=false` on a flag and checks a
+  choice value.
 - Requires LLVM 23 and CMake 4.5 (was LLVM 22.1.8 and CMake 4.4). CMake 4.5
   made `import std;` stable, so the per-release experimental gate is gone.
 - The installed package is relocatable on CMake 4.5. `consumer_check` now

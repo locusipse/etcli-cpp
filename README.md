@@ -5,13 +5,16 @@ and parsing arguments against it.
 
 ## Status
 
-Status (2026-12-10): not yet ready for a consumer, and no release is tagged.
+Status (2026-12-14): not yet ready for a consumer, and no release is tagged.
 Command trees (written or derived), compile-time validation, argv parsing,
 conversions, actions, and help and diagnostic rendering work, with a
 compile-fail lane and a libFuzzer lane. Defaults are applied, positionals are
-converted, and `result_from` fills in a typed result. Options before command
-words and a built-in `--help` are still missing, as are handlers, a runner,
-completion scripts, man pages and schemas.
+converted, and `result_from` fills in a typed result. The parse reads a line as
+etcli-zig does: command words and options stand anywhere before `--`, a
+boolean option is a flag, `--help` and `-h` end the parse with a help outcome,
+and a choice outside its candidates fails with the nearest candidate as a
+suggestion. Handlers, a runner, completion scripts, man pages and schemas are
+still missing.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.

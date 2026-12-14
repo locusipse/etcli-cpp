@@ -3,8 +3,8 @@
 > **2026-12-09:** this repository moved to `locusipse/etcli-cpp`. The work
 > ahead is ordered in [parity.md](parity.md): parity with etcli-zig, then the
 > engine as first consumer. M2.5's inert vocabulary closed in step 2's first
-> pull request (change P-151); the rest of step 2 is parse behaviour. M3 below
-> is superseded (Planar's CLI is Zig).
+> pull request (change P-151), and the parse behaviour step 2 found closed in
+> its second. M3 below is superseded (Planar's CLI is Zig).
 
 Current state: **the declaration, parse and result halves are in place.** The
 library declares command trees — by hand or derived from a plain struct —
@@ -12,10 +12,12 @@ validates them at compile time, parses argv, enforces required options and
 constraint groups, converts option and positional values, applies option and
 positional actions and declared defaults, builds the typed result of the matched
 command (`result_from`), and renders help and diagnostics into caller-owned
-storage. Green on debug, asan and release; lint clean.
+storage. The parse reads a line as etcli-zig does: command words and options
+anywhere before `--`, a boolean option as a flag, `--help` and `-h` as a help
+outcome, and a choice checked during the parse. Green on debug, asan and
+release; lint clean.
 
-Not yet here: the parse behaviour step 2 still owes (options before command
-words, `--help`, choice membership during the parse; [parity.md](parity.md)),
+Not yet here: handlers and a runner, generators ([parity.md](parity.md)),
 reflection itself, and integration into a real consumer. Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
 not everything a consumer needs.
@@ -136,7 +138,35 @@ consume it, closed in change P-151 (parity step 2, first pull request):
       a caller's `result_storage`; a `count` option's field is a
       `std::uint64_t`.
 
-These three had been assigned to "Milestone-3 tasks" in comments in `:actions`
+The second pull request made the parse itself behave as etcli-zig's does, which
+closed the last of the declared-but-not-acted-on behaviour:
+
+- [x] **Command words and options anywhere before `--`.** `tool -v copy a.txt
+      --force` selects `copy`, sets both options and leaves `a.txt` the only
+      positional. The path is resolved over the whole line first, then options
+      are read against the selected command with the command words stepped
+      over. `select_command`, `parse_options` and `parse_positionals` stay
+      exported as the staged readers of a line in that order; `parse` shares
+      their option and positional readers and does not call them in turn.
+- [x] **A boolean option with no action is a flag.** `option_action::automatic`
+      is the new default of `option_node::action_`, and `opt` and `options`
+      replace it with `set_true` for a boolean option and `set` for every other
+      kind. `--x`, `--x=true` and `--x=false` set it, and `--no-x` when it is
+      negatable; `--x true` leaves `true` a positional.
+- [x] **`parse` requires a valid tree.** `valid(tree)` is a `static_assert` in
+      `parse`; fixture `parse_invalid_tree`.
+- [x] **`--help` and `-h` are the parse's.** A token of their own before `--`
+      ends the parse with `help_requested()`, naming the command selected up to
+      the token; the names are reserved (`unreserved_names`, fixture
+      `declaration_reserved_help`).
+- [x] **A choice is checked during the parse**, for options and positionals:
+      `unknown_choice`, with the nearest candidate within edit distance 2 as
+      `suggestion_index()` and in the rendered error.
+- [x] **`--no-<name>` is reserved only where accepted**, shown in help
+      (`--color, --no-color`); a boolean `set` option shows `<bool>`; the usage
+      line shows `[OPTIONS]` when only inherited options apply.
+
+These had been assigned to "Milestone-3 tasks" in comments in `:actions`
 and `:result`, and then M3 was rewritten into planar integration — so they fell
 between milestones rather than being dropped deliberately.
 
