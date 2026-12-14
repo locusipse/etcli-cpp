@@ -110,6 +110,43 @@ constexpr auto postcondition_tree = etcli::cmd({
 
 static_assert(etcli::valid(postcondition_tree));
 
+// A third tree for the typed result. Defaults, conversion and caller storage are
+// bounds arithmetic over argv-derived state too: a hostile token reaches a
+// converter, fills an append span, or overflows a deliberately small one. The
+// positionals are optional so most inputs parse and the walk reaches
+// `result_from` rather than stopping at the first missing argument.
+constexpr auto result_tree = etcli::cmd({
+    .name_        = "typed",
+    .summary_     = "Typed-result fuzz tree",
+    .options_     = etcli::options(etcli::opt({.long_name_     = "--level",
+                                               .short_name_    = 'l',
+                                               .value_         = etcli::value_kind::signed_integer,
+                                               .action_        = etcli::option_action::set,
+                                               .default_value_ = "3"}),
+                                   etcli::opt({.long_name_  = "--tag",
+                                               .short_name_ = 't',
+                                               .value_      = etcli::value_kind::text,
+                                               .action_     = etcli::option_action::append}),
+                                   etcli::opt({.long_name_  = "--verbose",
+                                               .short_name_ = 'v',
+                                               .value_      = etcli::value_kind::boolean,
+                                               .action_     = etcli::option_action::count}),
+                                   etcli::opt({.long_name_     = "--color",
+                                               .value_         = etcli::value_kind::boolean,
+                                               .action_        = etcli::option_action::set_true,
+                                               .negatable_     = true,
+                                               .default_value_ = "true"}),
+                                   etcli::opt({.long_name_     = "--ratio",
+                                               .value_         = etcli::value_kind::floating,
+                                               .action_        = etcli::option_action::set,
+                                               .default_value_ = "0.5"})),
+    .positionals_ = etcli::positionals(
+        etcli::pos({.name_ = "delta", .value_ = etcli::value_kind::signed_integer, .required_ = false, .default_value_ = "7"}),
+        etcli::pos({.name_ = "rest", .value_ = etcli::value_kind::unsigned_integer, .required_ = false, .maximum_count_ = 3})),
+});
+
+static_assert(etcli::valid(result_tree));
+
 // Bounded token storage. An input with more NUL-separated runs than this is
 // truncated to the first `max_tokens` — a deliberate trade: the alternative is
 // allocating per input, and no realistic command line approaches this bound
@@ -190,6 +227,38 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   std::array<char, 8> guarded_cramped{};
   etcli::text_sink    guarded_diagnostic{guarded_cramped};
   sink += etcli::render_parse_error(postcondition_tree, guarded.error(), guarded_diagnostic).required_;
+
+  // The same tokens against the typed-result tree, then `result_from` into
+  // storage too small for the `--tag` values, so the capacity failure runs on
+  // inputs with more than one, and into storage that always fits.
+  auto const typed = etcli::parse<result_tree>(arguments);
+  sink += typed.command_index();
+  sink += static_cast<std::size_t>(typed.failed());
+  if (!typed.failed()) {
+    etcli::result_storage<result_tree, 0, 2> cramped_storage{};
+    auto const                               cramped_result = etcli::result_from<result_tree, 0>(typed, cramped_storage);
+    sink += static_cast<std::size_t>(cramped_result.has_value());
+    if (!cramped_result) {
+      sink += cramped_result.error().token_index_;
+    }
+    etcli::result_storage<result_tree, 0> roomy_storage{};
+    auto const                            roomy_result = etcli::result_from<result_tree, 0>(typed, roomy_storage);
+    if (roomy_result) {
+      sink += static_cast<std::size_t>(std::get<0>(*roomy_result));
+      sink += std::get<1>(*roomy_result).size();
+      sink += std::get<2>(*roomy_result);
+      sink += static_cast<std::size_t>(std::get<3>(*roomy_result));
+      sink += static_cast<std::size_t>(std::get<4>(*roomy_result));
+      sink += static_cast<std::size_t>(std::get<5>(*roomy_result));
+      sink += std::get<6>(*roomy_result).size();
+    } else {
+      sink += roomy_result.error().token_index_;
+    }
+  }
+
+  std::array<char, 512> typed_page{};
+  etcli::text_sink      typed_help{typed_page};
+  sink += etcli::render_help(result_tree, typed.command_index(), typed_help).required_;
 
   fuzz_sink = sink;
   return 0;

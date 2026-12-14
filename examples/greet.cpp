@@ -1,7 +1,7 @@
 // greet: a single-command tool.
 //
 // Shows the smallest complete program: declare a tree with the value API,
-// parse argv, answer `--help`, report parse errors, and read typed values.
+// parse argv, answer `--help`, report parse errors, and read the typed result.
 // The tree is checked at compile time; parsing and rendering allocate
 // nothing.
 //
@@ -21,16 +21,18 @@ constexpr auto tree = etcli::cmd({
                                            .description_ = "Show this help",
                                            .value_       = etcli::value_kind::boolean,
                                            .action_      = etcli::option_action::set_true}),
-                               etcli::opt({.long_name_   = "--name",
-                                           .short_name_  = 'n',
-                                           .description_ = "Who to greet",
-                                           .value_       = etcli::value_kind::text,
-                                           .action_      = etcli::option_action::set}),
-                               etcli::opt({.long_name_   = "--times",
-                                           .short_name_  = 't',
-                                           .description_ = "How many times",
-                                           .value_       = etcli::value_kind::signed_integer,
-                                           .action_      = etcli::option_action::set}),
+                               etcli::opt({.long_name_     = "--name",
+                                           .short_name_    = 'n',
+                                           .description_   = "Who to greet",
+                                           .value_         = etcli::value_kind::text,
+                                           .action_        = etcli::option_action::set,
+                                           .default_value_ = "world"}),
+                               etcli::opt({.long_name_     = "--times",
+                                           .short_name_    = 't',
+                                           .description_   = "How many times",
+                                           .value_         = etcli::value_kind::signed_integer,
+                                           .action_        = etcli::option_action::set,
+                                           .default_value_ = "1"}),
                                etcli::opt({.long_name_   = "--shout",
                                            .description_ = "Use capital letters",
                                            .value_       = etcli::value_kind::boolean,
@@ -40,8 +42,8 @@ constexpr auto tree = etcli::cmd({
 static_assert(etcli::valid(tree));
 // [declare]
 
-// Option indices, in declaration order. Results are read by index today; a
-// typed result struct is not filled in yet (docs/parity.md).
+// Option indices, in declaration order. They are also the positions of the
+// options' fields in the typed result.
 constexpr std::size_t root       = 0;
 constexpr std::size_t help_opt   = 0;
 constexpr std::size_t name_opt   = 1;
@@ -93,21 +95,22 @@ auto main(int argc, char const* const* argv) -> int {
   // [parse]
 
   // [values]
-  // A declared default is not applied yet (docs/parity.md), so the program
-  // supplies its own.
-  std::string_view const name = state.option_present(root, name_opt) ? state.option_value(root, name_opt) : "world";
-
-  // `apply_option_action` converts the raw text to the declared value kind:
-  // `signed_integer` becomes std::int64_t.
-  auto const times = etcli::apply_option_action<tree, root, times_opt>(state.options().occurrences());
-  if (!times) {
+  // `result_from` applies every option's action, converts each value to its
+  // declared kind and fills in the declared defaults. The result is a tuple of
+  // the command's options in declaration order: a `std::string_view` for
+  // `--name` and a `std::int64_t` for `--times`, whether or not they were given.
+  etcli::result_storage<tree, root> storage{};
+  auto const                        result = etcli::result_from<tree, root>(state, storage);
+  if (!result) {
+    // Only `--times` can fail to convert.
     std::println(std::cerr, "greet: --times needs a whole number");
     return exit_usage;
   }
-  std::int64_t const count = times->present() ? times->value() : 1;
+  std::string_view const name  = std::get<name_opt>(*result);
+  std::int64_t const     count = std::get<times_opt>(*result);
+  bool const             shout = std::get<shout_opt>(*result);
   // [values]
 
-  bool const shout = state.option_present(root, shout_opt);
   for (std::int64_t round = 0; round < count; ++round) {
     if (shout) {
       std::string loud{name};

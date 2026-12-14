@@ -76,8 +76,8 @@ constexpr std::size_t to_opt      = 0; // on copy
 constexpr std::size_t force_opt   = 1; // on copy
 ```
 
-A typed result that replaces these numbers with named fields is planned
-([parity.md](../parity.md), step 2).
+`result_from` returns the typed result of a command, whose fields sit at the
+same numbers ([parsing and results](parsing-and-results.md#typed-results)).
 
 ## Selecting a command
 

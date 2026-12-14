@@ -488,9 +488,9 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
   // `(deprecated)` uses. Positionals need no equivalent — usage already
   // distinguishes them with `<>` versus `[]`.
   auto const write_padded = [&sink, width](std::size_t used, std::string_view description, visibility where,
-                                           bool required = false) {
+                                           bool required = false, std::string_view default_text = {}) {
     auto const deprecated = where == visibility::deprecated;
-    if (description.empty() && !deprecated && !required) {
+    if (description.empty() && !deprecated && !required && default_text.empty()) {
       return;
     }
     // Always at least two spaces, so an over-wide label pushes its description
@@ -512,6 +512,17 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
         sink.write(' ');
       }
       sink.write("(deprecated)");
+      written = true;
+    }
+    // The default last: it is what the argument holds when the reader says
+    // nothing, so it closes the line the way a value closes a sentence.
+    if (!default_text.empty()) {
+      if (written) {
+        sink.write(' ');
+      }
+      sink.write("(default: ");
+      sink.write(default_text);
+      sink.write(')');
     }
   };
 
@@ -521,7 +532,8 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       auto const& positional = node.positionals_.at(index);
       sink.write("  ");
       sink.write(positional.name_.view());
-      write_padded(positional.name_.size(), positional.description_.view(), visibility::visible);
+      write_padded(positional.name_.size(), positional.description_.view(), visibility::visible, false,
+                   positional.default_value_.view());
       sink.write('\n');
     }
   }
@@ -536,7 +548,8 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       }
       sink.write("  ");
       detail::write_option_label(option, sink);
-      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_);
+      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_,
+                   option.default_value_.view());
       sink.write('\n');
     }
   }
@@ -557,7 +570,8 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       }
       sink.write("  ");
       detail::write_option_label(option, sink);
-      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_);
+      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_,
+                   option.default_value_.view());
       sink.write('\n');
     }
   }

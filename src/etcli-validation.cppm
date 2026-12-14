@@ -2,6 +2,7 @@ export module etcli:validation;
 
 import :names;
 import :declaration;
+import :conversion;
 import std;
 
 // ---------------------------------------------------------------------------
@@ -76,20 +77,6 @@ consteval auto completion_kind_coherent(completion<Caps> const& metadata) -> boo
   }
   // none, files, directories: no static payload of either form.
   return !has_provider && candidates.empty();
-}
-
-// Whether `value` names an existing choice candidate in `metadata`.
-template <capacities Caps>
-consteval auto is_declared_choice(completion<Caps> const& metadata, fixed_string<Caps.max_text_> const& value) -> bool {
-  if (metadata.kind_ != completion_kind::choices) {
-    return false;
-  }
-  for (std::size_t index = 0; index < metadata.candidates_.size(); ++index) {
-    if (metadata.candidates_[index] == value) {
-      return true;
-    }
-  }
-  return false;
 }
 
 } // namespace detail
@@ -437,18 +424,17 @@ consteval auto coherent_actions(command_tree<Caps> const& tree) -> bool {
 }
 
 /**
- * @brief Verify that declared option defaults are coherent.
+ * @brief Verify that declared option and positional defaults are coherent.
  *
- * A boolean-action option (@ref option_action::count, @ref option_action::set_true,
- * or @ref option_action::set_false) determines its own value, so it must carry no
- * rendered default. A @ref value_kind::choice option with a declared default must
- * name a member of its own choice set.
- *
- * Conservative: broader value-kind/default conversion coherence (for example that
- * a signed-integer default parses as an integer) depends on the runtime
- * converters introduced with roadmap slug `builtin-conversion` and is deferred to
- * that milestone; this predicate enforces only the two structurally checkable
- * rules.
+ * A default is applied when its argument is absent, so it must be one the
+ * argument's own kind converts, and the check runs here so applying it can
+ * never fail at run time. A @ref option_action::count or
+ * @ref option_action::set_false option determines its own value and carries no
+ * default. A @ref option_action::set_true option carries one only when it is
+ * negatable and the default is `true`, so `--no-<name>` can turn a flag that is
+ * on by default off. A @ref value_kind::choice default names a member of its
+ * own choice set. A positional default belongs to a positional that is neither
+ * required nor variadic.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
@@ -459,14 +445,29 @@ consteval auto coherent_defaults(command_tree<Caps> const& tree) -> bool {
   for (std::size_t node = 0; node < tree.count_; ++node) {
     auto const& command = tree.nodes_.at(node);
     for (std::size_t index = 0; index < command.option_count_; ++index) {
-      auto const& option         = command.options_.at(index);
-      auto const  boolean_action = option.action_ == option_action::count || option.action_ == option_action::set_true ||
-                                   option.action_ == option_action::set_false;
-      if (boolean_action && !option.default_value_.empty()) {
+      auto const& option = command.options_.at(index);
+      if (option.default_value_.empty()) {
+        continue;
+      }
+      if (option.action_ == option_action::count || option.action_ == option_action::set_false) {
         return false;
       }
-      if (option.value_ == value_kind::choice && !option.default_value_.empty() &&
-          !detail::is_declared_choice(option.completion_, option.default_value_)) {
+      if (option.action_ == option_action::set_true && !(option.negatable_ && option.default_value_.view() == "true")) {
+        return false;
+      }
+      if (!detail::converts_as(option.value_, option.default_value_.view(), option.completion_)) {
+        return false;
+      }
+    }
+    for (std::size_t index = 0; index < command.positional_count_; ++index) {
+      auto const& positional = command.positionals_.at(index);
+      if (positional.default_value_.empty()) {
+        continue;
+      }
+      if (positional.required_ || positional.maximum_count_ > 1) {
+        return false;
+      }
+      if (!detail::converts_as(positional.value_, positional.default_value_.view(), positional.completion_)) {
         return false;
       }
     }

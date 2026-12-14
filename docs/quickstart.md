@@ -64,16 +64,18 @@ constexpr auto tree = etcli::cmd({
                                            .description_ = "Show this help",
                                            .value_       = etcli::value_kind::boolean,
                                            .action_      = etcli::option_action::set_true}),
-                               etcli::opt({.long_name_   = "--name",
-                                           .short_name_  = 'n',
-                                           .description_ = "Who to greet",
-                                           .value_       = etcli::value_kind::text,
-                                           .action_      = etcli::option_action::set}),
-                               etcli::opt({.long_name_   = "--times",
-                                           .short_name_  = 't',
-                                           .description_ = "How many times",
-                                           .value_       = etcli::value_kind::signed_integer,
-                                           .action_      = etcli::option_action::set}),
+                               etcli::opt({.long_name_     = "--name",
+                                           .short_name_    = 'n',
+                                           .description_   = "Who to greet",
+                                           .value_         = etcli::value_kind::text,
+                                           .action_        = etcli::option_action::set,
+                                           .default_value_ = "world"}),
+                               etcli::opt({.long_name_     = "--times",
+                                           .short_name_    = 't',
+                                           .description_   = "How many times",
+                                           .value_         = etcli::value_kind::signed_integer,
+                                           .action_        = etcli::option_action::set,
+                                           .default_value_ = "1"}),
                                etcli::opt({.long_name_   = "--shout",
                                            .description_ = "Use capital letters",
                                            .value_       = etcli::value_kind::boolean,
@@ -129,34 +131,38 @@ Usage: greet [OPTIONS]
 
 Options:
   -h, --help         Show this help
-  -n, --name <text>  Who to greet
-  -t, --times <int>  How many times
+  -n, --name <text>  Who to greet (default: world)
+  -t, --times <int>  How many times (default: 1)
       --shout        Use capital letters
 ```
 
 ## Read the values
 
-Values are read by the index of the command and of the option, in
-declaration order. `apply_option_action` converts a value to its declared
-kind:
+`result_from` turns the parse into the command's typed result, a tuple of its
+options in declaration order, so an option's field sits at the option's index.
+It applies each option's action, converts each value to its declared kind and
+fills in the declared defaults, so `--name` is `"world"` when it was not given:
 
 ```cpp
-  // A declared default is not applied yet (docs/parity.md), so the program
-  // supplies its own.
-  std::string_view const name = state.option_present(root, name_opt) ? state.option_value(root, name_opt) : "world";
-
-  // `apply_option_action` converts the raw text to the declared value kind:
-  // `signed_integer` becomes std::int64_t.
-  auto const times = etcli::apply_option_action<tree, root, times_opt>(state.options().occurrences());
-  if (!times) {
+  // `result_from` applies every option's action, converts each value to its
+  // declared kind and fills in the declared defaults. The result is a tuple of
+  // the command's options in declaration order: a `std::string_view` for
+  // `--name` and a `std::int64_t` for `--times`, whether or not they were given.
+  etcli::result_storage<tree, root> storage{};
+  auto const                        result = etcli::result_from<tree, root>(state, storage);
+  if (!result) {
+    // Only `--times` can fail to convert.
     std::println(std::cerr, "greet: --times needs a whole number");
     return exit_usage;
   }
-  std::int64_t const count = times->present() ? times->value() : 1;
+  std::string_view const name  = std::get<name_opt>(*result);
+  std::int64_t const     count = std::get<times_opt>(*result);
+  bool const             shout = std::get<shout_opt>(*result);
 ```
 
-Reading by index is how etcli works today. Filling a typed struct, applying
-declared defaults and dispatching to handlers are not there yet; see
+An option with the action `append` and a variadic positional are a
+`std::span` over storage you own, which is what the `result_storage` is for;
+`greet` has none. Handlers and dispatch are not there yet; see
 [parity.md](parity.md).
 
 ## Next

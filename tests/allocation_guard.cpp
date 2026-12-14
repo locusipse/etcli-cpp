@@ -447,6 +447,88 @@ TEST_CASE("option action success and failure paths do not allocate", "[allocatio
   REQUIRE(capacity_unchanged.empty());
 }
 
+TEST_CASE("applying defaults and building a typed result from a parse does not allocate",
+          "[allocation][typed-result][defaults]") {
+  static constexpr auto tree = etcli::cmd({
+      .name_    = "tool",
+      .summary_ = "Allocation-guard result tree",
+      .options_ = etcli::options(
+          etcli::opt({.long_name_     = "--level",
+                      .value_         = etcli::value_kind::signed_integer,
+                      .action_        = etcli::option_action::set,
+                      .default_value_ = "3"}),
+          etcli::opt({.long_name_ = "--tag", .value_ = etcli::value_kind::text, .action_ = etcli::option_action::append}),
+          etcli::opt({.long_name_  = "--verbose",
+                      .short_name_ = 'v',
+                      .value_      = etcli::value_kind::boolean,
+                      .action_     = etcli::option_action::count}),
+          etcli::opt({.long_name_     = "--color",
+                      .value_         = etcli::value_kind::boolean,
+                      .action_        = etcli::option_action::set_true,
+                      .negatable_     = true,
+                      .default_value_ = "true"}),
+          etcli::opt({.long_name_     = "--ratio",
+                      .value_         = etcli::value_kind::floating,
+                      .action_        = etcli::option_action::set,
+                      .default_value_ = "0.5"})),
+      .positionals_ = etcli::positionals(
+          etcli::pos({.name_ = "delta", .description_ = "Offset", .value_ = etcli::value_kind::signed_integer}),
+          etcli::pos({.name_ = "mode", .required_ = false, .default_value_ = "fast"}),
+          etcli::pos({.name_ = "files", .required_ = false, .maximum_count_ = 3})),
+  });
+  static_assert(etcli::valid(tree));
+
+  char const*                       success_raw[] = {"tool", "--tag", "a", "-vv", "--no-color", "12", "slow", "x", "y"};
+  char const*                       failure_raw[] = {"tool", "bad"};
+  auto const                        success_args  = etcli::borrowed_arguments::from_process(9, success_raw);
+  auto const                        failure_args  = etcli::borrowed_arguments::from_process(2, failure_raw);
+  etcli::result_storage<tree, 0>    storage{};
+  etcli::result_storage<tree, 0, 0> small{};
+  std::array<char, 256>             page{};
+  std::array<std::string_view, 1>   default_storage{};
+
+  allocation_forbidden             = true;
+  auto const       success         = etcli::parse<tree>(success_args);
+  auto const       failure         = etcli::parse<tree>(failure_args);
+  auto const       result          = etcli::result_from<tree, 0>(success, storage);
+  auto const       bad_positional  = etcli::result_from<tree, 0>(failure, storage);
+  auto const       too_small       = etcli::result_from<tree, 0>(success, small);
+  auto const       applied_default = etcli::apply_positional<tree, 0, 1>(failure.positionals().occurrences());
+  auto const       variadic        = etcli::apply_positional<tree, 0, 2>(success.positionals().occurrences(), default_storage);
+  etcli::text_sink sink{page};
+  etcli::render_help(tree, 0, sink);
+  auto const level        = std::get<0>(*result);
+  auto const tags         = std::get<1>(*result).size();
+  auto const verbose      = std::get<2>(*result);
+  auto const color        = std::get<3>(*result);
+  auto const ratio        = std::get<4>(*result);
+  auto const delta        = std::get<5>(*result);
+  auto const mode         = std::get<6>(*result);
+  auto const files        = std::get<7>(*result).size();
+  auto const bad_category = bad_positional.error().category_;
+  auto const bad_token    = bad_positional.error().token_index_;
+  auto const small_cat    = too_small.error().category_;
+  auto const default_mode = applied_default->value();
+  auto const capacity_cat = variadic.error().category_;
+  auto const help_size    = sink.view().size();
+  allocation_forbidden    = false;
+
+  REQUIRE(level == 3);
+  REQUIRE(tags == 1);
+  REQUIRE(verbose == 2);
+  REQUIRE_FALSE(color);
+  REQUIRE(ratio == 0.5);
+  REQUIRE(delta == 12);
+  REQUIRE(mode == "slow");
+  REQUIRE(files == 2);
+  REQUIRE(bad_category == etcli::option_action_error_category::conversion_failed);
+  REQUIRE(bad_token == 0);
+  REQUIRE(small_cat == etcli::option_action_error_category::capacity_exceeded);
+  REQUIRE(default_mode == "fast");
+  REQUIRE(capacity_cat == etcli::option_action_error_category::capacity_exceeded);
+  REQUIRE(help_size > 0);
+}
+
 TEST_CASE("adapting and iterating borrowed argv does not allocate", "[allocation][input]") {
   // A representative process argument block, owned by the caller (this frame).
   char const* raw[] = {"tool", "config", "set", "--force", "value"};
