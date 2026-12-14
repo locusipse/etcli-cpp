@@ -27,13 +27,13 @@ etcli_example_run(greet.bad_number greet "--times needs a whole number" --times 
 etcli_example_run(files.copy files "copy: to=out force=true verbosity=2 color=true\n  source: a.txt\n  source: b.txt" copy -vv --to out -f a.txt b.txt)
 etcli_example_run(files.alias files "copy: to=out force=true verbosity=0 color=false" cp --no-color --to=out --overwrite a.txt)
 etcli_example_run(files.list files "list: sort=size format=json verbosity=0 color=true\n  include: \\*.md\n  include: \\*.txt" ls --include *.md -i *.txt --sort size --json)
-# Options come after the command words: an option stops command selection,
-# so `files -v copy` reports `copy` as an unrecognized command.
-etcli_example_run(files.option_first files "error: unrecognized command 'copy'" -v copy --to out a.txt)
+# Command words and options interleave: `-v` may stand before `copy`.
+etcli_example_run(files.option_first files "copy: to=out force=false verbosity=1 color=true\n  source: a.txt" -v copy --to out a.txt)
+etcli_example_run(files.option_last files "copy: to=out force=true verbosity=0 color=true\n  source: a.txt" copy a.txt --to out --force)
 etcli_example_run(files.help files "Usage: files list \\[OPTIONS\\]" list --help)
 etcli_example_run(files.required files "error: missing required option" copy a.txt)
 etcli_example_run(files.exclusive files "error:.*format" list --json --text)
-etcli_example_run(files.choice files "--sort must be one of: name, size" list --sort date)
+etcli_example_run(files.choice files "error: unrecognized choice value 'date'; did you mean 'name'\\?" list --sort date)
 
 etcli_example_run(derived.copy derived "would copy notes.txt -> backup/notes.txt \\(verbose=false\\)" --dry-run notes.txt backup/notes.txt)
 etcli_example_run(derived.help derived "--dry-run" --help)

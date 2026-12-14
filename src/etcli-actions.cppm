@@ -262,7 +262,9 @@ export template <auto Tree, std::size_t Command, std::size_t Option>
         append_storage[state.count_] = *converted;
       }
     } else if constexpr (action == option_action::set_true) {
-      state.value_ = !occurrence.negated();
+      // A bare `--x` is true, `--no-x` is false, and `--x=true` or `--x=false`
+      // carries its value (the parse accepts no other text there).
+      state.value_ = occurrence.has_value() ? occurrence.value() == "true" : !occurrence.negated();
     } else if constexpr (action == option_action::set_false) {
       state.value_ = false;
     }

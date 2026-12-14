@@ -95,6 +95,7 @@ export enum class parse_error_category {
   unknown_short_option,        ///< A `-s` cluster character matched no declared option.
   missing_option_value,        ///< A value-taking option was supplied no value.
   unexpected_option_value,     ///< A flag option was given an attached `=value`.
+  unknown_choice,              ///< A choice option's or positional's value is not one of its candidates.
   missing_required_positional, ///< A required positional slot received no value.
   too_many_positionals,        ///< More tokens remained than the positionals accept.
   capacity_exceeded,           ///< A bounded occurrence store overflowed its capacity.
@@ -141,6 +142,15 @@ export struct parse_error {
    * every group has.
    */
   std::size_t constraint_index_{npos};
+  /**
+   * @brief Index of the candidate nearest to the offending value, or `npos`.
+   *
+   * Set only for `parse_error_category::unknown_choice`, and then only when a
+   * candidate lies within edit distance 2 of the value. It indexes the candidates
+   * of the option or positional the error names, so a renderer reads the text
+   * from the declaration and the error holds no string.
+   */
+  std::size_t suggestion_index_{npos};
 
   /**
    * @brief The failure category.
@@ -207,6 +217,14 @@ export struct parse_error {
   }
 
   /**
+   * @brief The nearest candidate of an unknown choice value.
+   * @return The candidate index, or `npos` when none applies or none is close.
+   */
+  [[nodiscard]] constexpr auto suggestion_index() const -> std::size_t {
+    return suggestion_index_;
+  }
+
+  /**
    * @brief Whether this value records a failure.
    * @return True when @ref category_ is not `parse_error_category::none`.
    */
@@ -217,7 +235,7 @@ export struct parse_error {
   /**
    * @brief Compare two parse errors by their contents.
    * @return True when category, token index, token, command, option, positional,
-   *         short-name, and constraint context all match.
+   *         short-name, constraint context and suggestion all match.
    */
   constexpr auto operator==(parse_error const&) const -> bool = default;
 };
@@ -315,6 +333,14 @@ export [[nodiscard]] constexpr auto to_parse_error(option_error const& error, st
                        .command_index_ = error.command_index_,
                        .option_index_  = error.option_index_,
                        .short_name_    = error.short_name_};
+  case option_error_kind::unknown_choice:
+    return parse_error{.category_         = parse_error_category::unknown_choice,
+                       .token_index_      = error.token_index_,
+                       .token_            = error.token_,
+                       .command_index_    = error.command_index_,
+                       .option_index_     = error.option_index_,
+                       .short_name_       = error.short_name_,
+                       .suggestion_index_ = error.suggestion_index_};
   case option_error_kind::capacity_exceeded:
     return parse_error{.category_      = parse_error_category::capacity_exceeded,
                        .token_index_   = error.token_index_,
@@ -357,6 +383,13 @@ export [[nodiscard]] constexpr auto to_parse_error(positional_error const& error
                        .token_            = error.token_,
                        .command_index_    = command_index,
                        .positional_index_ = error.positional_index_};
+  case positional_error_kind::unknown_choice:
+    return parse_error{.category_         = parse_error_category::unknown_choice,
+                       .token_index_      = error.token_index_,
+                       .token_            = error.token_,
+                       .command_index_    = command_index,
+                       .positional_index_ = error.positional_index_,
+                       .suggestion_index_ = error.suggestion_index_};
   case positional_error_kind::capacity_exceeded:
     return parse_error{.category_         = parse_error_category::capacity_exceeded,
                        .token_index_      = error.token_index_,

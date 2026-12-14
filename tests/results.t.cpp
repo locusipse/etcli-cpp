@@ -267,7 +267,7 @@ TEST_CASE("help shows an option's default after its description", "[results][hel
                               "  -l, --level <int>         Verbosity level (default: 3)\n"
                               "  -t, --tag <text>\n"
                               "  -v, --verbose\n"
-                              "      --color               Colour the output (default: true)\n"
+                              "      --color, --no-color   Colour the output (default: true)\n"
                               "      --format <json|text>  (default: text)\n"
                               "      --name <text>\n"
                               "      --limit <uint>        (default: 10)\n"
@@ -295,7 +295,7 @@ TEST_CASE("help shows a positional's default, and inherited defaults under Globa
                               "  -l, --level <int>         Verbosity level (default: 3)\n"
                               "  -t, --tag <text>\n"
                               "  -v, --verbose\n"
-                              "      --color               Colour the output (default: true)\n"
+                              "      --color, --no-color   Colour the output (default: true)\n"
                               "      --format <json|text>  (default: text)\n"
                               "      --name <text>\n"
                               "      --limit <uint>        (default: 10)\n"));

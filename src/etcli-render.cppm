@@ -167,6 +167,11 @@ constexpr auto value_placeholder(value_kind value) -> std::string_view {
 template <capacities Caps>
 constexpr auto write_operand(option_node<Caps> const& option, text_sink& sink) -> void {
   if (option.value_ == value_kind::boolean) {
+    // A boolean flag takes no operand. A boolean option that says `set` takes one
+    // (`--verbose true`), and help says so rather than suggest a flag.
+    if (option.action_ == option_action::set) {
+      sink.write(" <bool>");
+    }
     return;
   }
   sink.write(" <");
@@ -217,6 +222,12 @@ constexpr auto write_option_label(option_node<Caps> const& option, text_sink& si
   for (std::size_t index = 0; index < option.aliases_.size(); ++index) {
     sink.write(", ");
     sink.write(option.aliases_.items_.at(index).view());
+  }
+  // The generated negation, where the parser accepts one: only a negatable
+  // option takes `--no-<name>`, so only it lists the spelling.
+  if (option.negatable_ && option.long_name_.view().starts_with("--")) {
+    sink.write(", --no-");
+    sink.write(option.long_name_.view().substr(2));
   }
   write_operand(option, sink);
 }
@@ -351,6 +362,34 @@ constexpr auto failing_constraint(command_tree<Caps> const& tree, parse_error co
   return &node.constraints_.at(error.constraint_index_);
 }
 
+/// @brief The text of the candidate an unknown-choice failure suggests.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree the parse ran against.
+/// @param error The failure being described.
+/// @return The candidate's text, or an empty view when there is no suggestion.
+///
+/// The error carries the candidate's index and not its text, so it stays a small
+/// value; the text is read here from the option or positional it names.
+template <capacities Caps>
+constexpr auto suggested_candidate(command_tree<Caps> const& tree, parse_error const& error) -> std::string_view {
+  if (error.suggestion_index_ == npos || error.command_index_ >= tree.count_) {
+    return {};
+  }
+  auto const& node = tree.nodes_.at(error.command_index_);
+  if (error.option_index_ != npos) {
+    if (error.option_index_ >= node.option_count_) {
+      return {};
+    }
+    auto const& candidates = node.options_.at(error.option_index_).completion_.candidates_;
+    return error.suggestion_index_ < candidates.size() ? candidates[error.suggestion_index_].view() : std::string_view{};
+  }
+  if (error.positional_index_ == npos || error.positional_index_ >= node.positional_count_) {
+    return {};
+  }
+  auto const& candidates = node.positionals_.at(error.positional_index_).completion_.candidates_;
+  return error.suggestion_index_ < candidates.size() ? candidates[error.suggestion_index_].view() : std::string_view{};
+}
+
 } // namespace detail
 
 /// @brief Render the usage line for one command.
@@ -380,10 +419,15 @@ constexpr auto render_usage(command_tree<Caps> const& tree, std::size_t command,
     sink.write(tree.nodes_.at(path.at(index)).name_.view());
   }
 
+  // Options inherited from an ancestor are accepted here too, so they count: a
+  // subcommand that declares none of its own still takes the root's.
   auto shown_options = std::size_t{0};
-  for (std::size_t index = 0; index < node.option_count_; ++index) {
-    if (detail::shown(node.options_.at(index).visibility_)) {
-      ++shown_options;
+  for (auto owner = command; owner != npos; owner = tree.nodes_.at(owner).parent_) {
+    auto const& declaring = tree.nodes_.at(owner);
+    for (std::size_t index = 0; index < declaring.option_count_; ++index) {
+      if (detail::shown(declaring.options_.at(index).visibility_)) {
+        ++shown_options;
+      }
     }
   }
   if (shown_options > 0) {
@@ -637,6 +681,8 @@ export constexpr auto parse_error_text(parse_error_category category) -> std::st
     return "option requires a value";
   case parse_error_category::unexpected_option_value:
     return "option takes no value";
+  case parse_error_category::unknown_choice:
+    return "unrecognized choice value";
   case parse_error_category::missing_required_positional:
     return "missing required argument";
   case parse_error_category::too_many_positionals:
@@ -713,6 +759,16 @@ constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error co
     sink.write(" '");
     sink.write(error.token_);
     sink.write('\'');
+  }
+
+  // The one suggestion etcli makes: the declared candidate nearest an unknown
+  // choice value.
+  if (error.category_ == parse_error_category::unknown_choice) {
+    if (auto const candidate = detail::suggested_candidate(tree, error); !candidate.empty()) {
+      sink.write("; did you mean '");
+      sink.write(candidate);
+      sink.write("'?");
+    }
   }
 
   return sink.result();

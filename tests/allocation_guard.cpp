@@ -306,7 +306,7 @@ TEST_CASE("custom conversion success and failure do not allocate", "[allocation]
 TEST_CASE("constructing and inspecting a typed command result does not allocate", "[allocation][typed-result]") {
   static constexpr auto tree = etcli::cmd({
       .name_        = "tool",
-      .summary_     = "Allocation-guard typed-result tree",
+      .summary_     = "Guard typed-result tree",
       .positionals_ = etcli::positionals(etcli::pos({.name_ = "count", .value_ = etcli::value_kind::unsigned_integer}),
                                          etcli::pos({.name_ = "target", .value_ = etcli::value_kind::text})),
   });
@@ -604,7 +604,7 @@ TEST_CASE("parsing an option-heavy token stream does not allocate", "[allocation
   // whose trailing value-taking option absorbs the remainder.
   static constexpr auto tree = etcli::cmd({
       .name_    = "tool",
-      .summary_ = "Allocation-guard option-grammar tree",
+      .summary_ = "Guard option-grammar tree",
       .options_ = etcli::options(etcli::opt({.long_name_  = "--verbose",
                                              .short_name_ = 'v',
                                              .value_      = etcli::value_kind::boolean,
@@ -657,7 +657,7 @@ TEST_CASE("the full command-option-positional walk does not allocate", "[allocat
   // assignment — over one caller-owned cursor.
   static constexpr auto tree = etcli::cmd({
       .name_        = "tool",
-      .summary_     = "Allocation-guard positional/inherited tree",
+      .summary_     = "Guard positional tree",
       .options_     = etcli::options(etcli::opt({.long_name_  = "--config",
                                                  .short_name_ = 'c',
                                                  .value_      = etcli::value_kind::text,
@@ -715,7 +715,7 @@ TEST_CASE("required-option and constraint postconditions do not allocate",
   // too, so the whole detect-then-report round trip is inside the guard.
   static constexpr auto tree = etcli::cmd({
       .name_    = "tool",
-      .summary_ = "Allocation-guard postcondition tree",
+      .summary_ = "Guard postcondition tree",
       .options_ = etcli::options(
           etcli::opt({.long_name_ = "--config",
                       .value_     = etcli::value_kind::text,
@@ -784,7 +784,7 @@ TEST_CASE("mapping every parse-error category does not allocate", "[allocation][
   // required/optional/variadic positionals.
   static constexpr auto tree = etcli::cmd({
       .name_        = "tool",
-      .summary_     = "Allocation-guard parse-error tree",
+      .summary_     = "Guard parse-error tree",
       .options_     = etcli::options(etcli::opt({.long_name_  = "--config",
                                                  .short_name_ = 'c',
                                                  .value_      = etcli::value_kind::text,
@@ -885,7 +885,7 @@ TEST_CASE("the full compose into bounded parse state does not allocate", "[alloc
   // reads presence, counts, values, the matched command, and the error.
   static constexpr auto tree = etcli::cmd({
       .name_        = "tool",
-      .summary_     = "Allocation-guard parse-state tree",
+      .summary_     = "Guard parse-state tree",
       .options_     = etcli::options(etcli::opt({.long_name_  = "--config",
                                                  .short_name_ = 'c',
                                                  .value_      = etcli::value_kind::text,
@@ -974,7 +974,7 @@ TEST_CASE("an empty attached option value (`--output=`) parses allocation-free",
   // end, closing the one option token form the guarded matrix previously omitted.
   static constexpr auto tree = etcli::cmd({
       .name_    = "tool",
-      .summary_ = "Allocation-guard empty-attached-value tree",
+      .summary_ = "Guard empty-value tree",
       .options_ = etcli::options(etcli::opt({.long_name_  = "--output",
                                              .short_name_ = 'o',
                                              .value_      = etcli::value_kind::text,
@@ -1014,7 +1014,7 @@ TEST_CASE("the composed parser folds success and failure allocation-free", "[all
   // the `none` result on a clean parse is read under the guard too.
   static constexpr auto tree = etcli::cmd({
       .name_        = "tool",
-      .summary_     = "Allocation-guard composed-fold tree",
+      .summary_     = "Guard composed-fold tree",
       .options_     = etcli::options(etcli::opt({.long_name_  = "--output",
                                                  .short_name_ = 'o',
                                                  .value_      = etcli::value_kind::text,
@@ -1132,7 +1132,7 @@ TEST_CASE("an advanced-tier capacity profile parses allocation-free", "[allocati
 TEST_CASE("zero-capacity occurrence stores parse allocation-free", "[allocation][parser][parse-state][capacity]") {
   static constexpr auto tree = etcli::cmd({
       .name_        = "tool",
-      .summary_     = "Zero-capacity occurrence-store tree",
+      .summary_     = "Zero-capacity store tree",
       .options_     = etcli::options(etcli::opt({.long_name_  = "--force",
                                                  .short_name_ = 'f',
                                                  .value_      = etcli::value_kind::boolean,
@@ -1166,4 +1166,60 @@ TEST_CASE("zero-capacity occurrence stores parse allocation-free", "[allocation]
   REQUIRE_FALSE(empty_failed);
   REQUIRE(option_category == etcli::parse_error_category::capacity_exceeded);
   REQUIRE(positional_category == etcli::parse_error_category::capacity_exceeded);
+}
+
+TEST_CASE("interleaved parsing, the help outcome and choice errors do not allocate",
+          "[allocation][parser][parse-state][choice]") {
+  static constexpr auto tree = etcli::cmd({
+      .name_        = "tool",
+      .summary_     = "Guard placement tree",
+      .options_     = etcli::options(etcli::opt({.long_name_ = "--verbose", .short_name_ = 'v'}),
+                                     etcli::opt({.long_name_ = "--color", .negatable_ = true}),
+                                     etcli::opt({.long_name_  = "--format",
+                                                 .value_      = etcli::value_kind::choice,
+                                                 .completion_ = etcli::choice_completion("json", "text")})),
+      .subcommands_ = etcli::subcommands(etcli::cmd({
+          .name_        = "copy",
+          .summary_     = "Copy files",
+          .options_     = etcli::options(etcli::opt({.long_name_ = "--force", .short_name_ = 'f'})),
+          .positionals_ = etcli::positionals(etcli::pos({.name_ = "source", .required_ = false, .maximum_count_ = 4})),
+      })),
+  });
+
+  char const* placed_raw[]  = {"tool", "-v", "copy", "a.txt", "--force=false", "--no-color", "b.txt"};
+  char const* help_raw[]    = {"tool", "copy", "--help", "--bogus"};
+  char const* choice_raw[]  = {"tool", "--format", "jsn", "copy"};
+  char const* unknown_raw[] = {"tool", "-v", "stray"};
+  auto const  placed_args   = etcli::borrowed_arguments::from_process(7, placed_raw);
+  auto const  help_args     = etcli::borrowed_arguments::from_process(4, help_raw);
+  auto const  choice_args   = etcli::borrowed_arguments::from_process(4, choice_raw);
+  auto const  unknown_args  = etcli::borrowed_arguments::from_process(3, unknown_raw);
+
+  std::array<char, 128> line{};
+  etcli::text_sink      sink{line};
+
+  allocation_forbidden   = true;
+  auto const placed      = etcli::parse<tree>(placed_args);
+  auto const help        = etcli::parse<tree>(help_args);
+  auto const choice      = etcli::parse<tree>(choice_args);
+  auto const unknown     = etcli::parse<tree>(unknown_args);
+  auto const rendered    = etcli::render_parse_error(tree, choice.error(), sink);
+  auto const placed_copy = placed.command_index();
+  auto const placed_n    = placed.positional_count(0);
+  auto const help_asked  = help.help_requested();
+  auto const help_failed = help.failed();
+  auto const choice_cat  = choice.error().category();
+  auto const suggestion  = choice.error().suggestion_index();
+  auto const unknown_cat = unknown.error().category();
+  allocation_forbidden   = false;
+
+  REQUIRE(placed_copy == 1);
+  REQUIRE(placed_n == 2);
+  REQUIRE(help_asked);
+  REQUIRE_FALSE(help_failed);
+  REQUIRE(choice_cat == etcli::parse_error_category::unknown_choice);
+  REQUIRE(suggestion == 0);
+  REQUIRE(rendered.size_ == sink.view().size());
+  REQUIRE(sink.view() == "error: unrecognized choice value 'jsn'; did you mean 'json'?");
+  REQUIRE(unknown_cat == etcli::parse_error_category::unknown_command);
 }

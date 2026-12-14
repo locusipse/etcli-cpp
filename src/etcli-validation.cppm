@@ -407,6 +407,11 @@ consteval auto coherent_actions(command_tree<Caps> const& tree) -> bool {
       auto const& option         = command.options_.at(index);
       auto const  boolean_action = option.action_ == option_action::count || option.action_ == option_action::set_true ||
                                    option.action_ == option_action::set_false;
+      // `opt` and `options` resolve an unspecified action; a node that still holds
+      // it was built around them, and the parser would not know what it takes.
+      if (option.action_ == option_action::automatic) {
+        return false;
+      }
       if (boolean_action && option.value_ != value_kind::boolean) {
         return false;
       }
@@ -615,14 +620,10 @@ consteval auto valid_completion_providers(command_tree<Caps> const& tree) -> boo
  * @brief Verify that synthesized names do not collide with declared names.
  *
  * The parser synthesizes a canonical `--no-<name>` negation for options whose
- * declarations opt in. This predicate temporarily remains conservative and
- * reserves that spelling for every boolean option; task 5017 owns narrowing the
- * reservation to @ref option_node::negatable_. Runtime generation itself is
- * strictly opt-in.
- *
- * @note This conservative reservation can reject a boolean option beside a
- *       literal `--no-*` declaration even when negation is disabled. It is safe
- *       but intentionally stricter than the runtime grammar until task 5017.
+ * declarations opt in with @ref option_node::negatable_, and only for those. This
+ * predicate reserves that spelling for exactly the negatable options: a boolean
+ * option that is not negatable accepts no `--no-<name>`, so a `--no-<name>`
+ * declared beside it is an ordinary option and collides with nothing.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
@@ -634,7 +635,7 @@ consteval auto distinct_generated_names(command_tree<Caps> const& tree) -> bool 
     auto const& command = tree.nodes_.at(node);
     for (std::size_t index = 0; index < command.option_count_; ++index) {
       auto const& option = command.options_.at(index);
-      if (option.value_ != value_kind::boolean) {
+      if (option.value_ != value_kind::boolean || !option.negatable_) {
         continue;
       }
       auto const canonical = option.long_name_.view();
@@ -660,6 +661,37 @@ consteval auto distinct_generated_names(command_tree<Caps> const& tree) -> bool 
 }
 
 /**
+ * @brief Verify that no option takes a name the parser reserves for help.
+ *
+ * The parse recognizes `--help` and `-h` as tokens of their own and ends with a
+ * help outcome, so an option declaring the long name `--help` (as its canonical
+ * name or an alias) or the short name `h` could never be reached. Rejecting it
+ * at declaration time keeps the declaration and the parse saying the same thing.
+ *
+ * @tparam Caps Capacity profile of the tree.
+ * @param tree Declaration tree to inspect.
+ * @return True when no option declares `--help` or the short name `h`.
+ */
+export template <capacities Caps>
+consteval auto unreserved_names(command_tree<Caps> const& tree) -> bool {
+  for (std::size_t node = 0; node < tree.count_; ++node) {
+    auto const& command = tree.nodes_.at(node);
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      auto const& option = command.options_.at(index);
+      if (option.long_name_.view() == "--help" || option.short_name_ == 'h') {
+        return false;
+      }
+      for (std::size_t alias = 0; alias < option.aliases_.size(); ++alias) {
+        if (option.aliases_[alias].view() == "--help") {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+/**
  * @brief Validate every semantic invariant of a declaration tree.
  *
  * The conjunction of the storage-integrity query @ref overflowed (negated) and
@@ -667,7 +699,8 @@ consteval auto distinct_generated_names(command_tree<Caps> const& tree) -> bool 
  * command-name uniqueness, cross-level visible-option-spelling uniqueness along
  * each invocation path, visibility, positional ordering, action and default
  * coherence, constraint references, completion coherence, reserved
- * dynamic-provider identity, and generated-name distinctness. A representative
+ * dynamic-provider identity, generated-name distinctness, and the reserved help
+ * names. A representative
  * declaration asserts this once; a malformed one asserts the specific violated
  * predicate to pin its rule-specific marker.
  *
@@ -680,7 +713,7 @@ consteval auto valid(command_tree<Caps> const& tree) -> bool {
   return !overflowed(tree) && valid_names(tree) && unique_long_option_names(tree) && unique_path_option_names(tree) &&
          unique_command_names(tree) && coherent_visibility(tree) && ordered_positionals(tree) && coherent_actions(tree) &&
          coherent_defaults(tree) && valid_constraints(tree) && coherent_completion(tree) && valid_completion_providers(tree) &&
-         distinct_generated_names(tree);
+         distinct_generated_names(tree) && unreserved_names(tree);
 }
 
 } // namespace etcli

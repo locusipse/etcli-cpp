@@ -117,11 +117,15 @@ export enum class value_kind {
  * append to a bounded list, count occurrences, or set a boolean true/false.
  */
 export enum class option_action {
-  set,      ///< Replace the stored value with the parsed value.
-  append,   ///< Append the parsed value to bounded repeated storage.
-  count,    ///< Increment a bounded occurrence counter (for example `-vvv`).
-  set_true, ///< Store boolean true on occurrence.
-  set_false ///< Store boolean false on occurrence.
+  set,       ///< Replace the stored value with the parsed value.
+  append,    ///< Append the parsed value to bounded repeated storage.
+  count,     ///< Increment a bounded occurrence counter (for example `-vvv`).
+  set_true,  ///< Store boolean true on occurrence; also takes `=true` and `=false`.
+  set_false, ///< Store boolean false on occurrence.
+  /// No action was declared. `opt` and `options` replace it with `set_true` for a
+  /// boolean option and `set` for every other kind, so a tree built through them
+  /// never holds it; `coherent_actions` rejects a tree that does.
+  automatic
 };
 
 /**
@@ -265,7 +269,7 @@ struct option_node {
   /** @brief Scalar value category. */
   value_kind value_{value_kind::boolean};
   /** @brief Occurrence action. */
-  option_action action_{option_action::set};
+  option_action action_{option_action::automatic};
   /** @brief Generated-surface visibility. */
   visibility visibility_{visibility::visible};
   /** @brief Whether the option must be supplied. */
@@ -659,6 +663,21 @@ consteval auto dynamic_completion(std::string_view provider) -> completion<Caps>
 // non-deduced context so the braced initializer targets the profile's node type.
 // ---------------------------------------------------------------------------
 
+namespace detail {
+
+// An option that names no action gets the one its kind implies: a boolean option
+// is a flag (`set_true`), every other kind takes a value (`set`). An explicit
+// `set` on a boolean option is kept, and means "takes a separate value".
+template <capacities Caps>
+consteval auto with_resolved_action(option_node<Caps> node) -> option_node<Caps> {
+  if (node.action_ == option_action::automatic) {
+    node.action_ = node.value_ == value_kind::boolean ? option_action::set_true : option_action::set;
+  }
+  return node;
+}
+
+} // namespace detail
+
 /**
  * @brief Author one option declaration from a designated-initializer aggregate.
  * @tparam Caps Capacity profile (defaults to the simple tier).
@@ -667,7 +686,7 @@ consteval auto dynamic_completion(std::string_view provider) -> completion<Caps>
  */
 export template <capacities Caps = default_capacities>
 consteval auto opt(std::type_identity_t<option_node<Caps>> node) -> option_node<Caps> {
-  return node;
+  return detail::with_resolved_action(node);
 }
 
 /**
@@ -703,7 +722,7 @@ export template <capacities Caps = default_capacities, typename... Options>
 consteval auto options(Options... declared_options) -> option_set<Caps> {
   static_assert(sizeof...(Options) <= Caps.max_options_, "etcli declaration: too many options");
   option_set<Caps> result{};
-  (void)((result.items_.at(result.count_++) = declared_options), ...);
+  (void)((result.items_.at(result.count_++) = detail::with_resolved_action<Caps>(declared_options)), ...);
   return result;
 }
 

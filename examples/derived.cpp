@@ -15,7 +15,6 @@ import etcli;
 
 // [spec]
 struct copy_options {
-  bool             help_{};
   bool             verbose_{};
   bool             dry_run_{};
   std::string_view source_{};
@@ -25,17 +24,16 @@ struct copy_options {
 namespace etcli {
 template <>
 struct describe<copy_options> {
-  static constexpr std::array<field_info, 5> fields{{
-      {.name_ = "help_", .index_ = 0, .value_ = value_kind_of<bool>()},
-      {.name_ = "verbose_", .index_ = 1, .value_ = value_kind_of<bool>()},
-      {.name_ = "dry_run_", .index_ = 2, .value_ = value_kind_of<bool>()},
+  static constexpr std::array<field_info, 4> fields{{
+      {.name_ = "verbose_", .index_ = 0, .value_ = value_kind_of<bool>()},
+      {.name_ = "dry_run_", .index_ = 1, .value_ = value_kind_of<bool>()},
       {.name_     = "source_",
-       .index_    = 3,
+       .index_    = 2,
        .value_    = value_kind_of<std::string_view>(),
        .role_     = field_role::positional,
        .required_ = true},
       {.name_     = "destination_",
-       .index_    = 4,
+       .index_    = 3,
        .value_    = value_kind_of<std::string_view>(),
        .role_     = field_role::positional,
        .required_ = true},
@@ -51,9 +49,8 @@ namespace {
 
 // Options and positionals are numbered separately, each in field order.
 constexpr std::size_t root            = 0;
-constexpr std::size_t help_opt        = 0;
-constexpr std::size_t verbose_opt     = 1;
-constexpr std::size_t dry_run_opt     = 2;
+constexpr std::size_t verbose_opt     = 0;
+constexpr std::size_t dry_run_opt     = 1;
 constexpr std::size_t source_pos      = 0;
 constexpr std::size_t destination_pos = 1;
 constexpr int         exit_usage      = 2;
@@ -64,7 +61,6 @@ constexpr int         exit_usage      = 2;
 template <typename State>
 auto to_options(State const& state) -> copy_options {
   return {
-      .help_        = state.option_present(root, help_opt),
       .verbose_     = state.option_present(root, verbose_opt),
       .dry_run_     = state.option_present(root, dry_run_opt),
       .source_      = state.positional_value(source_pos),
@@ -79,10 +75,10 @@ auto main(int argc, char const* const* argv) -> int {
   auto const arguments = etcli::borrowed_arguments::from_process(argc, argv);
   auto const state     = etcli::parse<tree>(arguments);
 
-  if (state.option_present(root, help_opt)) {
+  if (state.help_requested()) {
     std::array<char, 1024> page{};
     etcli::text_sink       sink{page};
-    etcli::render_help(tree, root, sink);
+    etcli::render_help(tree, state.command_index(), sink);
     std::print("{}", sink.view());
     return 0;
   }

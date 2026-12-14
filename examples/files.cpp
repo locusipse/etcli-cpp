@@ -6,8 +6,10 @@
 // required option, a variadic positional, and a constraint group. The
 // program only prints what it parsed; it touches no files.
 //
-// Options, inherited ones included, come after the command words: an option
-// ends command selection.
+// Command words and options may be written in any order before `--`, so
+// `files -v copy --to out a.txt` and `files copy -v --to out a.txt` are the
+// same command line. `--help` and `-h` belong to the parse, which stops there
+// with a help outcome.
 //
 //   files copy -vv --to out a.txt b.txt
 //   files ls --include '*.md' -i '*.txt' --sort size --json
@@ -24,9 +26,8 @@ constexpr std::size_t root_cmd = 0;
 constexpr std::size_t copy_cmd = 1;
 constexpr std::size_t list_cmd = 2;
 
-constexpr std::size_t help_opt    = 0; // on root, inherited
-constexpr std::size_t verbose_opt = 1; // on root, inherited
-constexpr std::size_t color_opt   = 2; // on root, inherited
+constexpr std::size_t verbose_opt = 0; // on root, inherited
+constexpr std::size_t color_opt   = 1; // on root, inherited
 constexpr std::size_t to_opt      = 0; // on copy
 constexpr std::size_t force_opt   = 1; // on copy
 constexpr std::size_t include_opt = 0; // on list
@@ -42,12 +43,7 @@ constexpr int exit_usage = 2;
 constexpr auto tree = etcli::cmd({
     .name_        = "files",
     .summary_     = "Copy and list files",
-    .options_     = etcli::options(etcli::opt({.long_name_   = "--help",
-                                               .short_name_  = 'h',
-                                               .description_ = "Show this help",
-                                               .value_       = etcli::value_kind::boolean,
-                                               .action_      = etcli::option_action::set_true}),
-                                   etcli::opt({.long_name_   = "--verbose",
+    .options_     = etcli::options(etcli::opt({.long_name_   = "--verbose",
                                                .short_name_  = 'v',
                                                .description_ = "More output; repeat for more",
                                                .value_       = etcli::value_kind::boolean,
@@ -181,10 +177,11 @@ auto run_list(State const& state, globals const& global) -> int {
   // [append]
 
   // [choice]
-  // A choice converts to the index of the declared candidate.
+  // The parse has already checked the value against the candidates (`--sort date`
+  // never gets here), so converting it cannot fail; it yields the index of the
+  // declared candidate.
   auto const sort = etcli::apply_option_action<tree, list_cmd, sort_opt>(state.options().occurrences());
   if (!sort) {
-    std::println(std::cerr, "files: --sort must be one of: name, size");
     return exit_usage;
   }
   constexpr auto const&  sort_choices = tree.nodes_[list_cmd].options_[sort_opt].completion_;
@@ -212,8 +209,9 @@ auto main(int argc, char const* const* argv) -> int {
   auto const arguments = etcli::borrowed_arguments::from_process(argc, argv);
   auto const state     = etcli::parse<tree>(arguments);
 
-  // `--help` is declared on the root, so every subcommand accepts it too.
-  if (state.option_present(root_cmd, help_opt)) {
+  // The parse stopped at `--help` or `-h`; the page is for the command selected
+  // up to that token, so `files list --help` shows `list`.
+  if (state.help_requested()) {
     return print_help(state.command_index());
   }
   if (state.failed()) {

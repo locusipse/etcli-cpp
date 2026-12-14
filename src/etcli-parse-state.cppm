@@ -7,6 +7,7 @@ import :parser;
 import :option_grammar;
 import :positional_grammar;
 import :parse_errors;
+import :validation;
 import std;
 
 // ---------------------------------------------------------------------------
@@ -17,9 +18,13 @@ import std;
 // each parse one facet of the token stream — command selection (`:parser`),
 // option grammar (`:option_grammar`), positional grammar (`:positional_grammar`),
 // and the canonical error model (`:parse_errors`) — this partition composes the
-// whole walk into ONE fixed-capacity value. @ref etcli::parse drives selection
-// -> options -> positionals over a single @ref etcli::argument_cursor in one
-// pass and folds their outcomes into a @ref etcli::parse_state: the matched
+// whole walk into ONE fixed-capacity value. @ref etcli::parse reads the line as
+// etcli-zig does, in two passes over the same tokens: it resolves the command
+// path (command words may stand anywhere before `--`), reads the options with
+// the command words stepped over, and assigns the remaining tokens to the
+// selected command's positionals (everything after `--` is one). It shares the
+// option reader and the positional assigner with the staged `parse_options` and
+// `parse_positionals`, and folds their outcomes into a @ref etcli::parse_state: the matched
 // command node and its canonical path, the raw option and positional occurrences,
 // per-declaration presence and bounded counts, and the FIRST canonical
 // @ref etcli::parse_error encountered along the walk.
@@ -133,13 +138,6 @@ template <auto Tree>
     return 0;
   }
   return Tree.nodes_[command_index].positional_count_;
-}
-
-// Whether a token is option-shaped: at least two characters beginning with '-'.
-// Mirrors the option stage's candidate rule so the compose classifies a residual
-// the same way the option stage would have. "-" alone is a positional.
-[[nodiscard]] constexpr auto is_option_shaped(std::string_view token) -> bool {
-  return token.size() >= 2 && token.front() == '-';
 }
 
 // Whether the option declared at (@p command_index, @p option_index) occurred at
@@ -336,6 +334,20 @@ struct parse_state {
   }
 
   /**
+   * @brief Whether a `--help` or `-h` token ended the parse.
+   *
+   * A help outcome is not a failure: @ref failed is false, @ref command_index and
+   * @ref path name the command selected up to the help token, and nothing after
+   * the token was read, so no postcondition (required options, constraint groups,
+   * missing positionals) was checked. Rendering the help is the caller's.
+   *
+   * @return True when the parse ended on a help token before any `--`.
+   */
+  [[nodiscard]] constexpr auto help_requested() const -> bool {
+    return options_.help_requested();
+  }
+
+  /**
    * @brief The first canonical failure encountered along the walk.
    * @return The parse error; `parse_error_category::none` when parsing succeeded.
    */
@@ -483,39 +495,50 @@ struct parse_state {
 /**
  * @brief Parse a token stream against a declaration tree into one bounded state.
  *
- * Drives the whole Milestone-2 walk over a single @p cursor: it selects the
- * matched command (@ref select_command), parses that command's options together
- * with its inherited ancestor options (@ref parse_options), then assigns the
- * remaining tokens to the command's positionals (@ref parse_positionals). The
- * three outcomes are folded into a @ref parse_state whose retained
- * @ref parse_error is the FIRST failure in stream order — an option error, then an
- * unknown command in command position, then a positional error (see the partition
- * overview for the exact precedence and the command-versus-positional rule). The
- * occurrence stores are populated regardless of where the walk failed.
+ * Reads the whole stream from @p cursor the way a person writes a command line:
+ * command words and options may stand anywhere before `--`, so
+ * `tool -v copy a.txt --force` selects `copy`, sets `-v` and `--force`, and
+ * leaves `a.txt` as the only positional. It works in two reads of the same
+ * tokens. The first resolves the command path (every token before `--` that
+ * equals a child's name moves the path to that child; an option of a command
+ * already on the path that takes a value keeps its value from being read as a
+ * command word). The second reads options against the selected command and its
+ * ancestors with the command words taken out, collecting every other token, then
+ * assigns the collected tokens to the command's positionals. After `--` every
+ * token is a positional and no command word or help token is recognized.
  *
- * Once the stream is consumed without a syntax failure, two postconditions run:
- * every required option must have occurred (`missing_required_option`), then
- * every declared constraint group must be satisfied (`constraint_violated`).
- * Both are checked over the selected command and its ancestors, because an
- * inherited option is recognized at any descendant and so is owed there. Both
- * rank below every syntax error: a misspelled option should be reported as
- * misspelled, not as the requirement it happens to leave unmet.
+ * A `--help` or `-h` token before `--` ends the parse with a help outcome
+ * (@ref parse_state::help_requested): nothing after it is read and no
+ * postcondition is checked. The parse requires a valid tree: `valid(Tree)` is
+ * checked at compile time, and a tree that fails any rule does not compile.
  *
- * On return the cursor rests where the last stage left it. The parse allocates
- * nothing and throws nothing; a malformed input is reported through the state's
+ * The retained @ref parse_error is the FIRST failure: an error met while reading
+ * option tokens (syntax, or a choice option's value outside its candidates), then
+ * an unknown command in command position, then a positional error (including a
+ * choice positional's value outside its candidates). The occurrence stores are
+ * populated regardless of where the walk failed. Once the stream is consumed
+ * without a syntax failure, two postconditions run: every required option must
+ * have occurred (`missing_required_option`), then every declared constraint group
+ * must be satisfied (`constraint_violated`), both over the selected command and
+ * its ancestors. Both rank below every syntax error: a misspelled option should
+ * be reported as misspelled, not as the requirement it happens to leave unmet.
+ *
+ * On return the cursor rests where the reading stopped: at the end of the stream,
+ * or after the token that ended it. The parse allocates nothing and throws
+ * nothing; a malformed input is reported through the state's
  * @ref parse_state::error, never an exception.
  *
  * @tparam Tree The declaration tree value threaded as a non-type template
  *         parameter (ADR 0005); its commands, options, and positionals are matched.
+ *         It must satisfy `valid(Tree)`.
  * @tparam MaxDepth Maximum representable selection path depth. Defaults to the
  *         larger of the simple-tier depth and @p Tree's own deepest command path,
  *         so a default caller can never under-size the canonical path; an explicit
- *         value smaller than that depth is rejected by a `static_assert` in
- *         @ref select_command rather than truncating the path silently.
+ *         value smaller than that depth is rejected by a `static_assert` rather
+ *         than truncating the path silently.
  * @tparam MaxOptionOccurrences Fixed capacity of the option occurrence store.
  * @tparam MaxPositionalOccurrences Fixed capacity of the positional occurrence store.
- * @param cursor The token cursor; consumed across all three stages and left at the
- *        first unconsumed token.
+ * @param cursor The token cursor; consumed by the parse.
  * @return The composed bounded parse state. Performs no dynamic allocation.
  */
 export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<Tree>,
@@ -523,42 +546,69 @@ export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<
                  std::size_t MaxPositionalOccurrences = default_max_positional_occurrences>
 [[nodiscard]] constexpr auto parse(argument_cursor& cursor)
     -> parse_state<detail::state_capacity<Tree>, MaxDepth, MaxOptionOccurrences, MaxPositionalOccurrences> {
+  static_assert(valid(Tree), "etcli parse: the declaration tree is not valid; fix the rule etcli::valid(tree) reports");
   parse_state<detail::state_capacity<Tree>, MaxDepth, MaxOptionOccurrences, MaxPositionalOccurrences> result{};
 
-  auto const selection            = select_command<Tree, MaxDepth>(cursor);
-  result.selection_               = selection;
-  std::size_t const command_index = selection.index();
+  // First read: the command path, over the whole stream.
+  auto const resolved             = detail::resolve_command<Tree, MaxDepth>(cursor);
+  result.selection_               = resolved.selection_;
+  std::size_t const command_index = resolved.selection_.index();
 
-  auto const options = parse_options<Tree, MaxOptionOccurrences>(command_index, cursor);
-  result.options_    = options;
+  // Second read: options against the selected command, with the command words
+  // stepped over; every other token waits in `pending`.
+  detail::tail_cursor                                   tail{cursor, resolved.words()};
+  option_parse<MaxOptionOccurrences>                    options{};
+  detail::pending_positionals<MaxPositionalOccurrences> pending{};
+  detail::read_options<Tree, MaxOptionOccurrences, true>(command_index, tail, options, pending);
+  result.options_ = options;
+
+  if (options.help_requested()) {
+    // A help outcome is complete as it stands: later tokens were not read, and
+    // what they might have violated is not asked.
+    return result;
+  }
 
   parse_error error{};
   if (options.has_error()) {
-    // An option error is the earliest failure: option tokens precede positionals
-    // and the option stage stopped at its own first error.
+    // An option error is the earliest failure: it was met while reading tokens.
     error = to_parse_error(options.error(), command_index);
-  } else if (!options.terminated() && !cursor.exhausted() && !detail::is_option_shaped(cursor.peek()) &&
-             detail::command_has_children<Tree>(command_index) && detail::command_positional_count<Tree>(command_index) == 0) {
-    // The option stage consumed everything option-shaped and left a plain residual
-    // word at a command that has subcommands but no positional to absorb it: the
-    // residual sits in command position and names no subcommand. `selection` still
-    // reports non_command_token and the cursor still rests on the residual, so the
-    // canonical unknown-command builder reads the offending token directly.
-    error = unknown_command_error(selection, cursor);
+  } else if (detail::command_has_children<Tree>(command_index) && detail::command_positional_count<Tree>(command_index) == 0) {
+    // The command has subcommands and no positional to absorb a plain word, so
+    // the first plain word before `--` sits in command position and names no
+    // subcommand.
+    for (std::size_t position = 0; position < pending.count_; ++position) {
+      if (pending.before_terminator(position)) {
+        error = parse_error{.category_      = parse_error_category::unknown_command,
+                            .token_index_   = pending.tokens_[position].token_index_,
+                            .token_         = pending.tokens_[position].value_,
+                            .command_index_ = command_index};
+        break;
+      }
+    }
   }
 
-  // Always drain the positional tail so the state carries the raw occurrences it
+  // Always assign the pending tokens so the state carries the raw occurrences it
   // did parse, even when an earlier error is already recorded.
-  auto const positionals = parse_positionals<Tree, MaxPositionalOccurrences>(command_index, cursor);
+  detail::pending_source<MaxPositionalOccurrences> source{pending, tail.index()};
+  auto const positionals = detail::assign_positionals<Tree, MaxPositionalOccurrences>(command_index, source);
   result.positionals_    = positionals;
 
   if (!error.failed() && positionals.has_error()) {
     error = to_parse_error(positionals.error(), command_index);
   }
+  if (!error.failed() && pending.overflowed_) {
+    // More plain tokens than the positional store holds: the ones kept were
+    // assigned without error, so the first one that did not fit is the failure.
+    error = to_parse_error(positional_error{.kind_             = positional_error_kind::capacity_exceeded,
+                                            .positional_index_ = npos,
+                                            .token_index_      = pending.overflow_index_,
+                                            .token_            = pending.overflow_token_},
+                           command_index);
+  }
 
   // Postconditions, checked only once the stream is fully consumed and only when
   // nothing earlier failed. Both answer questions about the parse as a whole
-  // rather than about a token, so neither can be decided by a stage:
+  // rather than about a token, so neither can be decided while reading:
   // "--output never appeared" and "--json and --quiet are mutually exclusive"
   // are properties of the finished walk.
   //

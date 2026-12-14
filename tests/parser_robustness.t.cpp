@@ -54,7 +54,7 @@ using etcli_test::allocation_forbidden;
 // positional to absorb it.
 constexpr auto representative_tree = etcli::cmd({
     .name_        = "tool",
-    .summary_     = "Parser-robustness representative tree",
+    .summary_     = "Parser-robustness tree",
     .options_     = etcli::options(etcli::opt(
         {.long_name_ = "--config", .short_name_ = 'c', .value_ = etcli::value_kind::text, .action_ = etcli::option_action::set})),
     .subcommands_ = etcli::subcommands(
@@ -133,12 +133,14 @@ TEST_CASE("empty and null argv parse to the bare root without allocating", "[par
     char const* raw[]     = {"tool", nullptr, "copy"};
     auto const  arguments = etcli::borrowed_arguments::from_process(3, raw);
     auto const  state     = guarded_parse<representative_tree>(arguments);
-    // The empty token names no subcommand: it stops selection at the root and,
-    // sitting in command position with no root positional to absorb it, is
-    // reported as an unknown command. No dereference of the null element occurs.
-    REQUIRE(state.command_index() == 0);
-    REQUIRE(state.failed());
-    REQUIRE(state.error().category() == etcli::parse_error_category::unknown_command);
+    // The empty token names no subcommand and is not an option, so it is a plain
+    // token; `copy` after it is still a command word (command words stand
+    // anywhere before `--`), and the empty token becomes `copy`'s first
+    // positional. No dereference of the null element occurs.
+    REQUIRE(state.command_index() == 1);
+    REQUIRE_FALSE(state.failed());
+    REQUIRE(state.positional_present(0));
+    REQUIRE(state.positional_value(0).empty());
   }
 }
 

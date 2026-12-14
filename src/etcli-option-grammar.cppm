@@ -3,6 +3,7 @@ export module etcli:option_grammar;
 import :names;
 import :declaration;
 import :input;
+import :conversion;
 import std;
 
 // ---------------------------------------------------------------------------
@@ -10,14 +11,17 @@ import std;
 //
 // This partition is the third Milestone-2 (allocation-free parser core) stage.
 // It runs after command selection (`:parser`, roadmap slug `command-selection`)
-// has positioned the cursor at the first non-command token and identified the
-// selected command node. From there it recognizes and *structurally* parses the
-// option token forms declared by product-spec "Runtime parsing" and tech-spec
-// "Runtime parser / Option forms":
+// has identified the selected command node: the staged `parse_options` starts at
+// the first non-command token, and `parse` reads every option of the line through
+// the same reader, stepping over the command words it has already resolved. From there it recognizes and *structurally* parses
+// the option token forms declared by product-spec "Runtime parsing" and tech-spec "Runtime parser / Option forms":
 //
 //   * long options: `--name`, `--name=value`, and `--name value`;
 //   * short options: `-s`, attached `-svalue`, and separate `-s value`;
-//   * boolean short bundles: `-abc` == `-a -b -c`; and
+//   * boolean short bundles: `-abc` == `-a -b -c`;
+//   * `--flag=true` and `--flag=false` on a flag, and `--no-flag` on a negatable one;
+//   * `--help` and `-h` as a token of their own, which end the read with a help
+//     outcome; and
 //   * the `--` end-of-options terminator.
 //
 // The stage is deliberately *grammar only*. It emits a bounded sequence of
@@ -145,7 +149,8 @@ export enum class option_error_kind {
   unknown_long_option,  ///< A `--name` token matched no declared option.
   unknown_short_option, ///< A `-s` cluster character matched no declared option.
   missing_value,        ///< A value-taking option ended the input with no value.
-  unexpected_value,     ///< A flag long option was given an attached `=value`.
+  unexpected_value,     ///< A flag long option was given an attached `=value` other than `=true` or `=false` on `set_true`.
+  unknown_choice,       ///< A choice option's value is not one of its candidates.
   capacity_exceeded     ///< More occurrences appeared than the bound can hold.
 };
 
@@ -276,6 +281,14 @@ export struct option_error {
    *        options, or `npos` when no single option owns the failure.
    */
   std::size_t option_index_{npos};
+  /**
+   * @brief Index of the candidate nearest to the offending value, or `npos`.
+   *
+   * Set only for `option_error_kind::unknown_choice`, and then only when a
+   * candidate lies within edit distance 2 of the value. It indexes the candidates
+   * of the option that @ref command_index_ and @ref option_index_ name.
+   */
+  std::size_t suggestion_index_{npos};
 
   /**
    * @brief The error classification.
@@ -337,8 +350,8 @@ export struct option_error {
 
   /**
    * @brief Compare two error signals by their contents.
-   * @return True when kind, token index, token, short name, and the declaring
-   *         command and option indices all match.
+   * @return True when kind, token index, token, short name, the declaring
+   *         command and option indices, and the suggestion all match.
    */
   constexpr auto operator==(option_error const&) const -> bool = default;
 };
@@ -364,6 +377,8 @@ struct option_parse {
   option_error error_{};
   /** @brief Whether a bare `--` terminator was consumed. */
   bool terminated_{false};
+  /** @brief Whether a `--help` or `-h` token ended the walk. */
+  bool help_requested_{false};
 
   /**
    * @brief The number of recorded occurrences.
@@ -423,8 +438,16 @@ struct option_parse {
   }
 
   /**
+   * @brief Whether a `--help` or `-h` token ended the walk.
+   * @return True when the walk stopped on a help token; nothing after it was read.
+   */
+  [[nodiscard]] constexpr auto help_requested() const -> bool {
+    return help_requested_;
+  }
+
+  /**
    * @brief Compare two parses by their contents.
-   * @return True when occurrences, count, error, and terminator state all match.
+   * @return True when occurrences, count, error, terminator and help state all match.
    */
   constexpr auto operator==(option_parse const&) const -> bool = default;
 };
@@ -536,47 +559,26 @@ template <auto Tree>
 
 } // namespace detail
 
-/**
- * @brief Structurally parse a selected command's option tokens.
- *
- * Beginning at the cursor's current token (which command selection left at the
- * first non-command token), consumes option tokens against the command at
- * @p command_index within @p Tree until a positional token, the `--` terminator,
- * exhausted input, or the first grammar error. Each option token is matched
- * against the selected command's own options first and then, on no local match,
- * against each ancestor's options up to the root, resolving to the single
- * declaring command (ADR 0006 forbids cross-level spelling collisions, so the
- * match is unique); every
- * recognized long option, short option, or short bundle element is recorded as an
- * @ref option_occurrence naming the declaring command and option and its raw
- * borrowed value (if any). See the partition overview for the exact
- * inheritance and long/short/bundle/`--`/`--name=`/`-` rules.
- *
- * On return the cursor rests at the first unconsumed token: the first positional,
- * the token after a consumed `--` (with @ref option_parse::terminated_ set), or —
- * when an error stopped the walk — the token after the offending one, since the
- * offending option token is always consumed before its error is recorded (and a
- * consumed separate value is past too). The first error is reported structurally
- * through @ref option_parse::error_ for the later parse-error stage; this function
- * formats nothing and throws nothing.
- *
- * @tparam Tree The declaration tree value threaded as a non-type template
- *         parameter (ADR 0005); the option set of one of its nodes is matched.
- * @tparam MaxOccurrences Fixed capacity of the recorded occurrence sequence.
- * @param command_index Pre-order index of the selected command whose options,
- *        together with its ancestors' inherited options, apply (from
- *        @ref command_selection::index).
- * @param cursor The token cursor; consumed up to the first unconsumed token and
- *        left positioned there.
- * @return The recorded occurrences, first structured error, and terminator state.
- *         Performs no dynamic allocation.
- */
-export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences>
-[[nodiscard]] constexpr auto parse_options(std::size_t command_index, argument_cursor& cursor) -> option_parse<MaxOccurrences> {
-  option_parse<MaxOccurrences> result{};
+namespace detail {
 
+// A sink that stores nothing: the staged `parse_options` never collects plain
+// tokens, it stops at the first one.
+struct no_plain_tokens {};
+
+// The one reader of option syntax. `parse_options` runs it over a cursor and
+// stops at the first plain token; `parse` runs it over the tail that remains
+// after the command words are taken out, keeps going past plain tokens, and
+// hands them to @p plain. Both therefore accept the same option forms, the same
+// boolean forms, the same help token and the same choice check.
+//
+// @tparam Interleaved False stops at the first non-option token and leaves it at
+//         the cursor; true consumes it into @p plain and goes on, and after a
+//         `--` consumes every remaining token into @p plain.
+template <auto Tree, std::size_t MaxOccurrences, bool Interleaved, typename Cursor, typename Plain>
+constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_parse<MaxOccurrences>& result, Plain& plain)
+    -> void {
   if (command_index >= Tree.size()) {
-    return result;
+    return;
   }
 
   // Record one occurrence, or flag capacity exhaustion. Returns false when the
@@ -601,19 +603,66 @@ export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences
     return true;
   };
 
+  // Push a value an option takes. A choice option's value must be one of its
+  // candidates, and that is decided here, as the value is read, so the error is
+  // met in token order with the other option errors.
+  auto push_value = [&result, &push](option_match const& match, std::size_t token_index, std::size_t value_index,
+                                     std::string_view value, std::string_view token, char short_name) -> bool {
+    auto const& option = Tree.nodes_[match.command_index_].options_[match.option_index_];
+    if (option.value_ == value_kind::choice) {
+      auto const checked = check_choice(value, option.completion_);
+      if (!checked.member_) {
+        result.error_ = option_error{.kind_             = option_error_kind::unknown_choice,
+                                     .token_index_      = value_index,
+                                     .token_            = value,
+                                     .short_name_       = short_name,
+                                     .command_index_    = match.command_index_,
+                                     .option_index_     = match.option_index_,
+                                     .suggestion_index_ = checked.suggestion_};
+        return false;
+      }
+    }
+    return push(match.command_index_, match.option_index_, token_index, value, true, token);
+  };
+
   while (!cursor.exhausted()) {
     std::string_view const token = cursor.peek();
 
     // `--` terminates option recognition; consume it and stop.
     if (token == "--") {
+      std::size_t const token_index = cursor.index();
       (void)cursor.advance();
       result.terminated_ = true;
+      if constexpr (Interleaved) {
+        plain.terminated_at(token_index);
+        while (!cursor.exhausted()) {
+          std::size_t const index = cursor.index();
+          plain.store(index, cursor.advance());
+        }
+      }
       break;
     }
 
-    // A non-option token (positional, including "-" alone) stops the walk.
-    if (!detail::is_option_token(token)) {
+    // `--help` and `-h` as tokens of their own end the walk: nothing after them
+    // is read, so an error that comes later never hides the request. A separate
+    // value never reaches this test, because the option that takes it consumes
+    // it below.
+    if (token == "--help" || token == "-h") {
+      (void)cursor.advance();
+      result.help_requested_ = true;
       break;
+    }
+
+    // A non-option token (positional, including "-" alone) stops the staged walk
+    // and is collected by the interleaved one.
+    if (!detail::is_option_token(token)) {
+      if constexpr (Interleaved) {
+        std::size_t const index = cursor.index();
+        plain.store(index, cursor.advance());
+        continue;
+      } else {
+        break;
+      }
     }
 
     std::size_t const token_index = cursor.index();
@@ -654,7 +703,7 @@ export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences
       if (option_takes_value(option.action_)) {
         if (attached) {
           // `--name=value` (or `--name=` for an empty value).
-          if (!push(match.command_index_, match.option_index_, token_index, attached_value, true, token)) {
+          if (!push_value(match, token_index, token_index, attached_value, token, no_short_name)) {
             break;
           }
         } else if (cursor.exhausted()) {
@@ -668,21 +717,30 @@ export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences
           break;
         } else {
           // `--name value`: the next whole token is the value.
-          std::string_view const value = cursor.advance();
-          if (!push(match.command_index_, match.option_index_, token_index, value, true, token)) {
+          std::size_t const      value_index = cursor.index();
+          std::string_view const value       = cursor.advance();
+          if (!push_value(match, token_index, value_index, value, token, no_short_name)) {
             break;
           }
         }
       } else {
-        // Flag long option: any attached `=` is an unexpected value.
+        // A flag long option takes no value, except that a `set_true` option
+        // accepts `=true` and `=false`. Any other attached text is unexpected.
         if (attached) {
-          result.error_ = option_error{.kind_          = option_error_kind::unexpected_value,
-                                       .token_index_   = token_index,
-                                       .token_         = token,
-                                       .short_name_    = no_short_name,
-                                       .command_index_ = match.command_index_,
-                                       .option_index_  = match.option_index_};
-          break;
+          bool const boolean_text = attached_value == "true" || attached_value == "false";
+          if (option.action_ != option_action::set_true || !boolean_text) {
+            result.error_ = option_error{.kind_          = option_error_kind::unexpected_value,
+                                         .token_index_   = token_index,
+                                         .token_         = token,
+                                         .short_name_    = no_short_name,
+                                         .command_index_ = match.command_index_,
+                                         .option_index_  = match.option_index_};
+            break;
+          }
+          if (!push(match.command_index_, match.option_index_, token_index, attached_value, true, token)) {
+            break;
+          }
+          continue;
         }
         if (!push(match.command_index_, match.option_index_, token_index, std::string_view{}, false, token)) {
           break;
@@ -712,7 +770,7 @@ export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences
         // next whole token is a separate value.
         std::string_view const remainder = cluster.substr(position + 1);
         if (!remainder.empty()) {
-          if (!push(match.command_index_, match.option_index_, token_index, remainder, true, token)) {
+          if (!push_value(match, token_index, token_index, remainder, token, character)) {
             stop = true;
           }
           break;
@@ -727,8 +785,9 @@ export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences
           stop          = true;
           break;
         }
-        std::string_view const value = cursor.advance();
-        if (!push(match.command_index_, match.option_index_, token_index, value, true, token)) {
+        std::size_t const      value_index = cursor.index();
+        std::string_view const value       = cursor.advance();
+        if (!push_value(match, token_index, value_index, value, token, character)) {
           stop = true;
         }
         break;
@@ -744,7 +803,57 @@ export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences
       break;
     }
   }
+}
 
+} // namespace detail
+
+/**
+ * @brief Structurally parse a selected command's option tokens.
+ *
+ * This is the staged reader: it consumes option tokens from the cursor's
+ * current token until a positional token, the `--` terminator, a `--help` or
+ * `-h` token, exhausted input, or the first grammar error. It is the stage
+ * @ref parse does not call as such: `parse` reads options and positionals
+ * interleaved with command words over the whole stream, using the same token
+ * reader, so this function and `parse` accept the same option forms and differ
+ * only in where an option may stand.
+ *
+ * Each option token is matched against the selected command's own options first
+ * and then, on no local match, against each ancestor's options up to the root,
+ * resolving to the single declaring command (ADR 0006 forbids cross-level
+ * spelling collisions, so the match is unique); every recognized long option,
+ * short option, or short bundle element is recorded as an @ref option_occurrence
+ * naming the declaring command and option and its raw borrowed value (if any). A
+ * `set_true` option also takes `=true` and `=false`. The value of a `choice`
+ * option is checked against its candidates as it is read. See the partition
+ * overview for the exact inheritance and long/short/bundle/`--`/`--name=`/`-`
+ * rules.
+ *
+ * On return the cursor rests at the first unconsumed token: the first positional,
+ * the token after a consumed `--` (with @ref option_parse::terminated_ set), the
+ * token after a help token (with @ref option_parse::help_requested_ set), or —
+ * when an error stopped the walk — the token after the offending one, since the
+ * offending option token is always consumed before its error is recorded (and a
+ * consumed separate value is past too). The first error is reported structurally
+ * through @ref option_parse::error_ for the later parse-error stage; this function
+ * formats nothing and throws nothing.
+ *
+ * @tparam Tree The declaration tree value threaded as a non-type template
+ *         parameter (ADR 0005); the option set of one of its nodes is matched.
+ * @tparam MaxOccurrences Fixed capacity of the recorded occurrence sequence.
+ * @param command_index Pre-order index of the selected command whose options,
+ *        together with its ancestors' inherited options, apply (from
+ *        @ref command_selection::index).
+ * @param cursor The token cursor; consumed up to the first unconsumed token and
+ *        left positioned there.
+ * @return The recorded occurrences, first structured error, and terminator and
+ *         help state. Performs no dynamic allocation.
+ */
+export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences>
+[[nodiscard]] constexpr auto parse_options(std::size_t command_index, argument_cursor& cursor) -> option_parse<MaxOccurrences> {
+  option_parse<MaxOccurrences> result{};
+  detail::no_plain_tokens      none{};
+  detail::read_options<Tree, MaxOccurrences, false>(command_index, cursor, result, none);
   return result;
 }
 

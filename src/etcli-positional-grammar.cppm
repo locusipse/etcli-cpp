@@ -3,6 +3,7 @@ export module etcli:positional_grammar;
 import :names;
 import :declaration;
 import :input;
+import :conversion;
 import std;
 
 // ---------------------------------------------------------------------------
@@ -99,6 +100,7 @@ export enum class positional_error_kind {
   none,             ///< No positional-grammar error occurred.
   missing_required, ///< A required positional slot received no value.
   too_many,         ///< More tokens remained than the declared positionals accept.
+  unknown_choice,   ///< A choice positional's value is not one of its candidates.
   capacity_exceeded ///< More occurrences appeared than the bound can hold.
 };
 
@@ -171,6 +173,14 @@ export struct positional_error {
   std::size_t token_index_{};
   /** @brief The offending token, borrowed from caller storage; empty for a missing value. */
   std::string_view token_{};
+  /**
+   * @brief Index of the candidate nearest to the offending value, or `npos`.
+   *
+   * Set only for `positional_error_kind::unknown_choice`, and then only when a
+   * candidate lies within edit distance 2 of the value. It indexes the candidates
+   * of the positional @ref positional_index_ names.
+   */
+  std::size_t suggestion_index_{npos};
 
   /**
    * @brief The error classification.
@@ -214,7 +224,7 @@ export struct positional_error {
 
   /**
    * @brief Compare two error signals by their contents.
-   * @return True when kind, positional index, token index, and token all match.
+   * @return True when kind, positional index, token index, token, and suggestion all match.
    */
   constexpr auto operator==(positional_error const&) const -> bool = default;
 };
@@ -295,6 +305,149 @@ struct positional_parse {
   constexpr auto operator==(positional_parse const&) const -> bool = default;
 };
 
+namespace detail {
+
+// The plain tokens `parse` collects while it reads options: every token that is
+// neither an option, an option's value nor a command word, in argv order. The
+// selected command is known only once the whole stream has been read, so the
+// tokens wait here and are assigned to its positional slots afterwards. The
+// store is as large as the positional occurrence store; a token past it is
+// remembered (first one only) and reported as `capacity_exceeded` unless an
+// earlier positional error comes first.
+template <std::size_t Capacity>
+struct pending_positionals {
+  std::array<positional_occurrence, Capacity> tokens_{};
+  std::size_t                                 count_{};
+  bool                                        overflowed_{false};
+  std::size_t                                 overflow_index_{};
+  std::string_view                            overflow_token_{};
+  std::size_t                                 terminator_index_{npos};
+
+  constexpr auto store(std::size_t token_index, std::string_view token) -> void {
+    if (count_ < Capacity) {
+      tokens_[count_] = positional_occurrence{.positional_index_ = npos, .token_index_ = token_index, .value_ = token};
+      ++count_;
+    } else if (!overflowed_) {
+      overflowed_     = true;
+      overflow_index_ = token_index;
+      overflow_token_ = token;
+    }
+  }
+
+  constexpr auto terminated_at(std::size_t token_index) -> void {
+    terminator_index_ = token_index;
+  }
+
+  // Whether the token at @p position was written before any `--`.
+  [[nodiscard]] constexpr auto before_terminator(std::size_t position) const -> bool {
+    return terminator_index_ == npos || tokens_[position].token_index_ < terminator_index_;
+  }
+};
+
+// A read-only walk over the pending tokens with the interface of a cursor, so
+// the one assignment routine serves both the staged `parse_positionals` (over an
+// `argument_cursor`) and `parse` (over this).
+template <std::size_t Capacity>
+class pending_source {
+  pending_positionals<Capacity> const* _pending;
+  std::size_t                          _next{0};
+  std::size_t                          _end_index;
+
+public:
+  constexpr pending_source(pending_positionals<Capacity> const& pending, std::size_t end_index)
+      : _pending{&pending}, _end_index{end_index} {
+  }
+
+  [[nodiscard]] constexpr auto exhausted() const -> bool {
+    return _next >= _pending->count_;
+  }
+
+  // The argv index of the next token; past the last token, where the stream ended.
+  [[nodiscard]] constexpr auto index() const -> std::size_t {
+    return exhausted() ? _end_index : _pending->tokens_[_next].token_index_;
+  }
+
+  [[nodiscard]] constexpr auto peek() const -> std::string_view {
+    return _pending->tokens_[_next].value_;
+  }
+
+  constexpr auto advance() -> std::string_view {
+    return _pending->tokens_[_next++].value_;
+  }
+};
+
+// Assign the tokens a source yields to the command's positional slots, left to
+// right, each slot taking up to its `maximum_count_` before the next begins. The
+// first error is kept; a choice positional's value that is not a candidate is an
+// error but the walk goes on, so the occurrences it did assign are recorded.
+template <auto Tree, std::size_t MaxOccurrences, typename Source>
+constexpr auto assign_positionals(std::size_t command_index, Source& source) -> positional_parse<MaxOccurrences> {
+  positional_parse<MaxOccurrences> result{};
+
+  if (command_index >= Tree.size()) {
+    return result;
+  }
+  auto const& command = Tree.nodes_[command_index];
+
+  // Record one occurrence, or flag capacity exhaustion. Returns false when the
+  // bound is full so the caller stops the walk.
+  auto push = [&result](std::size_t positional_index, std::size_t token_index, std::string_view value) -> bool {
+    if (result.count_ >= MaxOccurrences) {
+      if (!result.has_error()) {
+        result.error_ = positional_error{.kind_             = positional_error_kind::capacity_exceeded,
+                                         .positional_index_ = positional_index,
+                                         .token_index_      = token_index,
+                                         .token_            = value};
+      }
+      return false;
+    }
+    result.occurrences_[result.count_] =
+        positional_occurrence{.positional_index_ = positional_index, .token_index_ = token_index, .value_ = value};
+    ++result.count_;
+    return true;
+  };
+
+  for (std::size_t slot = 0; slot < command.positional_count_; ++slot) {
+    auto const& positional = command.positionals_[slot];
+    std::size_t accepted   = 0;
+    while (accepted < positional.maximum_count_ && !source.exhausted()) {
+      std::size_t const      token_index = source.index();
+      std::string_view const value       = source.advance();
+      if (!push(slot, token_index, value)) {
+        return result;
+      }
+      if (positional.value_ == value_kind::choice && !result.has_error()) {
+        auto const checked = check_choice(value, positional.completion_);
+        if (!checked.member_) {
+          result.error_ = positional_error{.kind_             = positional_error_kind::unknown_choice,
+                                           .positional_index_ = slot,
+                                           .token_index_      = token_index,
+                                           .token_            = value,
+                                           .suggestion_index_ = checked.suggestion_};
+        }
+      }
+      ++accepted;
+    }
+    if (accepted == 0 && positional.required_ && !result.has_error()) {
+      result.error_ = positional_error{.kind_             = positional_error_kind::missing_required,
+                                       .positional_index_ = slot,
+                                       .token_index_      = source.index(),
+                                       .token_            = std::string_view{}};
+    }
+  }
+
+  if (!source.exhausted() && !result.has_error()) {
+    result.error_ = positional_error{.kind_             = positional_error_kind::too_many,
+                                     .positional_index_ = npos,
+                                     .token_index_      = source.index(),
+                                     .token_            = source.peek()};
+  }
+
+  return result;
+}
+
+} // namespace detail
+
 /**
  * @brief Assign a selected command's positional tokens to its declared slots.
  *
@@ -307,13 +460,19 @@ struct positional_parse {
  * this single pass is unambiguous. Every assignment is recorded as a
  * @ref positional_occurrence naming the filled slot and its raw borrowed value.
  *
+ * This is the staged assignment; @ref parse runs the same routine over the plain
+ * tokens it collected from the whole stream, so the two assign alike and differ
+ * only in where the tokens come from.
+ *
  * A required slot left without a token is a structured
  * @ref positional_error_kind::missing_required error; tokens remaining after the
- * last slot is filled are a @ref positional_error_kind::too_many error; and
- * exceeding @p MaxOccurrences is a @ref positional_error_kind::capacity_exceeded
- * error. Only the first error is retained. This function matches no options,
- * consults no `--` terminator (already consumed upstream), formats nothing, and
- * throws nothing.
+ * last slot is filled are a @ref positional_error_kind::too_many error; a value of
+ * a `choice` positional that is not a candidate is a
+ * @ref positional_error_kind::unknown_choice error (with the nearest candidate as
+ * a suggestion); and exceeding @p MaxOccurrences is a
+ * @ref positional_error_kind::capacity_exceeded error. Only the first error is
+ * retained. This function matches no options, consults no `--` terminator
+ * (already consumed upstream), formats nothing, and throws nothing.
  *
  * @tparam Tree The declaration tree value threaded as a non-type template
  *         parameter (ADR 0005); the positional set of one of its nodes is filled.
@@ -328,56 +487,7 @@ struct positional_parse {
 export template <auto Tree, std::size_t MaxOccurrences = default_max_positional_occurrences>
 [[nodiscard]] constexpr auto parse_positionals(std::size_t command_index, argument_cursor& cursor)
     -> positional_parse<MaxOccurrences> {
-  positional_parse<MaxOccurrences> result{};
-
-  if (command_index >= Tree.size()) {
-    return result;
-  }
-  auto const& command = Tree.nodes_[command_index];
-
-  // Record one occurrence, or flag capacity exhaustion. Returns false when the
-  // bound is full so the caller stops the walk.
-  auto push = [&result](std::size_t positional_index, std::size_t token_index, std::string_view value) -> bool {
-    if (result.count_ >= MaxOccurrences) {
-      result.error_ = positional_error{.kind_             = positional_error_kind::capacity_exceeded,
-                                       .positional_index_ = positional_index,
-                                       .token_index_      = token_index,
-                                       .token_            = value};
-      return false;
-    }
-    result.occurrences_[result.count_] =
-        positional_occurrence{.positional_index_ = positional_index, .token_index_ = token_index, .value_ = value};
-    ++result.count_;
-    return true;
-  };
-
-  for (std::size_t slot = 0; slot < command.positional_count_; ++slot) {
-    auto const& positional = command.positionals_[slot];
-    std::size_t accepted   = 0;
-    while (accepted < positional.maximum_count_ && !cursor.exhausted()) {
-      std::size_t const      token_index = cursor.index();
-      std::string_view const value       = cursor.advance();
-      if (!push(slot, token_index, value)) {
-        return result;
-      }
-      ++accepted;
-    }
-    if (accepted == 0 && positional.required_ && !result.has_error()) {
-      result.error_ = positional_error{.kind_             = positional_error_kind::missing_required,
-                                       .positional_index_ = slot,
-                                       .token_index_      = cursor.index(),
-                                       .token_            = std::string_view{}};
-    }
-  }
-
-  if (!cursor.exhausted() && !result.has_error()) {
-    result.error_ = positional_error{.kind_             = positional_error_kind::too_many,
-                                     .positional_index_ = npos,
-                                     .token_index_      = cursor.index(),
-                                     .token_            = cursor.peek()};
-  }
-
-  return result;
+  return detail::assign_positionals<Tree, MaxOccurrences>(command_index, cursor);
 }
 
 } // namespace etcli

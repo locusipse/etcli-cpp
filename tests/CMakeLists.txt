@@ -34,7 +34,8 @@ etcli_test(unit
     boolean_count.t.cpp
     required_constraints.t.cpp
     typed_result.t.cpp
-    results.t.cpp)
+    results.t.cpp
+    parse_placement.t.cpp)
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------
 #
@@ -132,8 +133,12 @@ etcli_compile_fail(completion_provider "${_cf}/declaration_completion_provider.c
 etcli_compile_fail(generated_name "${_cf}/declaration_generated_name.cpp" "etcli declaration: generated name collision")
 etcli_compile_fail(negation "${_cf}/declaration_negation.cpp" "etcli declaration: incoherent boolean negation")
 etcli_compile_fail(negation_capacity "${_cf}/declaration_negation_capacity.cpp" "etcli declaration: negation exceeds max_text")
+etcli_compile_fail(reserved_help "${_cf}/declaration_reserved_help.cpp" "etcli declaration: reserved name")
 etcli_compile_fail(generated_path_collision "${_cf}/declaration_generated_path_collision.cpp"
   "etcli declaration: generated option collides along invocation path")
+
+# `parse` requires a valid tree (SPEC-VAL-20).
+etcli_compile_fail(parse_invalid_tree "${_cf}/parse_invalid_tree.cpp" "etcli parse: the declaration tree is not valid")
 
 # Typed-result index bounds.
 etcli_compile_fail(typed_result_command_index "${_cf}/typed_result_command_index.cpp"

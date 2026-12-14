@@ -16,12 +16,7 @@ namespace {
 constexpr auto tree = etcli::cmd({
     .name_    = "greet",
     .summary_ = "Print a greeting",
-    .options_ = etcli::options(etcli::opt({.long_name_   = "--help",
-                                           .short_name_  = 'h',
-                                           .description_ = "Show this help",
-                                           .value_       = etcli::value_kind::boolean,
-                                           .action_      = etcli::option_action::set_true}),
-                               etcli::opt({.long_name_     = "--name",
+    .options_ = etcli::options(etcli::opt({.long_name_     = "--name",
                                            .short_name_    = 'n',
                                            .description_   = "Who to greet",
                                            .value_         = etcli::value_kind::text,
@@ -33,10 +28,7 @@ constexpr auto tree = etcli::cmd({
                                            .value_         = etcli::value_kind::signed_integer,
                                            .action_        = etcli::option_action::set,
                                            .default_value_ = "1"}),
-                               etcli::opt({.long_name_   = "--shout",
-                                           .description_ = "Use capital letters",
-                                           .value_       = etcli::value_kind::boolean,
-                                           .action_      = etcli::option_action::set_true})),
+                               etcli::opt({.long_name_ = "--shout", .description_ = "Use capital letters"})),
 });
 
 static_assert(etcli::valid(tree));
@@ -45,10 +37,9 @@ static_assert(etcli::valid(tree));
 // Option indices, in declaration order. They are also the positions of the
 // options' fields in the typed result.
 constexpr std::size_t root       = 0;
-constexpr std::size_t help_opt   = 0;
-constexpr std::size_t name_opt   = 1;
-constexpr std::size_t times_opt  = 2;
-constexpr std::size_t shout_opt  = 3;
+constexpr std::size_t name_opt   = 0;
+constexpr std::size_t times_opt  = 1;
+constexpr std::size_t shout_opt  = 2;
 constexpr int         exit_usage = 2;
 
 // [help]
@@ -84,9 +75,10 @@ auto main(int argc, char const* const* argv) -> int {
   auto const arguments = etcli::borrowed_arguments::from_process(argc, argv);
   auto const state     = etcli::parse<tree>(arguments);
 
-  // Options are recorded even when a later stage fails, so `--help` wins
-  // over an error elsewhere on the line.
-  if (state.option_present(root, help_opt)) {
+  // `--help` and `-h` are the parse's own: it stops there with a help outcome
+  // (nothing after the token is read, so a later error does not hide it) and the
+  // program renders the page.
+  if (state.help_requested()) {
     return print_help(state.command_index());
   }
   if (state.failed()) {
