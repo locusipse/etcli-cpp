@@ -702,7 +702,7 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
         }
         continue;
       }
-      if (option_takes_value(option.action_)) {
+      if (option_takes_value(effective_action(option))) {
         if (attached) {
           // `--name=value` (or `--name=` for an empty value).
           if (!push_value(match, token_index, token_index, attached_value, token, no_short_name)) {
@@ -730,7 +730,7 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
         // accepts `=true` and `=false`. Any other attached text is unexpected.
         if (attached) {
           bool const boolean_text = attached_value == "true" || attached_value == "false";
-          if (option.action_ != option_action::set_true || !boolean_text) {
+          if (effective_action(option) != option_action::set_true || !boolean_text) {
             result.error_ = option_error{.kind_          = option_error_kind::unexpected_value,
                                          .token_index_   = token_index,
                                          .token_         = token,
@@ -767,7 +767,7 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
       }
 
       auto const& option = Tree.nodes_[match.command_index_].options_[match.option_index_];
-      if (option_takes_value(option.action_)) {
+      if (option_takes_value(effective_action(option))) {
         // The remainder of the cluster is the attached value; if none remains the
         // next whole token is a separate value.
         std::string_view const remainder = cluster.substr(position + 1);

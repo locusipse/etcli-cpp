@@ -35,8 +35,12 @@ the first tag will be `v0.1.0`.
   positional is checked during the parse. The error carries
   `suggestion_index()`, the candidate within edit distance 2 of the value, and
   `render_parse_error` ends its line with `; did you mean '<candidate>'?`.
-- `option_action::automatic`, the default of `option_node::action_`, which `opt`
-  and `options` replace with the action the value kind implies.
+- `option_action::automatic`, the default of `option_node::action_`, and
+  `effective_action(option)`, the action it stands for: `set_true` for a
+  `boolean` option, `set` for every other kind. `opt` and `options` store it;
+  the parser, the action applier, the result field types, help and the
+  validation predicates read it through `effective_action`, so an option node
+  built by hand behaves the same.
 - `unreserved_names`, part of `valid`.
 - `docs/quickstart.md`, `docs/guides/` and `examples/`. The examples are built and run by `ctest`.
 - `docs/parity.md`: what etcli-cpp lacks against
@@ -66,8 +70,9 @@ the first tag will be `v0.1.0`.
   `--x=false` set it, and `--x true` now leaves `true` as a positional where it
   used to be the value. A declaration that relied on a separate value says
   `.action_ = etcli::option_action::set`; help then shows `<bool>`.
-  `option_node::action_` defaults to `option_action::automatic`, which `opt` and
-  `options` resolve; a tree built around them is rejected by `coherent_actions`.
+  `option_node::action_` defaults to `option_action::automatic`, which means
+  the same for every option however it was built, by `opt`, `options` or
+  aggregate initialization; `valid` accepts such a node.
 - **Compatibility:** `--help` and `-h` mean help. The parse ends with a help
   outcome on either token before `--`, instead of reading it as an option or a
   positional, and `--help` as a long name or alias and `h` as a short name are

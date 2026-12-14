@@ -73,8 +73,9 @@ struct option_result_derivation {
 template <auto Tree, std::size_t Command, std::size_t Index>
 struct option_result_derivation<Tree, Command, Index, true> {
   using value                    = typename decltype(result_scalar_type<Tree.nodes_[Command].options_[Index].value_>())::type;
-  static constexpr bool repeated = Tree.nodes_[Command].options_[Index].action_ == option_action::append;
-  static constexpr bool counted  = Tree.nodes_[Command].options_[Index].action_ == option_action::count;
+  static constexpr auto action   = effective_action(Tree.nodes_[Command].options_[Index]);
+  static constexpr bool repeated = action == option_action::append;
+  static constexpr bool counted  = action == option_action::count;
   using type = std::conditional_t<repeated, std::span<value>, std::conditional_t<counted, std::uint64_t, value>>;
 };
 

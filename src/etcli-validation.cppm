@@ -404,20 +404,16 @@ consteval auto coherent_actions(command_tree<Caps> const& tree) -> bool {
   for (std::size_t node = 0; node < tree.count_; ++node) {
     auto const& command = tree.nodes_.at(node);
     for (std::size_t index = 0; index < command.option_count_; ++index) {
-      auto const& option         = command.options_.at(index);
-      auto const  boolean_action = option.action_ == option_action::count || option.action_ == option_action::set_true ||
-                                   option.action_ == option_action::set_false;
-      // `opt` and `options` resolve an unspecified action; a node that still holds
-      // it was built around them, and the parser would not know what it takes.
-      if (option.action_ == option_action::automatic) {
-        return false;
-      }
+      auto const& option = command.options_.at(index);
+      auto const  action = effective_action(option);
+      auto const  boolean_action =
+          action == option_action::count || action == option_action::set_true || action == option_action::set_false;
       if (boolean_action && option.value_ != value_kind::boolean) {
         return false;
       }
       if (option.negatable_) {
         auto const canonical         = option.long_name_.view();
-        auto const compatible_action = option.action_ == option_action::set || option.action_ == option_action::set_true;
+        auto const compatible_action = action == option_action::set || action == option_action::set_true;
         if (option.value_ != value_kind::boolean || !compatible_action || !canonical.starts_with("--") ||
             canonical.size() + 3 > Caps.max_text_) {
           return false;
@@ -454,10 +450,11 @@ consteval auto coherent_defaults(command_tree<Caps> const& tree) -> bool {
       if (option.default_value_.empty()) {
         continue;
       }
-      if (option.action_ == option_action::count || option.action_ == option_action::set_false) {
+      auto const action = effective_action(option);
+      if (action == option_action::count || action == option_action::set_false) {
         return false;
       }
-      if (option.action_ == option_action::set_true && !(option.negatable_ && option.default_value_.view() == "true")) {
+      if (action == option_action::set_true && !(option.negatable_ && option.default_value_.view() == "true")) {
         return false;
       }
       if (!detail::converts_as(option.value_, option.default_value_.view(), option.completion_)) {

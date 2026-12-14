@@ -149,9 +149,10 @@ closed the last of the declared-but-not-acted-on behaviour:
       exported as the staged readers of a line in that order; `parse` shares
       their option and positional readers and does not call them in turn.
 - [x] **A boolean option with no action is a flag.** `option_action::automatic`
-      is the new default of `option_node::action_`, and `opt` and `options`
-      replace it with `set_true` for a boolean option and `set` for every other
-      kind. `--x`, `--x=true` and `--x=false` set it, and `--no-x` when it is
+      is the new default of `option_node::action_`; `effective_action` resolves
+      it to `set_true` for a boolean option and `set` for every other kind
+      wherever an action is read, so a hand-built node behaves like one made
+      by `opt`. `--x`, `--x=true` and `--x=false` set it, and `--no-x` when it is
       negatable; `--x true` leaves `true` a positional.
 - [x] **`parse` requires a valid tree.** `valid(tree)` is a `static_assert` in
       `parse`; fixture `parse_invalid_tree`.

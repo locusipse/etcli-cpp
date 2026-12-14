@@ -122,9 +122,10 @@ export enum class option_action {
   count,     ///< Increment a bounded occurrence counter (for example `-vvv`).
   set_true,  ///< Store boolean true on occurrence; also takes `=true` and `=false`.
   set_false, ///< Store boolean false on occurrence.
-  /// No action was declared. `opt` and `options` replace it with `set_true` for a
-  /// boolean option and `set` for every other kind, so a tree built through them
-  /// never holds it; `coherent_actions` rejects a tree that does.
+  /// No action was declared. It means `set_true` for a boolean option and `set`
+  /// for every other kind, however the node was built; @ref effective_action
+  /// gives the action it stands for, and every reader of an action uses that.
+  /// `opt` and `options` also store the resolved action.
   automatic
 };
 
@@ -294,6 +295,27 @@ struct option_node {
    */
   constexpr auto operator==(option_node const&) const -> bool = default;
 };
+
+/**
+ * @brief The action an option performs, with @ref option_action::automatic resolved.
+ *
+ * An option that names no action is a flag (`set_true`) when its value is
+ * `boolean` and takes a value (`set`) otherwise. The rule holds for every node,
+ * built through `opt` or by aggregate initialization, so everything that reads an
+ * option's action reads it through this function. An explicit action, including
+ * `set` on a boolean option, is returned as declared.
+ *
+ * @tparam Caps Capacity profile of the option.
+ * @param option The option to read.
+ * @return The declared action, or the one its value kind implies.
+ */
+export template <capacities Caps>
+[[nodiscard]] constexpr auto effective_action(option_node<Caps> const& option) -> option_action {
+  if (option.action_ != option_action::automatic) {
+    return option.action_;
+  }
+  return option.value_ == value_kind::boolean ? option_action::set_true : option_action::set;
+}
 
 /**
  * @brief A value-oriented positional declaration.
@@ -665,14 +687,12 @@ consteval auto dynamic_completion(std::string_view provider) -> completion<Caps>
 
 namespace detail {
 
-// An option that names no action gets the one its kind implies: a boolean option
-// is a flag (`set_true`), every other kind takes a value (`set`). An explicit
-// `set` on a boolean option is kept, and means "takes a separate value".
+// An option that names no action gets the one its kind implies (`effective_action`).
+// `opt` and `options` store it so a built tree reads the same as a hand-written
+// one that names the action; a node built around them is read the same way.
 template <capacities Caps>
 consteval auto with_resolved_action(option_node<Caps> node) -> option_node<Caps> {
-  if (node.action_ == option_action::automatic) {
-    node.action_ = node.value_ == value_kind::boolean ? option_action::set_true : option_action::set;
-  }
+  node.action_ = effective_action(node);
   return node;
 }
 

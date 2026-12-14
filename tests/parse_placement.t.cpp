@@ -138,14 +138,98 @@ TEST_CASE("an option with no action gets the one its kind implies", "[placement]
   static_assert(tree.nodes_[root].options_[verbose_opt].action_ == etcli::option_action::set_true);
   static_assert(tree.nodes_[root].options_[switch_opt].action_ == etcli::option_action::set);
 
-  // A node built around `opt` and `options` can still hold the unresolved
-  // action; validation rejects it rather than let the parser guess.
-  constexpr etcli::command_tree<> raw = [] {
-    auto node                          = tree;
-    node.nodes_[0].options_[0].action_ = etcli::option_action::automatic;
-    return node;
-  }();
-  static_assert(!etcli::coherent_actions(raw));
+  SUCCEED("compile-time only");
+}
+
+// An option node written by hand, without `opt` or `options`, keeps the default
+// action `automatic`; it is read as the action its kind implies, everywhere.
+// `declared` is the same tree built through `opt`.
+constexpr auto declared = etcli::cmd({
+    .name_    = "hand",
+    .summary_ = "Hand-built options",
+    .options_ = etcli::options(etcli::opt({.long_name_ = "--x", .negatable_ = true}),
+                               etcli::opt({.long_name_ = "--name", .value_ = etcli::value_kind::text}),
+                               etcli::opt({.long_name_ = "--limit", .value_ = etcli::value_kind::signed_integer})),
+});
+
+constexpr auto hand_built = [] {
+  auto node = declared;
+  // Aggregate initialization: no `action_`, so it stays `automatic`.
+  node.nodes_[0].options_[0] = etcli::option_node<>{.long_name_ = "--x", .negatable_ = true};
+  node.nodes_[0].options_[1] = etcli::option_node<>{.long_name_ = "--name", .value_ = etcli::value_kind::text};
+  node.nodes_[0].options_[2] = etcli::option_node<>{.long_name_ = "--limit", .value_ = etcli::value_kind::signed_integer};
+  return node;
+}();
+
+constexpr std::string_view hand_page = "Hand-built options\n"
+                                       "\n"
+                                       "Usage: hand [OPTIONS]\n"
+                                       "\n"
+                                       "Options:\n"
+                                       "      --x, --no-x\n"
+                                       "      --name <text>\n"
+                                       "      --limit <int>\n";
+
+TEST_CASE("an option node built by hand is read as the action its kind implies", "[placement][declaration]") {
+  static_assert(hand_built.nodes_[0].options_[0].action_ == etcli::option_action::automatic);
+  static_assert(hand_built.nodes_[0].options_[1].action_ == etcli::option_action::automatic);
+  static_assert(declared.nodes_[0].options_[0].action_ == etcli::option_action::set_true);
+  static_assert(etcli::effective_action(hand_built.nodes_[0].options_[0]) == etcli::option_action::set_true);
+  static_assert(etcli::effective_action(hand_built.nodes_[0].options_[1]) == etcli::option_action::set);
+  static_assert(etcli::effective_action(hand_built.nodes_[0].options_[2]) == etcli::option_action::set);
+  // An explicit action is returned as declared, `set` on a boolean included.
+  static_assert(etcli::effective_action(etcli::option_node<>{.long_name_ = "--x", .action_ = etcli::option_action::set}) ==
+                etcli::option_action::set);
+  static_assert(etcli::effective_action(etcli::option_node<>{.long_name_ = "--x", .action_ = etcli::option_action::count}) ==
+                etcli::option_action::count);
+
+  // `valid` accepts the tree: the actions, the negation and the defaults.
+  static_assert(etcli::coherent_actions(hand_built));
+  static_assert(etcli::coherent_defaults(hand_built));
+  static_assert(etcli::valid(hand_built));
+
+  // Result field types match the `opt`-built tree's.
+  static_assert(std::same_as<etcli::option_result_type<hand_built, 0, 0>, bool>);
+  static_assert(std::same_as<etcli::option_result_type<hand_built, 0, 1>, std::string_view>);
+  static_assert(std::same_as<etcli::option_result_type<hand_built, 0, 2>, std::int64_t>);
+  static_assert(std::same_as<etcli::command_result<hand_built, 0>, etcli::command_result<declared, 0>>);
+
+  // Help renders the same page.
+  static_assert(page<hand_built>(0, hand_page));
+  static_assert(page<declared>(0, hand_page));
+  SUCCEED("compile-time only");
+}
+
+TEST_CASE("a hand-built boolean option parses as a flag and the others take a value", "[placement][parse][boolean]") {
+  // Boolean: `--x`, `--x=true`, `--x=false` and `--no-x`.
+  static_assert(parsed<hand_built>({"--x"}, [](auto const& state) {
+    auto const applied = etcli::apply_option_action<hand_built, 0, 0>(state.options().occurrences());
+    return !state.failed() && applied && applied->value() && applied->present();
+  }));
+  static_assert(parsed<hand_built>({"--x=false"}, [](auto const& state) {
+    auto const applied = etcli::apply_option_action<hand_built, 0, 0>(state.options().occurrences());
+    return !state.failed() && applied && !applied->value() && applied->present();
+  }));
+  static_assert(parsed<hand_built>({"--x=true"}, [](auto const& state) {
+    auto const applied = etcli::apply_option_action<hand_built, 0, 0>(state.options().occurrences());
+    return !state.failed() && applied && applied->value();
+  }));
+  static_assert(parsed<hand_built>({"--no-x"}, [](auto const& state) {
+    auto const applied = etcli::apply_option_action<hand_built, 0, 0>(state.options().occurrences());
+    return !state.failed() && applied && !applied->value() && applied->present();
+  }));
+  static_assert(parsed<hand_built>({"--x=maybe"}, [](auto const& state) {
+    return state.error().category() == etcli::parse_error_category::unexpected_option_value;
+  }));
+  // Non-boolean: `set`, with `--name v`, `--limit=7` and a missing value.
+  static_assert(parsed<hand_built>({"--name", "v", "--limit=7"}, [](auto const& state) {
+    auto const name  = etcli::apply_option_action<hand_built, 0, 1>(state.options().occurrences());
+    auto const limit = etcli::apply_option_action<hand_built, 0, 2>(state.options().occurrences());
+    return !state.failed() && name && name->value() == "v" && limit && limit->value() == 7;
+  }));
+  static_assert(parsed<hand_built>({"--name"}, [](auto const& state) {
+    return state.error().category() == etcli::parse_error_category::missing_option_value;
+  }));
   SUCCEED("compile-time only");
 }
 

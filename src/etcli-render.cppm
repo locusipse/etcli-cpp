@@ -169,7 +169,7 @@ constexpr auto write_operand(option_node<Caps> const& option, text_sink& sink) -
   if (option.value_ == value_kind::boolean) {
     // A boolean flag takes no operand. A boolean option that says `set` takes one
     // (`--verbose true`), and help says so rather than suggest a flag.
-    if (option.action_ == option_action::set) {
+    if (effective_action(option) == option_action::set) {
       sink.write(" <bool>");
     }
     return;

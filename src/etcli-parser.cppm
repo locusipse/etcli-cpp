@@ -165,7 +165,7 @@ template <auto Tree>
     }
     auto const match = resolve_long_option<Tree>(current, token);
     return match.matched() && !match.negated_ &&
-           option_takes_value(Tree.nodes_[match.command_index_].options_[match.option_index_].action_);
+           option_takes_value(effective_action(Tree.nodes_[match.command_index_].options_[match.option_index_]));
   }
   std::string_view const cluster = token.substr(1);
   for (std::size_t position = 0; position < cluster.size(); ++position) {
@@ -173,7 +173,7 @@ template <auto Tree>
     if (!match.matched()) {
       return false;
     }
-    if (option_takes_value(Tree.nodes_[match.command_index_].options_[match.option_index_].action_)) {
+    if (option_takes_value(effective_action(Tree.nodes_[match.command_index_].options_[match.option_index_]))) {
       return position + 1 == cluster.size();
     }
   }

@@ -185,7 +185,7 @@ export template <auto Tree, std::size_t Command, std::size_t Option>
   static_assert(coherent_defaults(Tree), "etcli declaration: incoherent default value");
 
   using value_type                       = option_value_type<Tree, Command, Option>;
-  constexpr auto                  action = Tree.nodes_[Command].options_[Option].action_;
+  constexpr auto                  action = effective_action(Tree.nodes_[Command].options_[Option]);
   constexpr auto                  kind   = Tree.nodes_[Command].options_[Option].value_;
   option_action_state<value_type> state{};
 
@@ -336,7 +336,7 @@ export template <auto Tree, std::size_t Command, std::size_t Option, std::unsign
   requires(!std::same_as<std::remove_cv_t<Counter>, bool> && !std::is_const_v<Counter> && !std::is_volatile_v<Counter>)
 [[nodiscard]] constexpr auto apply_option_action(std::span<option_occurrence const> occurrences, Counter& destination)
     -> std::expected<option_action_state<option_value_type<Tree, Command, Option>>, option_action_error> {
-  static_assert(Tree.nodes_[Command].options_[Option].action_ == option_action::count,
+  static_assert(effective_action(Tree.nodes_[Command].options_[Option]) == option_action::count,
                 "etcli option action: bounded counter requires count action");
 
   auto const staged = apply_option_action<Tree, Command, Option>(occurrences);
@@ -504,7 +504,7 @@ namespace detail {
 template <auto Tree, std::size_t Command, std::size_t Index, typename Result, typename Storage>
 constexpr auto fill_option_field(Result& result, Storage& storage, std::span<option_occurrence const> occurrences)
     -> std::expected<void, option_action_error> {
-  constexpr auto action = Tree.nodes_[Command].options_[Index].action_;
+  constexpr auto action = effective_action(Tree.nodes_[Command].options_[Index]);
   if constexpr (action == option_action::append) {
     auto applied = apply_option_action<Tree, Command, Index>(
         occurrences, std::span<option_value_type<Tree, Command, Index>>{std::get<Index>(storage.options_)});
