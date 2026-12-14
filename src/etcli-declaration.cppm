@@ -308,6 +308,13 @@ struct positional_node {
   bool required_{true};
   /** @brief Maximum accepted occurrences; greater than one is repeated. */
   std::size_t maximum_count_{1};
+  /**
+   * @brief Rendered default value; empty means no declared default.
+   *
+   * Only an optional, non-variadic positional may declare one. It is converted
+   * by @ref value_ when no token fills the positional.
+   */
+  fixed_string<Caps.max_text_> default_value_{};
   /** @brief Value-completion metadata. */
   completion<Caps> completion_{};
 
@@ -1077,7 +1084,8 @@ consteval auto overflowed(command_tree<Caps> const& tree) -> bool {
     }
     for (std::size_t index = 0; index < command.positional_count_; ++index) {
       auto const& positional = command.positionals_.at(index);
-      if (positional.name_.overflowed() || positional.description_.overflowed() || detail::any_overflow(positional.completion_)) {
+      if (positional.name_.overflowed() || positional.description_.overflowed() || positional.default_value_.overflowed() ||
+          detail::any_overflow(positional.completion_)) {
         return true;
       }
     }

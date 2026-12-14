@@ -33,7 +33,8 @@ etcli_test(unit
     option_action.t.cpp
     boolean_count.t.cpp
     required_constraints.t.cpp
-    typed_result.t.cpp)
+    typed_result.t.cpp
+    results.t.cpp)
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------
 #
@@ -116,6 +117,13 @@ etcli_compile_fail(visibility "${_cf}/declaration_visibility.cpp" "etcli declara
 etcli_compile_fail(positional_order "${_cf}/declaration_positional_order.cpp" "etcli declaration: positional ordering")
 etcli_compile_fail(option_action "${_cf}/declaration_option_action.cpp" "etcli declaration: incoherent option action")
 etcli_compile_fail(default_value "${_cf}/declaration_default_value.cpp" "etcli declaration: incoherent default value")
+etcli_compile_fail(default_count "${_cf}/declaration_default_count.cpp" "etcli declaration: incoherent default value")
+etcli_compile_fail(default_flag "${_cf}/declaration_default_flag.cpp" "etcli declaration: incoherent default value")
+etcli_compile_fail(default_conversion "${_cf}/declaration_default_conversion.cpp" "etcli declaration: incoherent default value")
+etcli_compile_fail(default_positional_required "${_cf}/declaration_default_positional_required.cpp"
+  "etcli declaration: incoherent default value")
+etcli_compile_fail(default_positional_variadic "${_cf}/declaration_default_positional_variadic.cpp"
+  "etcli declaration: incoherent default value")
 etcli_compile_fail(constraint_reference "${_cf}/declaration_constraint_reference.cpp"
   "etcli declaration: invalid constraint reference")
 etcli_compile_fail(completion "${_cf}/declaration_completion.cpp" "etcli declaration: incoherent completion metadata")

@@ -220,6 +220,73 @@ constexpr auto convert_choice(std::string_view input, completion<Caps> const& me
   return std::unexpected(conversion_error{conversion_error_category::unknown_choice, 0});
 }
 
+namespace detail {
+
+// Whether a token has the decimal spelling convert_floating accepts: an optional
+// '-', digits with an optional fraction (at least one digit in all), and an
+// optional exponent. The pinned libc++ does not evaluate floating from_chars in
+// a constant expression, so declaration validation, which is consteval, checks a
+// floating default by spelling. A spelling that is well formed but out of range
+// (`1e999`) passes here and is reported by convert_floating when the default is
+// applied.
+constexpr auto is_floating_spelling(std::string_view input) -> bool {
+  std::size_t position = 0;
+  auto const  digits   = [&input, &position] {
+    std::size_t count = 0;
+    while (position < input.size() && input[position] >= '0' && input[position] <= '9') {
+      ++position;
+      ++count;
+    }
+    return count;
+  };
+  if (position < input.size() && input[position] == '-') {
+    ++position;
+  }
+  std::size_t mantissa = digits();
+  if (position < input.size() && input[position] == '.') {
+    ++position;
+    mantissa += digits();
+  }
+  if (mantissa == 0) {
+    return false;
+  }
+  if (position < input.size() && (input[position] == 'e' || input[position] == 'E')) {
+    ++position;
+    if (position < input.size() && (input[position] == '+' || input[position] == '-')) {
+      ++position;
+    }
+    if (digits() == 0) {
+      return false;
+    }
+  }
+  return position == input.size();
+}
+
+// Whether a token converts as the given kind, by the converter that kind names
+// (a floating token by its spelling, as above). Declaration validation uses it
+// to reject a default that would fail at the moment it is applied (SPEC-VAL-8),
+// so a default is not a run-time error.
+template <capacities Caps>
+constexpr auto converts_as(value_kind kind, std::string_view input, completion<Caps> const& metadata) -> bool {
+  switch (kind) {
+  case value_kind::boolean:
+    return convert_boolean(input).has_value();
+  case value_kind::signed_integer:
+    return convert_signed_integer(input).has_value();
+  case value_kind::unsigned_integer:
+    return convert_unsigned_integer(input).has_value();
+  case value_kind::floating:
+    return is_floating_spelling(input);
+  case value_kind::text:
+    return true;
+  case value_kind::choice:
+    return convert_choice(input, metadata).has_value();
+  }
+  return false;
+}
+
+} // namespace detail
+
 /**
  * @brief Inspect the canonical spelling of a converted choice identity.
  * @tparam Caps Capacity profile of the declaration metadata.
