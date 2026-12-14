@@ -23,7 +23,8 @@ import std;
 // token filled, and the raw borrowed value view — and a first structured error for
 // the later parse-error stage (roadmap slug `parse-errors`) to classify and
 // format. It does not convert values to typed results, enforce constraints or
-// validators, or render anything; those are Milestone-3/4 concerns. Every stored
+// validators, or render anything; those are done by later stages (`apply_positional` converts and assigns the
+// values, `result_from` builds the typed result). Every stored
 // value is a `std::string_view` aliasing the caller's argv storage.
 //
 // Two accepted invariants are load-bearing:
@@ -112,7 +113,8 @@ export enum class positional_error_kind {
  * view. A variadic tail slot may appear in several consecutive occurrences, one
  * per token it absorbed. The value is a borrowed view into the caller's argv
  * storage (tech-spec invariant 4); it is valid only for that storage's lifetime.
- * Typed conversion is the later Milestone-3 stage's job. Data members precede the
+ * Typed conversion is not done here: `apply_positional` converts the value and
+ * `result_from` builds the typed result. Data members precede the
  * accessors per the project layout convention.
  */
 export struct positional_occurrence {

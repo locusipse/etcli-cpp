@@ -30,7 +30,8 @@ import std;
 // the later parse-error stage (roadmap slug `parse-errors`) to classify and
 // format. It does not convert values to typed results, apply set/append/count
 // semantics, enforce constraints or validators, handle positionals, or render
-// anything; those are Milestone-3/4 concerns. Presence and values are raw here:
+// anything; those are done by later stages (`apply_option_action` converts values
+// and applies the action, `result_from` builds the typed result). Presence and values are raw here:
 // every stored value is a `std::string_view` aliasing the caller's argv storage.
 //
 // Two accepted invariants are load-bearing:
@@ -167,8 +168,9 @@ export enum class option_error_kind {
  * flag from an empty attached value (`--name=`), which the empty @ref value_ alone
  * could not. The value is a borrowed view into the caller's argv storage
  * (tech-spec invariant 4); it is valid only for that storage's lifetime. Typed
- * conversion and the set/append/count semantics are the later Milestone-3 stage's
- * job. Data members precede the accessors per the project layout convention.
+ * conversion and the set/append/count semantics are not applied here:
+ * `apply_option_action` does that and `result_from` builds the typed result.
+ * Data members precede the accessors per the project layout convention.
  */
 export struct option_occurrence {
   /** @brief Pre-order index of the command that declares the matched option, or `npos`. */

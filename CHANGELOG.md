@@ -38,8 +38,7 @@ the first tag will be `v0.1.0`.
 - `option_action::automatic`, the default of `option_node::action_`, which `opt`
   and `options` replace with the action the value kind implies.
 - `unreserved_names`, part of `valid`.
-- `docs/spec.md`, `docs/architecture.md`, `docs/quickstart.md`, `docs/guides/`
-  and `examples/`. The examples are built and run by `ctest`.
+- `docs/quickstart.md`, `docs/guides/` and `examples/`. The examples are built and run by `ctest`.
 - `docs/parity.md`: what etcli-cpp lacks against
   [etcli-zig](https://github.com/locusipse/etcli-zig), and the order the gaps
   close in.

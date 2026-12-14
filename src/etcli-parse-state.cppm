@@ -33,9 +33,10 @@ import std;
 // which options and positionals were present, how many times, and their borrowed
 // value views, but it converts nothing to a typed result, applies no set/append/
 // count action, runs no caller-supplied validator, and formats no diagnostic.
-// Typed conversion, action semantics, and dispatch are Milestone-3 work; the
-// presence and raw-value surface here is exactly what that stage needs to apply
-// defaults and actions.
+// Typed conversion, action semantics and defaults are applied after the parse by
+// `apply_option_action`, `apply_positional` and `result_from`; the presence and
+// raw-value surface here is exactly what they read. Dispatch is not part of the
+// library yet.
 //
 // It DOES enforce the two postconditions the declaration states about the parse
 // as a whole — required options and constraint groups — because neither is

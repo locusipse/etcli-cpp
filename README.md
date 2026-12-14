@@ -172,7 +172,7 @@ the source tree.
 | `examples/` | Complete programs, built and run by `ctest` (label `examples`) |
 | `docs/` | Quickstart, guides, parity plan, release policy |
 | `docs/toolchain-parity.md` | The pin, how it was verified, and the reflection probes |
-| `docs/roadmap.md` | What is not here yet |
+| `docs/roadmap.md` | What each milestone built, and what is still missing |
 
 ## Related
 
