@@ -263,9 +263,10 @@ TEST_CASE("a successful parse renders no diagnostic", "[render][diagnostic]") {
 TEST_CASE("every parse-error category has diagnostic text", "[render][diagnostic]") {
   // A new category must not render as a silently empty line.
   using category = etcli::parse_error_category;
-  for (auto const value : {category::unknown_command, category::unknown_long_option, category::unknown_short_option,
-                           category::missing_option_value, category::unexpected_option_value,
-                           category::missing_required_positional, category::too_many_positionals, category::capacity_exceeded}) {
+  for (auto const value :
+       {category::unknown_command, category::unknown_long_option, category::unknown_short_option, category::missing_option_value,
+        category::unexpected_option_value, category::unknown_choice, category::rejected_value,
+        category::missing_required_positional, category::too_many_positionals, category::capacity_exceeded}) {
     INFO("category " << static_cast<int>(value));
     REQUIRE_FALSE(etcli::parse_error_text(value).empty());
   }
@@ -605,4 +606,99 @@ TEST_CASE("coloured help reports truncation like plain help", "[render][help][co
   REQUIRE_FALSE(etcli::render_help(tree, root_index, fits, etcli::render_options{.color_ = true}).truncated_);
   etcli::text_sink short_of{std::span{exact}.first(needed - 1)};
   REQUIRE(etcli::render_help(tree, root_index, short_of, etcli::render_options{.color_ = true}).truncated_);
+}
+
+// --- value names, durations and paths (parity step 4b, P-170) -------------------
+
+namespace {
+
+constexpr auto at_most_100(std::string_view text) noexcept -> std::optional<std::string_view> {
+  auto const number = etcli::convert_unsigned_integer(text);
+  if (!number || *number > 100) {
+    return "must be at most 100";
+  }
+  return std::nullopt;
+}
+
+// A value name replaces the kind's placeholder; a duration and a path show their
+// own; a choice shows its candidates and takes no name. A validator changes
+// nothing on the page.
+constexpr auto named = etcli::cmd({
+    .name_    = "tool",
+    .summary_ = "Names its values",
+    .options_ =
+        etcli::options(etcli::opt({.long_name_   = "--output",
+                                   .short_name_  = 'o',
+                                   .description_ = "Where to write",
+                                   .value_       = etcli::value_kind::text,
+                                   .action_      = etcli::option_action::set,
+                                   .value_name_  = "FILE"}),
+                       etcli::opt({.long_name_     = "--timeout",
+                                   .description_   = "Give up after",
+                                   .value_         = etcli::value_kind::duration,
+                                   .default_value_ = "10m"}),
+                       etcli::opt({.long_name_ = "--config", .description_ = "Settings", .value_ = etcli::value_kind::path}),
+                       etcli::opt({.long_name_   = "--target",
+                                   .description_ = "Target directory",
+                                   .value_       = etcli::value_kind::path,
+                                   .action_      = etcli::option_action::append,
+                                   .value_name_  = "DIR",
+                                   .completion_  = etcli::directory_completion()}),
+                       etcli::opt({.long_name_   = "--percent",
+                                   .description_ = "A share",
+                                   .value_       = etcli::value_kind::unsigned_integer,
+                                   .validator_   = at_most_100}),
+                       etcli::opt({.long_name_  = "--verbose",
+                                   .value_      = etcli::value_kind::boolean,
+                                   .action_     = etcli::option_action::set,
+                                   .value_name_ = "WHEN"}),
+                       etcli::opt({.long_name_  = "--format",
+                                   .value_      = etcli::value_kind::choice,
+                                   .completion_ = etcli::choice_completion("json", "text")})),
+    .positionals_ =
+        etcli::positionals(etcli::pos({.name_ = "input", .description_ = "Input path", .value_ = etcli::value_kind::path})),
+});
+
+static_assert(etcli::valid(named));
+
+template <std::size_t Capacity = 1024>
+consteval auto named_help_is(std::string_view expected) -> bool {
+  std::array<char, Capacity> buffer{};
+  etcli::text_sink           sink{buffer};
+  etcli::render_help(named, 0, sink);
+  return sink.view() == expected;
+}
+
+} // namespace
+
+TEST_CASE("help shows a value name in place of the kind's placeholder", "[render][help][value-name]") {
+  static_assert(named_help_is("Names its values\n"
+                              "\n"
+                              "Usage: tool [OPTIONS] <input>\n"
+                              "\n"
+                              "Arguments:\n"
+                              "  input                     Input path\n"
+                              "\n"
+                              "Options:\n"
+                              "  -o, --output <FILE>       Where to write\n"
+                              "      --timeout <duration>  Give up after (default: 10m)\n"
+                              "      --config <path>       Settings\n"
+                              "      --target <DIR>        Target directory\n"
+                              "      --percent <uint>      A share\n"
+                              "      --verbose <WHEN>\n"
+                              "      --format <json|text>\n"));
+  SUCCEED("compile-time only");
+}
+
+TEST_CASE("a rejected value is rendered with the validator's message", "[render][diagnostic][validators]") {
+  static_assert(diagnostic_is(
+      {.category_ = etcli::parse_error_category::rejected_value, .token_ = "99999", .message_ = "must be at most 65535"},
+      "error: invalid value '99999': must be at most 65535"));
+  // The token is quoted even when empty, and a message that is empty is left out.
+  static_assert(
+      diagnostic_is({.category_ = etcli::parse_error_category::rejected_value, .token_ = "", .message_ = "must not be empty"},
+                    "error: invalid value '': must not be empty"));
+  static_assert(
+      diagnostic_is({.category_ = etcli::parse_error_category::rejected_value, .token_ = "x"}, "error: invalid value 'x'"));
+  SUCCEED("compile-time only");
 }

@@ -39,7 +39,8 @@ etcli_test(unit
     run.t.cpp
     command_lifecycle.t.cpp
     environment.t.cpp
-    run_policy.t.cpp)
+    run_policy.t.cpp
+    validators.t.cpp)
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------
 #
@@ -146,6 +147,10 @@ etcli_compile_fail(environment_action "${_cf}/declaration_environment_action.cpp
   "etcli declaration: incoherent environment fallback")
 etcli_compile_fail(deprecation_text "${_cf}/declaration_deprecation_text.cpp" "etcli declaration: incoherent visibility")
 etcli_compile_fail(root_visibility "${_cf}/declaration_root_visibility.cpp" "etcli declaration: incoherent visibility")
+etcli_compile_fail(value_name "${_cf}/declaration_value_name.cpp" "etcli declaration: incoherent value name")
+etcli_compile_fail(value_name_action "${_cf}/declaration_value_name_action.cpp" "etcli declaration: incoherent value name")
+etcli_compile_fail(validator_action "${_cf}/declaration_validator_action.cpp" "etcli declaration: incoherent validator")
+etcli_compile_fail(default_validator "${_cf}/declaration_default_validator.cpp" "etcli declaration: incoherent default value")
 
 # `parse` requires a valid tree (SPEC-VAL-20).
 etcli_compile_fail(parse_invalid_tree "${_cf}/parse_invalid_tree.cpp" "etcli parse: the declaration tree is not valid")

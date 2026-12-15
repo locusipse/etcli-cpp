@@ -39,9 +39,10 @@ positionals ([commands and trees](commands-and-trees.md#selecting-a-command)).
 After `--`, every token is a positional. Then required options and constraint
 groups are checked. The first error wins, and errors in the syntax rank above
 a missing required option: an error met while reading options (including a
-`choice` option's value outside its candidates), then an unknown command, then a
-positional error (including a `choice` positional's value outside its
-candidates), then a missing required option, then a violated constraint group.
+`choice` option's value outside its candidates and an option value a validator
+rejects), then an unknown command, then a positional error (including a
+`choice` positional's value outside its candidates and a positional value a
+validator rejects), then a missing required option, then a violated constraint group.
 
 `--help` or `-h`, as a token of its own before `--`, ends the parse with a help
 outcome: `help_requested()` is true, `failed()` is false, and
@@ -136,7 +137,9 @@ does.
 | a `signed_integer` option or positional | `std::int64_t` |
 | an `unsigned_integer` option or positional | `std::uint64_t` |
 | a `floating` option or positional | `double` |
+| a `duration` option or positional | `std::chrono::nanoseconds` |
 | a `text` option or positional | `std::string_view`, borrowed from argv |
+| a `path` option or positional | `std::string_view`, borrowed from argv |
 | a `choice` option or positional | `etcli::choice_value` |
 | a `count` option | `std::uint64_t` |
 | an `append` option, or a variadic positional | `std::span` of the type above, over your storage |
@@ -200,8 +203,9 @@ the spelling:
 ```
 
 The single-value converters (`convert_boolean`, `convert_signed_integer`,
-`convert_unsigned_integer`, `convert_floating`, `convert_choice`) are
-exported too, for values you read yourself.
+`convert_unsigned_integer`, `convert_floating`, `convert_duration`,
+`convert_text`, `convert_path`, `convert_choice`) are exported too, for values
+you read yourself.
 
 ## Handlers and dispatch
 

@@ -31,6 +31,8 @@ From [examples/greet.cpp](../../examples/greet.cpp):
 | `negatable_` | Also accept `--no-<name>`; help shows it. |
 | `default_value_` | The value of the option when it is absent, as text; see below. |
 | `environment_` | The name of an environment variable `etcli::run` falls back to when the command line leaves the option out; help shows `(env: NAME)`; see [the environment fallback](#the-environment-fallback). |
+| `value_name_` | What help calls the value in place of its kind's placeholder: `.value_name_ = "FILE"` shows `<FILE>`. Parsing is unchanged. See [naming a value](#naming-a-value). |
+| `validator_` | A constant function of a value's text that the parse runs on each value. See [validators](#validators). |
 | `aliases_` | Other long names: `etcli::option_aliases("--overwrite")`. |
 | `completion_` | Completion metadata; see below. |
 
@@ -49,12 +51,117 @@ anywhere before `--`, among the command words and the positionals
 | `signed_integer` | `std::int64_t` | `<int>` |
 | `unsigned_integer` | `std::uint64_t` | `<uint>` |
 | `floating` | `double` | `<float>` |
+| `duration` | `std::chrono::nanoseconds` | `<duration>` |
 | `text` | `std::string_view` (borrowed from argv) | `<text>` |
+| `path` | `std::string_view` (borrowed from argv) | `<path>` |
 | `choice` | `etcli::choice_value` (index of the candidate) | `<a\|b>` |
 
 The parser stores the raw text. Conversion happens when you call
 `result_from` or `apply_option_action`
 ([parsing and results](parsing-and-results.md)).
+
+A `duration` is a number with an optional unit: `500ms`, `10m`, `1h`, or a bare
+number of seconds (`7`). The units are `ns`, `us`, `ms`, `s`, `m` and `h`, in
+lower case, and blanks are allowed between the number and the unit and after
+the unit (`3 s`). A fraction (`1.5h`), a sign and a compound value (`1h30m`)
+are not durations. A value beyond what `std::chrono::nanoseconds` holds
+(about 292 years) fails with `out_of_range`; every other malformed value fails
+with `invalid`. A `path` is text kept as it is, the empty text included, and
+never checked against the file system; it differs from `text` in its help
+placeholder and its completion, which is `file_completion()` unless the option
+declares another. Nothing reads completion until the generators of
+[parity.md](../parity.md) step 5. From
+[examples/notes.cpp](../../examples/notes.cpp):
+
+```cpp
+                etcli::opt({.long_name_ = "--remind", .description_ = "Remind me after", .value_ = etcli::value_kind::duration}),
+                etcli::opt({.long_name_   = "--attach",
+                            .description_ = "Attach a file",
+                            .value_       = etcli::value_kind::path,
+                            .value_name_  = "FILE"})),
+```
+
+A struct member of type `std::chrono::nanoseconds` derives a `duration` option
+([deriving from a struct](deriving-from-a-struct.md)); `path` is not derived.
+
+### Naming a value
+
+Help writes `<text>` or `<uint>` after an option that takes a value.
+`value_name_` replaces that with a word that tells the reader what the value is:
+`--attach <FILE>`. It may hold ASCII letters, digits, `_` and `-`, and only an
+option that takes a value (`set` or `append`) and is not a `choice` may declare
+one: a flag has no value to name, and a choice already shows its candidates. A
+name that breaks either rule is a compile error (`coherent_value_names`).
+Parsing is unchanged. etcli-zig's help does not show a value name, only its man
+pages do; etcli-cpp's help writes a placeholder for every value, so it shows
+the name there ([parity.md](../parity.md)).
+
+### Validators
+
+A validator checks a value's text and gives a reason to refuse it. It is a
+pointer to a `constexpr` function
+`auto (std::string_view) noexcept -> std::optional<std::string_view>`
+(`etcli::validator`): `std::nullopt` accepts the value, a message rejects it,
+and the message must outlive the parse, as a string literal does. From
+[examples/notes.cpp](../../examples/notes.cpp):
+
+```cpp
+// A validator is a constant function of a value's text: `nullopt` accepts it, a
+// message rejects it. It runs as the parse reads the value, before conversion, so
+// it judges only what it understands and leaves the rest (`many` is no number,
+// and the conversion says so later).
+constexpr auto note_number(std::string_view text) noexcept -> std::optional<std::string_view> {
+  auto const number = etcli::convert_unsigned_integer(text);
+  if (number && *number > 999) {
+    return "must be at most 999";
+  }
+  return std::nullopt;
+}
+```
+
+Attach it with `.validator_ = note_number` on an option that takes a value or
+on a positional:
+
+```cpp
+            .positionals_ = etcli::positionals(etcli::pos({.name_        = "number",
+                                                           .description_ = "The note's number",
+                                                           .value_       = etcli::value_kind::unsigned_integer,
+                                                           .validator_   = note_number})),
+```
+
+The parse calls it on each value as it reads it: after the `choice` check, so a
+value that is not a candidate never reaches it, and before any conversion, so
+it sees the text as typed (`3 s`, not a number of nanoseconds). Every
+occurrence of an `append` option and every token of a variadic positional is
+passed to it, and so is a value that the environment fallback inserts. A
+rejection fails the parse with `rejected_value`, whose `message()` is the
+validator's text, and `render_parse_error` writes
+`error: invalid value '99999': must be at most 65535`. Under `etcli::run` that
+line goes to stderr, no handler runs and the code is 2. A default is never
+passed to a validator at parse time: a default its validator rejects is a
+compile error, so the check happens where the default is declared.
+
+A validator is a constant function of the text alone, which is what keeps the
+tree a constant that is a template argument, keeps the parse constant-evaluable
+(a tree with validators is still parsed whole in a `static_assert`) and lets a
+bad default fail to compile. A check that needs the file system or the network
+belongs in the handler. The function pointer type cannot say `constexpr`, so
+nothing stops you from passing a function that is not; such a function is
+outside the contract, and it fails to compile where constant evaluation reaches
+it (a declared default it must check, a `static_assert`ed parse). A captureless lambda converts to the
+pointer and can be written where the validator is declared, and the tree that
+holds it is still a template argument. From
+[tests/validators.t.cpp](../../tests/validators.t.cpp):
+
+```cpp
+                                             .validator_ = [](std::string_view text) noexcept -> std::optional<std::string_view> {
+                                               return text.size() <= 3 ? std::nullopt
+                                                                       : std::optional<std::string_view>{"too long"};
+                                             }})),
+```
+
+A validator on an option that takes no value (`count`, `set_true`, `set_false`)
+is a compile error (`coherent_validators`). Validators are not derived.
 
 ### Actions
 
@@ -237,6 +344,7 @@ Declare positionals with `etcli::pos` and list them with
 | `maximum_count_` | More than 1 makes it variadic; only the last positional may be. |
 | `value_` | The value kind, as for an option: `result_from` and `apply_positional` convert each token by it. A token that does not convert is a `conversion_failed` error with the token's index. |
 | `default_value_` | The value when no token fills the positional, as text. Only an optional, single-valued positional may declare one. Help shows it as `(default: <text>)`. |
+| `validator_` | A validator, as for an option, called on each token the positional takes ([validators](#validators)). |
 
 Positionals are local to their command; they are not inherited.
 
@@ -245,5 +353,6 @@ Positionals are local to their command; they are not inherited.
 `completion_` records how a shell could complete a value:
 `choice_completion`, `static_completion`, `file_completion`,
 `directory_completion` or `dynamic_completion("provider")`. etcli stores and
-validates it, and help uses the choices. Nothing generates completion
+validates it, and help uses the choices. A `path` argument that declares none
+carries `file_completion()`. Nothing generates completion
 scripts from it yet ([parity.md](../parity.md), step 5).

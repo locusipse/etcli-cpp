@@ -493,8 +493,9 @@ consteval auto coherent_actions(command_tree<Caps> const& tree) -> bool {
  * default. A @ref option_action::set_true option carries one only when it is
  * negatable and the default is `true`, so `--no-<name>` can turn a flag that is
  * on by default off. A @ref value_kind::choice default names a member of its
- * own choice set. A positional default belongs to a positional that is neither
- * required nor variadic.
+ * own choice set. A default its own validator rejects is incoherent too: it
+ * would be rejected the moment it were typed (SPEC-OPT-15). A positional default
+ * belongs to a positional that is neither required nor variadic.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
@@ -519,6 +520,9 @@ consteval auto coherent_defaults(command_tree<Caps> const& tree) -> bool {
       if (!detail::converts_as(option.value_, option.default_value_.view(), option.completion_)) {
         return false;
       }
+      if (option.validator_ != nullptr && option.validator_(option.default_value_.view()).has_value()) {
+        return false;
+      }
     }
     for (std::size_t index = 0; index < command.positional_count_; ++index) {
       auto const& positional = command.positionals_.at(index);
@@ -529,6 +533,9 @@ consteval auto coherent_defaults(command_tree<Caps> const& tree) -> bool {
         return false;
       }
       if (!detail::converts_as(positional.value_, positional.default_value_.view(), positional.completion_)) {
+        return false;
+      }
+      if (positional.validator_ != nullptr && positional.validator_(positional.default_value_.view()).has_value()) {
         return false;
       }
     }
@@ -577,6 +584,74 @@ consteval auto valid_constraints(command_tree<Caps> const& tree) -> bool {
         if (!resolved) {
           return false;
         }
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * @brief Verify that every declared value name is well formed and sits on an
+ *        option that shows one.
+ *
+ * A `value_name_` is what help writes between the angle brackets in place of the
+ * kind's placeholder (`<FILE>`, SPEC-OPT-14), so it holds only ASCII letters,
+ * digits, `_` and `-`, and only an option that takes a value (`set` or `append`)
+ * and is not a `choice` option, whose candidates help writes instead, may have
+ * one. The check cannot reject an empty name: an empty `value_name_` is the
+ * declaration of no name, which the stored value cannot tell apart.
+ *
+ * @tparam Caps Capacity profile of the tree.
+ * @param tree Declaration tree to inspect.
+ * @return True when every declared value name is well formed and on an option
+ *         that shows it (SPEC-VAL-22).
+ */
+export template <capacities Caps>
+consteval auto coherent_value_names(command_tree<Caps> const& tree) -> bool {
+  for (std::size_t node = 0; node < tree.count_; ++node) {
+    auto const& command = tree.nodes_.at(node);
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      auto const& option = command.options_.at(index);
+      if (option.value_name_.empty()) {
+        continue;
+      }
+      for (auto const character : option.value_name_.view()) {
+        if (!(detail::is_alpha(character) || detail::is_digit(character) || character == '_' || character == '-')) {
+          return false;
+        }
+      }
+      auto const action = effective_action(option);
+      if ((action != option_action::set && action != option_action::append) || option.value_ == value_kind::choice) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * @brief Verify that a validator sits on an argument that takes a value.
+ *
+ * A validator receives each value the parse reads (SPEC-OPT-15), so an option
+ * whose action takes none (`count`, `set_true`, `set_false`) has nothing to
+ * validate. A positional always takes a value.
+ *
+ * @tparam Caps Capacity profile of the tree.
+ * @param tree Declaration tree to inspect.
+ * @return True when no option without a value declares a validator (SPEC-VAL-23).
+ */
+export template <capacities Caps>
+consteval auto coherent_validators(command_tree<Caps> const& tree) -> bool {
+  for (std::size_t node = 0; node < tree.count_; ++node) {
+    auto const& command = tree.nodes_.at(node);
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      auto const& option = command.options_.at(index);
+      if (option.validator_ == nullptr) {
+        continue;
+      }
+      auto const action = effective_action(option);
+      if (action != option_action::set && action != option_action::append) {
+        return false;
       }
     }
   }
@@ -754,7 +829,7 @@ consteval auto unreserved_names(command_tree<Caps> const& tree) -> bool {
  * every semantic predicate in this partition: names, option-name and
  * command-name uniqueness, cross-level visible-option-spelling uniqueness along
  * each invocation path, visibility and deprecation text, environment fallback,
- * positional ordering, action and default
+ * value names, validators, positional ordering, action and default
  * coherence, constraint references, completion coherence, reserved
  * dynamic-provider identity, generated-name distinctness, and the reserved help
  * names. A representative
@@ -768,9 +843,10 @@ consteval auto unreserved_names(command_tree<Caps> const& tree) -> bool {
 export template <capacities Caps>
 consteval auto valid(command_tree<Caps> const& tree) -> bool {
   return !overflowed(tree) && valid_names(tree) && unique_long_option_names(tree) && unique_path_option_names(tree) &&
-         unique_command_names(tree) && coherent_visibility(tree) && coherent_environment(tree) && ordered_positionals(tree) &&
-         coherent_actions(tree) && coherent_defaults(tree) && valid_constraints(tree) && coherent_completion(tree) &&
-         valid_completion_providers(tree) && distinct_generated_names(tree) && unreserved_names(tree);
+         unique_command_names(tree) && coherent_visibility(tree) && coherent_environment(tree) && coherent_value_names(tree) &&
+         coherent_validators(tree) && ordered_positionals(tree) && coherent_actions(tree) && coherent_defaults(tree) &&
+         valid_constraints(tree) && coherent_completion(tree) && valid_completion_providers(tree) &&
+         distinct_generated_names(tree) && unreserved_names(tree);
 }
 
 } // namespace etcli

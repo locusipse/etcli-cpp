@@ -94,7 +94,9 @@ constexpr auto planar_type_name(etcli::value_kind value) -> std::string_view {
     return "int";
   case etcli::value_kind::floating:
     return "float";
+  case etcli::value_kind::duration:
   case etcli::value_kind::text:
+  case etcli::value_kind::path:
   case etcli::value_kind::choice:
     return "string";
   }

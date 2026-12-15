@@ -99,16 +99,33 @@ export inline constexpr char no_short_name = '\0';
  * @brief The scalar category a value-bearing argument converts into.
  *
  * Mirrors the product-spec value policies: booleans, signed and unsigned
- * integers, floating point, borrowed text, and a declared choice set.
+ * integers, floating point, durations, borrowed text, paths, and a declared
+ * choice set.
  */
 export enum class value_kind {
   boolean,          ///< A boolean flag or explicit true/false value.
   signed_integer,   ///< A signed integral value.
   unsigned_integer, ///< An unsigned integral value.
   floating,         ///< A floating-point value.
+  duration,         ///< A span of time such as `500ms` or `10m`, kept as `std::chrono::nanoseconds`.
   text,             ///< Borrowed text with no further interpretation.
+  path,             ///< Borrowed text naming a file-system path; never checked against the file system.
   choice            ///< A member of a declared, closed candidate set.
 };
+
+/**
+ * @brief A value validator: a constant function of one value's text.
+ *
+ * A pointer to a `constexpr` function from the value's text, as the parse reads
+ * it and before any conversion, to `std::nullopt` (accept) or a message
+ * (reject). The message must outlive the parse; a string literal does. Being a
+ * plain function pointer it is a structural value, so a tree that carries
+ * validators is still a constant and a template argument, and being constant it
+ * keeps the whole parse constant-evaluable (ADR 0008). A captureless lambda
+ * converts to it; so does the name of a `constexpr` function. A null pointer
+ * means no validator.
+ */
+export using validator = auto (*)(std::string_view) noexcept -> std::optional<std::string_view>;
 
 /**
  * @brief The operation performed when an option occurrence is parsed.
@@ -335,6 +352,22 @@ struct option_node {
    * `set_false` option (`etcli::coherent_environment`).
    */
   fixed_string<Caps.max_text_> environment_{};
+  /**
+   * @brief The name help shows for the option's value in place of its kind's
+   *        placeholder (`<FILE>`); empty means the kind's placeholder.
+   *
+   * Parsing is unchanged. Only an option that takes a value and is not a
+   * `choice` may declare one (`etcli::coherent_value_names`, SPEC-OPT-14).
+   */
+  fixed_string<Caps.max_text_> value_name_{};
+  /**
+   * @brief The validator called on each value of the option as the parse reads
+   *        it; null means none.
+   *
+   * Only an option that takes a value may declare one
+   * (`etcli::coherent_validators`, SPEC-OPT-15).
+   */
+  validator validator_{nullptr};
   /** @brief Alternate long spellings for the option. */
   text_list<Caps, Caps.max_aliases_> aliases_{};
   /** @brief Value-completion metadata. */
@@ -392,6 +425,11 @@ struct positional_node {
    * by @ref value_ when no token fills the positional.
    */
   fixed_string<Caps.max_text_> default_value_{};
+  /**
+   * @brief The validator called on each token the positional takes as the parse
+   *        reads it; null means none (SPEC-POS-1).
+   */
+  validator validator_{nullptr};
   /** @brief Value-completion metadata. */
   completion<Caps> completion_{};
 
@@ -755,6 +793,29 @@ consteval auto with_resolved_action(option_node<Caps> node) -> option_node<Caps>
   return node;
 }
 
+// A `path` argument that names no completion is completed with file names
+// (SPEC-COMP-3). `opt`, `pos`, `options` and `positionals` apply it, so a built
+// tree reads the same as one that names `file_completion()` itself.
+template <capacities Caps>
+consteval auto with_resolved_completion(completion<Caps> metadata, value_kind value) -> completion<Caps> {
+  if (value == value_kind::path && metadata.kind_ == completion_kind::none) {
+    return completion<Caps>{.kind_ = completion_kind::files, .provider_ = {}, .candidates_ = {}};
+  }
+  return metadata;
+}
+
+template <capacities Caps>
+consteval auto with_resolved_completion(option_node<Caps> node) -> option_node<Caps> {
+  node.completion_ = with_resolved_completion(node.completion_, node.value_);
+  return node;
+}
+
+template <capacities Caps>
+consteval auto with_resolved_completion(positional_node<Caps> node) -> positional_node<Caps> {
+  node.completion_ = with_resolved_completion(node.completion_, node.value_);
+  return node;
+}
+
 } // namespace detail
 
 /**
@@ -765,7 +826,7 @@ consteval auto with_resolved_action(option_node<Caps> node) -> option_node<Caps>
  */
 export template <capacities Caps = default_capacities>
 consteval auto opt(std::type_identity_t<option_node<Caps>> node) -> option_node<Caps> {
-  return detail::with_resolved_action(node);
+  return detail::with_resolved_completion(detail::with_resolved_action(node));
 }
 
 /**
@@ -776,7 +837,7 @@ consteval auto opt(std::type_identity_t<option_node<Caps>> node) -> option_node<
  */
 export template <capacities Caps = default_capacities>
 consteval auto pos(std::type_identity_t<positional_node<Caps>> node) -> positional_node<Caps> {
-  return node;
+  return detail::with_resolved_completion(node);
 }
 
 /**
@@ -801,7 +862,9 @@ export template <capacities Caps = default_capacities, typename... Options>
 consteval auto options(Options... declared_options) -> option_set<Caps> {
   static_assert(sizeof...(Options) <= Caps.max_options_, "etcli declaration: too many options");
   option_set<Caps> result{};
-  (void)((result.items_.at(result.count_++) = detail::with_resolved_action<Caps>(declared_options)), ...);
+  (void)((result.items_.at(result.count_++) =
+              detail::with_resolved_completion(detail::with_resolved_action<Caps>(declared_options))),
+         ...);
   return result;
 }
 
@@ -816,7 +879,7 @@ export template <capacities Caps = default_capacities, typename... Positionals>
 consteval auto positionals(Positionals... declared_positionals) -> positional_set<Caps> {
   static_assert(sizeof...(Positionals) <= Caps.max_positionals_, "etcli declaration: too many positionals");
   positional_set<Caps> result{};
-  (void)((result.items_.at(result.count_++) = declared_positionals), ...);
+  (void)((result.items_.at(result.count_++) = detail::with_resolved_completion<Caps>(declared_positionals)), ...);
   return result;
 }
 
@@ -1179,7 +1242,7 @@ consteval auto overflowed(command_tree<Caps> const& tree) -> bool {
     for (std::size_t index = 0; index < command.option_count_; ++index) {
       auto const& option = command.options_.at(index);
       if (option.long_name_.overflowed() || option.description_.overflowed() || option.default_value_.overflowed() ||
-          option.environment_.overflowed() || option.deprecation_.replacement_.overflowed() ||
+          option.environment_.overflowed() || option.value_name_.overflowed() || option.deprecation_.replacement_.overflowed() ||
           option.deprecation_.message_.overflowed() || detail::any_overflow(option.aliases_) ||
           detail::any_overflow(option.completion_)) {
         return true;

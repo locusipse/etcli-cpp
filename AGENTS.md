@@ -205,7 +205,9 @@ system, and the equality assertions will tell you so.
 
 What is deliberately NOT derivable, and should stay that way: `append` and
 `count` actions (statements about repetition, not properties of a type),
-`choice` value sets (a closed candidate list is authored, not inferred), and a
+`choice` value sets (a closed candidate list is authored, not inferred), the
+`path` kind (text that says what it names, not a property of the type),
+`value_name_` and validators (authored help and checks), and a
 command's name, summary, and subcommand structure (facts about the program,
 which reflection will not supply either — they are arguments to `cmd_from`).
 

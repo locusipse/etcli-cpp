@@ -35,6 +35,35 @@ import etcli.run;
 
 namespace {
 
+// Validators for the walk. Each reads only its text, as a validator must, and
+// they reject different shapes so hostile tokens reach both the accept and the
+// reject paths: a range over a number the text may or may not be, a text that
+// must not start with a dash and a text that must not be empty.
+constexpr auto fuzz_port(std::string_view text) noexcept -> std::optional<std::string_view> {
+  auto const number = etcli::convert_unsigned_integer(text);
+  if (!number) {
+    return "must be a whole number";
+  }
+  if (*number > 65535) {
+    return "must be at most 65535";
+  }
+  return std::nullopt;
+}
+
+constexpr auto fuzz_not_dashed(std::string_view text) noexcept -> std::optional<std::string_view> {
+  if (text.starts_with('-')) {
+    return "must not start with a dash";
+  }
+  return std::nullopt;
+}
+
+constexpr auto fuzz_not_empty(std::string_view text) noexcept -> std::optional<std::string_view> {
+  if (text.empty()) {
+    return "must not be empty";
+  }
+  return std::nullopt;
+}
+
 constexpr auto fuzz_tree = etcli::cmd({
     .name_        = "tool",
     .summary_     = "Parser-robustness fuzz tree",
@@ -90,6 +119,41 @@ constexpr auto fuzz_tree = etcli::cmd({
                             .required_   = false,
                             .completion_ = etcli::choice_completion("keep", "move")}),
                 etcli::pos({.name_ = "extra", .value_ = etcli::value_kind::text, .required_ = false, .maximum_count_ = 3})),
+        }),
+        // Validators, a duration and a path (P-170): a validated value from the command
+        // line and from the environment, an appended one, a duration that may not
+        // convert, a path with a value name and a variadic validated positional, so
+        // the rejection line, the conversion failure and the operand rendering all
+        // meet hostile text.
+        etcli::cmd({
+            .name_    = "check",
+            .summary_ = "Validated values",
+            .options_ = etcli::options(
+                etcli::opt({.long_name_     = "--port",
+                            .value_         = etcli::value_kind::unsigned_integer,
+                            .action_        = etcli::option_action::set,
+                            .default_value_ = "8080",
+                            .environment_   = "FUZZ_PORT",
+                            .validator_     = fuzz_port}),
+                etcli::opt({.long_name_ = "--name",
+                            .value_     = etcli::value_kind::text,
+                            .action_    = etcli::option_action::append,
+                            .validator_ = fuzz_not_dashed}),
+                etcli::opt({.long_name_     = "--wait",
+                            .value_         = etcli::value_kind::duration,
+                            .default_value_ = "10m",
+                            .environment_   = "FUZZ_WAIT"}),
+                etcli::opt({.long_name_  = "--where",
+                            .value_      = etcli::value_kind::path,
+                            .value_name_ = "DIR",
+                            .validator_  = [](std::string_view text) noexcept -> std::optional<std::string_view> {
+                              return text.empty() ? std::optional<std::string_view>{"must not be empty"} : std::nullopt;
+                            }})),
+            .positionals_ = etcli::positionals(etcli::pos({.name_          = "files",
+                                                           .value_         = etcli::value_kind::path,
+                                                           .required_      = false,
+                                                           .maximum_count_ = 3,
+                                                           .validator_     = fuzz_not_empty})),
         }),
         etcli::cmd({
             .name_    = "ping",
@@ -153,30 +217,36 @@ static_assert(etcli::valid(postcondition_tree));
 // positionals are optional so most inputs parse and the walk reaches
 // `result_from` rather than stopping at the first missing argument.
 constexpr auto result_tree = etcli::cmd({
-    .name_        = "typed",
-    .summary_     = "Typed-result fuzz tree",
-    .options_     = etcli::options(etcli::opt({.long_name_     = "--level",
-                                               .short_name_    = 'l',
-                                               .value_         = etcli::value_kind::signed_integer,
-                                               .action_        = etcli::option_action::set,
-                                               .default_value_ = "3"}),
-                                   etcli::opt({.long_name_  = "--tag",
-                                               .short_name_ = 't',
-                                               .value_      = etcli::value_kind::text,
-                                               .action_     = etcli::option_action::append}),
-                                   etcli::opt({.long_name_  = "--verbose",
-                                               .short_name_ = 'v',
-                                               .value_      = etcli::value_kind::boolean,
-                                               .action_     = etcli::option_action::count}),
-                                   etcli::opt({.long_name_     = "--color",
-                                               .value_         = etcli::value_kind::boolean,
-                                               .action_        = etcli::option_action::set_true,
-                                               .negatable_     = true,
-                                               .default_value_ = "true"}),
-                                   etcli::opt({.long_name_     = "--ratio",
-                                               .value_         = etcli::value_kind::floating,
-                                               .action_        = etcli::option_action::set,
-                                               .default_value_ = "0.5"})),
+    .name_    = "typed",
+    .summary_ = "Typed-result fuzz tree",
+    .options_ =
+        etcli::options(etcli::opt({.long_name_     = "--level",
+                                   .short_name_    = 'l',
+                                   .value_         = etcli::value_kind::signed_integer,
+                                   .action_        = etcli::option_action::set,
+                                   .default_value_ = "3"}),
+                       etcli::opt({.long_name_  = "--tag",
+                                   .short_name_ = 't',
+                                   .value_      = etcli::value_kind::text,
+                                   .action_     = etcli::option_action::append}),
+                       etcli::opt({.long_name_  = "--verbose",
+                                   .short_name_ = 'v',
+                                   .value_      = etcli::value_kind::boolean,
+                                   .action_     = etcli::option_action::count}),
+                       etcli::opt({.long_name_     = "--color",
+                                   .value_         = etcli::value_kind::boolean,
+                                   .action_        = etcli::option_action::set_true,
+                                   .negatable_     = true,
+                                   .default_value_ = "true"}),
+                       etcli::opt({.long_name_     = "--ratio",
+                                   .value_         = etcli::value_kind::floating,
+                                   .action_        = etcli::option_action::set,
+                                   .default_value_ = "0.5"}),
+                       // A duration (defaulted, so the result holds one when it is left out) and
+                       // a validated path: conversion of a hostile duration into nanoseconds, and
+                       // a path kept as it is.
+                       etcli::opt({.long_name_ = "--wait", .value_ = etcli::value_kind::duration, .default_value_ = "10m"}),
+                       etcli::opt({.long_name_ = "--where", .value_ = etcli::value_kind::path, .validator_ = fuzz_not_dashed})),
     .positionals_ = etcli::positionals(
         etcli::pos({.name_ = "delta", .value_ = etcli::value_kind::signed_integer, .required_ = false, .default_value_ = "7"}),
         etcli::pos({.name_ = "rest", .value_ = etcli::value_kind::unsigned_integer, .required_ = false, .maximum_count_ = 3})),
@@ -330,8 +400,10 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
       sink += std::get<2>(*roomy_result);
       sink += static_cast<std::size_t>(std::get<3>(*roomy_result));
       sink += static_cast<std::size_t>(std::get<4>(*roomy_result));
-      sink += static_cast<std::size_t>(std::get<5>(*roomy_result));
+      sink += static_cast<std::size_t>(std::get<5>(*roomy_result).count());
       sink += std::get<6>(*roomy_result).size();
+      sink += static_cast<std::size_t>(std::get<7>(*roomy_result));
+      sink += std::get<8>(*roomy_result).size();
     } else {
       sink += roomy_result.error().token_index_;
     }

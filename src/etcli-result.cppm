@@ -36,7 +36,9 @@ consteval auto result_scalar_type() {
     return std::type_identity<std::uint64_t>{};
   } else if constexpr (Kind == value_kind::floating) {
     return std::type_identity<double>{};
-  } else if constexpr (Kind == value_kind::text) {
+  } else if constexpr (Kind == value_kind::duration) {
+    return std::type_identity<std::chrono::nanoseconds>{};
+  } else if constexpr (Kind == value_kind::text || Kind == value_kind::path) {
     return std::type_identity<std::string_view>{};
   } else {
     return std::type_identity<choice_value>{};
@@ -57,8 +59,12 @@ constexpr auto convert_value(std::string_view input, completion<Caps> const& met
     return convert_unsigned_integer(input);
   } else if constexpr (Kind == value_kind::floating) {
     return convert_floating(input);
+  } else if constexpr (Kind == value_kind::duration) {
+    return convert_duration(input);
   } else if constexpr (Kind == value_kind::text) {
     return convert_text(input);
+  } else if constexpr (Kind == value_kind::path) {
+    return convert_path(input);
   } else {
     return convert_choice(input, metadata);
   }
@@ -113,9 +119,10 @@ struct command_result_derivation<Tree, Command, true> {
 /**
  * @brief The scalar result type selected by one declaration value kind.
  *
- * Boolean, signed integer, unsigned integer, floating, text, and choice kinds
- * map respectively to `bool`, `std::int64_t`, `std::uint64_t`, `double`,
- * borrowed `std::string_view`, and @ref choice_value.
+ * Boolean, signed integer, unsigned integer, floating, duration, text, path, and
+ * choice kinds map respectively to `bool`, `std::int64_t`, `std::uint64_t`,
+ * `double`, `std::chrono::nanoseconds`, borrowed `std::string_view` (text and
+ * path alike), and @ref choice_value.
  *
  * @tparam Kind Declaration value category to map.
  */

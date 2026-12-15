@@ -175,6 +175,7 @@ code returned for you, use the second module, `etcli.run`
 - [examples/notes.cpp](../examples/notes.cpp): handlers, exit codes,
   `--version`, colour and deprecation warnings through `etcli.run`, a
   deprecated command and option with their replacement, a hidden command, an
-  option filled from the environment (`NOTES_TAG`) and a "did you mean" for a
-  mistyped command.
+  option filled from the environment (`NOTES_TAG`), a "did you mean" for a
+  mistyped command, a `duration` option, a `path` option with a value name
+  (`--attach <FILE>`) and a validator on a positional.
 - [The guides](guides/README.md), one topic each.

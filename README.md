@@ -19,8 +19,10 @@ writers you give it, colours help for a terminal and returns the exit code (also
 a write fails).
 Commands can be hidden or deprecated, an option can fall back to an environment
 variable, and an unknown command or option gets a "did you mean" within edit
-distance 2. Completion scripts, man pages and schemas are still missing, as are
-`value_name`, validators and the `duration` and `path` kinds.
+distance 2. An option can name its value for help (`<FILE>`), carry a validator
+that the parse runs on each value, and read a `duration` (`500ms`, `10m`) into
+`std::chrono::nanoseconds` or a `path`. Completion scripts, man pages and
+schemas are still missing.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.

@@ -96,6 +96,7 @@ export enum class parse_error_category {
   missing_option_value,        ///< A value-taking option was supplied no value.
   unexpected_option_value,     ///< A flag option was given an attached `=value`.
   unknown_choice,              ///< A choice option's or positional's value is not one of its candidates.
+  rejected_value,              ///< A validator rejected an option's or positional's value.
   missing_required_positional, ///< A required positional slot received no value.
   too_many_positionals,        ///< More tokens remained than the positionals accept.
   capacity_exceeded,           ///< A bounded occurrence store overflowed its capacity.
@@ -169,6 +170,14 @@ export struct parse_error {
    * a single character), so the error carries the two characters itself.
    */
   std::array<char, 2> suggestion_short_{};
+  /**
+   * @brief What the validator said about a rejected value.
+   *
+   * Set only for `parse_error_category::rejected_value`: the message the
+   * validator returned, a view that outlives the parse (SPEC-OPT-15).
+   * `render_parse_error` writes it after the quoted token.
+   */
+  std::string_view message_{};
   /**
    * @brief Whether @ref token_ is the value of an environment variable, not a command-line token.
    *
@@ -277,6 +286,15 @@ export struct parse_error {
       return std::string_view{suggestion_short_.data(), suggestion_short_.size()};
     }
     return suggestion_;
+  }
+
+  /**
+   * @brief The validator's message for a rejected value.
+   * @return The message, or an empty view when the failure is not a
+   *         `parse_error_category::rejected_value`.
+   */
+  [[nodiscard]] constexpr auto message() const -> std::string_view {
+    return message_;
   }
 
   /**
@@ -403,6 +421,14 @@ export [[nodiscard]] constexpr auto to_parse_error(option_error const& error, st
                        .option_index_     = error.option_index_,
                        .short_name_       = error.short_name_,
                        .suggestion_index_ = error.suggestion_index_};
+  case option_error_kind::rejected_value:
+    return parse_error{.category_      = parse_error_category::rejected_value,
+                       .token_index_   = error.token_index_,
+                       .token_         = error.token_,
+                       .command_index_ = error.command_index_,
+                       .option_index_  = error.option_index_,
+                       .short_name_    = error.short_name_,
+                       .message_       = error.message_};
   case option_error_kind::capacity_exceeded:
     return parse_error{.category_      = parse_error_category::capacity_exceeded,
                        .token_index_   = error.token_index_,
@@ -452,6 +478,13 @@ export [[nodiscard]] constexpr auto to_parse_error(positional_error const& error
                        .command_index_    = command_index,
                        .positional_index_ = error.positional_index_,
                        .suggestion_index_ = error.suggestion_index_};
+  case positional_error_kind::rejected_value:
+    return parse_error{.category_         = parse_error_category::rejected_value,
+                       .token_index_      = error.token_index_,
+                       .token_            = error.token_,
+                       .command_index_    = command_index,
+                       .positional_index_ = error.positional_index_,
+                       .message_          = error.message_};
   case positional_error_kind::capacity_exceeded:
     return parse_error{.category_         = parse_error_category::capacity_exceeded,
                        .token_index_      = error.token_index_,

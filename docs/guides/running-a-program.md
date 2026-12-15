@@ -35,13 +35,22 @@ ancestor's, here the root's, which holds the options the command inherits;
 // `result<0>()` the root's, the options `add` inherits.
 auto add_note(etcli::invocation<tree, add_command> const& call) -> etcli::handler_result {
   auto const tags    = std::get<0>(call.result());
-  auto const text    = std::get<1>(call.result());
+  auto const remind  = std::get<1>(call.result());
+  auto const attach  = std::get<2>(call.result());
+  auto const text    = std::get<3>(call.result());
   auto const verbose = std::get<0>(call.result<root_command>());
   std::print("added: {}", text);
   for (auto const tag : tags) {
     std::print(" #{}", tag);
   }
   std::println("{}", verbose > 0 ? " (verbose)" : "");
+  // A duration is a `std::chrono::nanoseconds`, so it converts with no ceremony.
+  if (remind > std::chrono::nanoseconds::zero()) {
+    std::println("  remind in {}s", std::chrono::duration_cast<std::chrono::seconds>(remind).count());
+  }
+  if (!attach.empty()) {
+    std::println("  attached {}", attach);
+  }
   return {};
 }
 ```
@@ -125,9 +134,13 @@ line of its own. A parse error line is written whole, however long the
 offending token is, and a help page is never truncated: its buffer is sized at
 compile time to the largest page of the tree.
 
-A value that does not convert (`remove many` where a number is expected) is
-reported as `error: invalid value for 'number'`, naming the option or
-positional, and exits with the parse error code.
+A value that does not convert (`remove many` where a number is expected, or
+`add x --remind 5x` where a duration is) is reported as
+`error: invalid value for 'number'`, naming the option or positional, and exits
+with the parse error code. A value that a validator rejects is a parse error
+and so is written as `error: invalid value '5000': must be at most 999`
+(`notes remove 5000`), with no handler and the same code; so is one that the
+environment fallback inserted.
 
 ## Version and about
 

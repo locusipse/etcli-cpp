@@ -200,6 +200,112 @@ export constexpr auto convert_text(std::string_view input) -> std::string_view {
   return input;
 }
 
+namespace detail {
+
+constexpr auto is_blank(char character) -> bool {
+  return character == ' ' || character == '\t';
+}
+
+// The nanoseconds in one duration unit, or zero when the spelling is no unit.
+// Case-sensitive, as etcli-zig's.
+constexpr auto duration_unit_nanoseconds(std::string_view unit) -> std::uint64_t {
+  if (unit.empty() || unit == "s") {
+    return 1'000'000'000;
+  }
+  if (unit == "ns") {
+    return 1;
+  }
+  if (unit == "us") {
+    return 1'000;
+  }
+  if (unit == "ms") {
+    return 1'000'000;
+  }
+  if (unit == "m") {
+    return 60ULL * 1'000'000'000;
+  }
+  if (unit == "h") {
+    return 3600ULL * 1'000'000'000;
+  }
+  return 0;
+}
+
+} // namespace detail
+
+/**
+ * @brief Convert a duration into `std::chrono::nanoseconds`.
+ *
+ * A duration is one or more ASCII digits, then optional spaces or tabs, then an
+ * optional unit (`ns`, `us`, `ms`, `s`, `m` or `h`, case-sensitive), then
+ * optional spaces or tabs. A number with no unit is seconds, so `7`, `7s` and
+ * `7 s` are the same. Empty text, no leading digit, an unknown unit, a fraction
+ * (`1.5h`), a sign and a compound value (`1h30m`) are `invalid`, with the byte
+ * offset of the first byte that does not fit; a value beyond
+ * `std::chrono::nanoseconds::max()` is `out_of_range`, with the token length.
+ * The syntax is etcli-zig's.
+ *
+ * @param input Borrowed token to convert.
+ * @return The duration, or a structured conversion failure.
+ */
+export constexpr auto convert_duration(std::string_view input) -> std::expected<std::chrono::nanoseconds, conversion_error> {
+  std::size_t position = 0;
+
+  std::uint64_t number   = 0;
+  bool          overflow = false;
+  while (position < input.size() && input[position] >= '0' && input[position] <= '9') {
+    auto const digit = static_cast<std::uint64_t>(input[position] - '0');
+    if (number > (std::numeric_limits<std::uint64_t>::max() - digit) / 10) {
+      overflow = true;
+    } else {
+      number = number * 10 + digit;
+    }
+    ++position;
+  }
+  if (position == 0) {
+    return std::unexpected(conversion_error{conversion_error_category::invalid, 0});
+  }
+
+  while (position < input.size() && detail::is_blank(input[position])) {
+    ++position;
+  }
+
+  auto const unit_begin = position;
+  while (position < input.size() &&
+         ((input[position] >= 'a' && input[position] <= 'z') || (input[position] >= 'A' && input[position] <= 'Z'))) {
+    ++position;
+  }
+  auto const factor = detail::duration_unit_nanoseconds(input.substr(unit_begin, position - unit_begin));
+  if (factor == 0) {
+    return std::unexpected(conversion_error{conversion_error_category::invalid, unit_begin});
+  }
+
+  while (position < input.size() && detail::is_blank(input[position])) {
+    ++position;
+  }
+  if (position != input.size()) {
+    return std::unexpected(conversion_error{conversion_error_category::invalid, position});
+  }
+
+  auto const limit = static_cast<std::uint64_t>(std::numeric_limits<std::chrono::nanoseconds::rep>::max());
+  if (overflow || number > limit / factor) {
+    return std::unexpected(conversion_error{conversion_error_category::out_of_range, input.size()});
+  }
+  return std::chrono::nanoseconds{static_cast<std::chrono::nanoseconds::rep>(number * factor)};
+}
+
+/**
+ * @brief Preserve a path token as a borrowed view without interpretation.
+ *
+ * A path is never checked against the file system, so any text converts,
+ * including the empty text.
+ *
+ * @param input Borrowed token to preserve.
+ * @return The same view.
+ */
+export constexpr auto convert_path(std::string_view input) -> std::string_view {
+  return input;
+}
+
 /**
  * @brief Convert a token to the canonical identity of a declared choice.
  * @tparam Caps Capacity profile of the declaration metadata.
@@ -278,7 +384,10 @@ constexpr auto converts_as(value_kind kind, std::string_view input, completion<C
     return convert_unsigned_integer(input).has_value();
   case value_kind::floating:
     return is_floating_spelling(input);
+  case value_kind::duration:
+    return convert_duration(input).has_value();
   case value_kind::text:
+  case value_kind::path:
     return true;
   case value_kind::choice:
     return convert_choice(input, metadata).has_value();

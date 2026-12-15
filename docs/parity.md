@@ -30,8 +30,8 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Long and short flags, flag aliases | have | have |
 | Hidden and deprecated flags | have | have (`visibility`; help marks `(deprecated)`) |
 | Value kinds: bool, string, int, float, choice | have | have (`boolean`, `text`, `signed_integer`, `floating`, `choice`); also `unsigned_integer` |
-| `duration` kind (`10m`, `500ms`) | have | **gap** |
-| `path` kind (string that completes files) | have | partial: `text` plus `completion_kind::files` |
+| `duration` kind (`10m`, `500ms`) | have | have (`value_kind::duration`, `convert_duration`; the same syntax, into `std::chrono::nanoseconds`; a default is checked at compile time) |
+| `path` kind (string that completes files) | have | have (`value_kind::path`, `convert_path`; help shows `<path>`; an argument with no declared completion carries `file_completion()`, which nothing reads until step 5) |
 | List flags (repeatable) | `.list` | have (`append`) |
 | Count flags (`-vvv`) | `.count` | have (`count`) |
 | `--no-<name>` negation | have | have (`negatable_`) |
@@ -40,13 +40,20 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Flag defaults | have | have (`default_value_` applied and shown in help; a negatable `set_true` flag may default to `true`) |
 | Positional defaults | have | have (`default_value_` on an optional, single-valued positional) |
 | Positional value conversion | have | have (`apply_positional`, `result_from`) |
-| Custom value validators | `validator` | **gap** |
-| `value_name` placeholder in help and man pages | have | **gap** |
+| Custom value validators | `validator` | have (`validator_`, a pointer to a constant function of the text; the parse runs it on each value, after the choice check and before conversion; a rejection is `rejected_value`; a default it rejects is a compile error) |
+| `value_name` placeholder in help and man pages | have | have (`value_name_`; help shows it, and the man pages of step 5 will; see the note below) |
 | Environment fallback (`Flag.env`) | have, runner only | have (`environment_`; `run` and `with_environment`; `parse` and `dispatch` never read it) |
 | Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap**: lands with the man pages, in step 5 |
 | Static and file/directory value completion | have | partial: declared (`completion`), nothing generates from it |
 | Dynamic value completion | `Completion.dynamic` | partial: a reserved provider name only |
-| Compile-time validation of the tree, with compile-fail tests | have | have (38 fixtures; the handler table is checked against the tree at compile time) |
+| Compile-time validation of the tree, with compile-fail tests | have | have (42 fixtures; the handler table is checked against the tree at compile time) |
+
+A deliberate difference in help: etcli-zig's help ignores `value_name` and
+only its man pages and schema show it (SPEC-HELP-6); etcli-cpp's help already
+writes a placeholder for every value (`<text>`, `<int>`), so `value_name_`
+replaces it there (`--output <FILE>`). A tool of ours that declares a value name
+therefore shows it in help in C++ and does not in Zig. Neither is a reason to
+change the other's help.
 
 ### Parsing
 
@@ -58,6 +65,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | A bool flag takes `--x`, `--x=true`, `--x=false` and, when negatable, `--no-x`; `--x true` leaves `true` as a positional | have | have (a boolean option with no action is `set_true`) |
 | `--help` and `-h` before `--` end the parse with a help outcome | have (SPEC-PARSE-8) | have (`help_requested()`; the caller renders; `--help` and `h` are reserved names) |
 | Choice membership checked during the parse, with a nearest-match suggestion | have (edit distance 2) | have (`unknown_choice`; the suggestion is the candidate's index) |
+| A validator runs on each value as it is read, and a rejection fails the parse with its message | have (`InvalidValue`) | have (`rejected_value`, `error: invalid value '<token>': <message>`; under `run`, code 2) |
 | Nearest-match suggestion for an unknown command or option | have | have (`suggestion()`, edit distance 2; hidden names never) |
 | `parse` requires a valid tree | comptime | have (compile error; fixture `parse_invalid_tree`) |
 | Typed result for the matched command | `ArgsType` | have (`result_from`; a repeated field is a span over caller storage) |
@@ -101,6 +109,8 @@ Keep these; none is a reason to diverge from etcli-zig's behaviour.
   render its own help format (`tests/foreign_renderer.t.cpp`).
 - Variadic positionals (`maximum_count_`), which etcli-zig lists as
   unsupported (SPEC-NOT-9).
+- `value_name_` in help (etcli-zig's help ignores it) and a typed
+  `std::chrono::nanoseconds` result for a duration (etcli-zig's is a `u64`).
 
 ### Not in scope
 
@@ -142,7 +152,7 @@ order follows what the first consumer needs.
    environment lookup, so the core keeps its guarantees. Two parts needed what
    step 4a adds, and it landed both: the warning for a deprecated command and the
    warning for a deprecated flag set by the environment fallback.
-4. **Declaration parity**, in two pull requests.
+4. **Declaration parity** (done 2026-12-15), in two pull requests.
    *4a, commands and environment* (done 2026-12-15, change P-167): hidden and
    deprecated commands with deprecation text on commands and options,
    nearest-match suggestions for unknown commands and options, the
@@ -150,8 +160,13 @@ order follows what the first consumer needs.
    flag it sets), the warning for a deprecated command, what the runner does
    when a writer fails (`write_error_`), and an unconvertible value reported
    as `invalid_value`.
-   *4b, still open:* `value_name`, custom validators, the `duration` and
-   `path` kinds.
+   *4b, values and validators* (done 2026-12-15, change P-170):
+   `value_name_`, shown in help in place of the kind's placeholder (a
+   difference from etcli-zig's help, above); custom validators, constant
+   functions of a value's text that the parse runs on each value, with the new
+   parse error `rejected_value`; the `duration` kind into
+   `std::chrono::nanoseconds`; and the `path` kind, completing file names unless
+   declared otherwise.
 5. **Generators:** completion scripts for bash, zsh and fish with static
    value completion; the `__complete` builtin; man pages, with the `doc`
    content only they read (examples, exit statuses, see also); schema JSON;

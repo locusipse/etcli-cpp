@@ -10,6 +10,56 @@ the first tag will be `v0.1.0`.
 
 ### Added
 
+- Values, validators, durations and paths (change P-170, parity step 4b).
+  - `option_node::value_name_`: `.value_name_ = "FILE"` makes help show
+    `--output <FILE>` in place of the kind's placeholder (`<text>`). Parsing is
+    unchanged. `coherent_value_names` (SPEC-VAL-22) rejects a name with a
+    character other than an ASCII letter, digit, `_` or `-`, and a name on an
+    option that takes no value or on a `choice` option; an empty name is the
+    declaration of none, so it cannot be rejected. Fixtures
+    `declaration_value_name` and `declaration_value_name_action`.
+  - `etcli::validator`, a pointer to a function
+    `auto (std::string_view) noexcept -> std::optional<std::string_view>`, and
+    `option_node::validator_` and `positional_node::validator_`. The parse calls
+    it on each value as it reads it, after the `choice` check and before any
+    conversion: every occurrence of an `append` option, every token of a variadic
+    positional, and a value inserted from the environment. `std::nullopt`
+    accepts; a message rejects. A validator is a constant function of the text
+    (ADR 0008): the tree stays a constant and a template argument, a whole parse
+    with validators still runs in a `static_assert`, and the parse allocates
+    nothing around it. A function that is not constant is outside the contract
+    and fails to compile where constant evaluation reaches it. A captureless lambda converts to the pointer and can be
+    written in the tree; so can the name of a `constexpr` function.
+  - `parse_error_category::rejected_value`, phrase `invalid value`, with
+    `parse_error::message()`, `option_error_kind::rejected_value` and
+    `positional_error_kind::rejected_value` (both carry `message_`).
+    `render_parse_error` writes `error: invalid value '<token>': <message>`.
+    Under `run` it is a usage error: the line on stderr, no handler, code 2.
+  - `coherent_validators` (SPEC-VAL-23) rejects a validator on an option that
+    takes no value (`count`, `set_true`, `set_false`; fixture
+    `declaration_validator_action`), and `coherent_defaults` (SPEC-VAL-8) rejects
+    a default that its validator rejects (fixtures `declaration_default_value`
+    and `declaration_default_validator`).
+  - `value_kind::duration`: `convert_duration` reads digits, optional blanks, an
+    optional unit (`ns`, `us`, `ms`, `s`, `m`, `h`, case-sensitive; seconds when
+    none) and optional blanks, as etcli-zig does, into
+    `std::chrono::nanoseconds`. Empty text, a fraction, a sign and a compound
+    value (`1h30m`) are `invalid`; a value beyond the type's range is
+    `out_of_range`. Help shows `<duration>` and a default as written
+    (`(default: 10m)`); a default is checked at compile time.
+    `value_kind_of<std::chrono::nanoseconds>()` is `duration`, so a struct member
+    of that type derives a `duration` option.
+  - `value_kind::path`: `convert_path` keeps the text unchanged, the empty text
+    included, as a `std::string_view`. Help shows `<path>`. A path option or
+    positional that declares no completion is built with `file_completion()`;
+    a declared completion wins. Nothing reads completion until the generators of
+    step 5.
+  - The fuzz walk covers a validated option and positional, a duration and a
+    path (tree command `check`, and the typed tree); the corpus gains ten seeds.
+    `tests/validators.t.cpp` is new.
+  - `examples/notes.cpp` shows `--remind` (a duration), `--attach <FILE>`, and a
+    validator on the note number.
+
 - Commands and environment (change P-167, parity step 4a).
   - `command_node` and `command_spec` gain `visibility_` and `deprecation_`
     (after `aliases_`, before `options_`). A hidden command is left out of its
@@ -136,6 +186,34 @@ the first tag will be `v0.1.0`.
 
 ### Changed
 
+- **Compatibility** (change P-170): `parse_error_category` gains
+  `rejected_value`, between `unknown_choice` and `missing_required_positional`.
+  A `switch` over the categories with no `default` stops compiling until it
+  handles it, and the numeric values of the categories after `unknown_choice`
+  move by one. `option_error_kind` and `positional_error_kind` gain
+  `rejected_value` the same way.
+- **Compatibility** (change P-170): `value_kind` gains `duration` (after
+  `floating`) and `path` (after `text`). A `switch` over it with no `default`
+  stops compiling until it handles them, and the numeric values of `text` and
+  `choice` move. `value_result_type` gives `std::chrono::nanoseconds` for
+  `duration` and `std::string_view` for `path`.
+- **Compatibility** (change P-170): `option_node` gains `value_name_` and
+  `validator_` (after `environment_`, before `aliases_`), `positional_node`
+  gains `validator_` (after `default_value_`, before `completion_`), and
+  `option_error`, `positional_error` and `parse_error` gain `message_`. An
+  aggregate initialised positionally needs the new fields in declaration order;
+  designated initialisers are unaffected.
+- **Compatibility** (change P-170): help shows `<duration>` and `<path>` for the
+  new kinds and a declared `value_name_` in place of any placeholder. Help for an
+  option that declares no value name is unchanged. etcli-zig's help ignores
+  `value_name`; etcli-cpp's shows it ([parity.md](docs/parity.md)).
+- **Compatibility** (change P-170): `valid` also checks `coherent_value_names`
+  and `coherent_validators`, so a tree that names a value on a flag or puts a
+  validator on one no longer compiles; `coherent_defaults` rejects a default its
+  validator rejects. `overflowed` covers `value_name_`.
+- **Compatibility** (change P-170): `opt`, `options`, `pos` and `positionals`
+  give a `path` argument with no completion `file_completion()`. A `path` is a
+  new kind, so no existing tree changes.
 - **Compatibility** (change P-167): `command_node`, `command_spec`,
   `option_node`, `option_error`, `parse_error` and `command_selection` gain fields, `exit_codes` gains
   `write_error_`, and `dispatch_result` gains `write_failed_`. An aggregate
