@@ -14,6 +14,12 @@ BUILD_DIR       ?= build/debug
 # would report every deliberate static_assert as a finding.
 CPP_FILES := $(shell find src tests examples -type f \( -name '*.cppm' -o -name '*.cpp' \) -not -path 'tests/compile_fail/*' 2>/dev/null)
 
+# tests/consumer/ is its own CMake project, built against an installed package,
+# so the compilation database has no entry for it: clang-tidy would borrow the
+# flags of another file, and that file's module map need not name every module
+# the consumer imports. It is formatted here and compiled by `consumer_check`.
+TIDY_FILES := $(filter-out tests/consumer/%,$(CPP_FILES))
+
 .DEFAULT_GOAL := help
 
 .PHONY: help
@@ -60,7 +66,7 @@ lint: ## Pinned clang-format + clang-tidy + doxygen gate
 	@# target can say anything true.
 	@test -f $(BUILD_DIR)/compile_commands.json || { \
 		echo "error: $(BUILD_DIR)/compile_commands.json missing — run 'make build' first"; exit 1; }
-	$(CLANG_TIDY) -p $(BUILD_DIR) $(CPP_FILES)
+	$(CLANG_TIDY) -p $(BUILD_DIR) $(TIDY_FILES)
 	@echo "== lint: doxygen Doxyfile.lint (retries only on signal death; see docs/toolchain-parity.md) =="
 	scripts/cpp-lint-doxygen.sh Doxyfile.lint
 

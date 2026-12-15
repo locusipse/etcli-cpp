@@ -76,19 +76,21 @@ Deliberate, narrow, and recorded so they are not mistaken for oversights:
 
 ## Installed module packages are relocatable (CMake 4.5)
 
-On CMake 4.4.2 the module property file that `install(EXPORT ...
+On CMake 4.4.2 the module property files that `install(EXPORT ...
 CXX_MODULES_DIRECTORY)` generates recorded absolute **source-tree** paths, so
 an installed package broke when the checkout moved. CMake 4.5.1 records them
-under the install prefix:
+under the install prefix. The package exports two targets, `etcli::etcli` and
+`etcli::run`, and so has one property file for each. For the core:
 
 ```
 $ grep -o '"etcli:version=[^"]*"' <prefix>/lib/cmake/etcli/modules/target-etcli-Debug.cmake
 "etcli:version=${_IMPORT_PREFIX}/lib/etcli/modules/etcli-version.cppm"
 ```
 
-`consumer_check` installs into a throwaway prefix on every test run and fails
-if the paths ever point at the source tree again. Both consumption paths, from
-source and from an installed package, are supported.
+`consumer_check` installs into a throwaway prefix on every test run, fails
+unless there is exactly one module property file for each of the two targets,
+and fails if any of them points at the source tree again. Both consumption
+paths, from source and from an installed package, are supported.
 
 ## Doxygen: `export` must be macro-expanded away
 

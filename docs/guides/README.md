@@ -8,7 +8,8 @@ One topic per guide. Start with the [quickstart](../quickstart.md).
 | [Options and positionals](options-and-positionals.md) | Value kinds, actions (set, append, count, set_true, set_false), defaults and how help shows them, negation, choices and the nearest-candidate suggestion, required options, constraint groups, variadic positionals, completion metadata |
 | [Deriving from a struct](deriving-from-a-struct.md) | `cmd_from`, the `describe` seam, naming rules, what cannot be derived |
 | [Parsing and results](parsing-and-results.md) | `parse` and how it reads a line (`--help` and `-h` included), reading options and positionals, converting values, building the typed result with `result_from`, dispatching on the matched command |
-| [Help and errors](help-and-errors.md) | Rendering help, usage and parse errors into caller-owned buffers; measuring first |
+| [Help and errors](help-and-errors.md) | Rendering help, usage and parse errors into caller-owned buffers; measuring first; coloured help |
+| [Running a program](running-a-program.md) | `import etcli.run;`: handlers, `dispatch` and `run`, writers, exit codes, `--version`, colour, deprecation warnings, testing a whole run |
 | [Capacities](capacities.md) | The fixed bounds of a tree, raising them, and what happens when a declaration exceeds them |
 | [Testing a CLI](testing-a-cli.md) | Checking a tree and whole parses at compile time; running a program in ctest |
 

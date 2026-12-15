@@ -10,6 +10,46 @@ the first tag will be `v0.1.0`.
 
 ### Added
 
+- `etcli.run`, a second module (`import etcli.run;`, CMake target `etcli::run`,
+  change P-164), which runs a program. It imports `etcli` and is installed and
+  exported with it. The core module still never runs a handler, reads the
+  environment, writes to a stream or exits; `etcli.run` does those only through
+  what its caller passes.
+  - `handlers<tree>(on<"copy">(copy), ...)` attaches a handler to a command by
+    its path without the root (`on<"">` is the root). A handler takes
+    `invocation<tree, command>`, which gives `result()`, `result<Ancestor>()`
+    and `state()`, and returns `handler_result`
+    (`std::expected<void, handler_failure>`). A path that names no command, a
+    path named twice and a handler that does not fit are compile errors.
+  - `dispatch(tree, handlers, arguments, writer)` parses, calls the matched
+    handler, or writes plain help or the parse error to one writer, and returns
+    a `dispatch_result`. It never colours, warns or chooses an exit code.
+  - `run(tree, handlers, arguments, run_options)` returns the exit code: help
+    and a command without a handler to stdout with 0, a parse error to stderr as
+    one line with 2, a handler failure as `error: <name>[: <message>]` with 1 or
+    the code of an `on_handler_failure_` hook. `--version` and `--about`, and the
+    words `version` and `about` when the root has no such command, are answered
+    when they are the only argument. Help is coloured for `color_mode::always`,
+    or for `automatic` when `stdout_is_terminal_` is set and the environment
+    lookup finds no `NO_COLOR`. One `warning: '--name' is deprecated` line per
+    deprecated option used goes to stderr before the handler. The codes are
+    configurable (`exit_codes`).
+  - `writer`, a non-owning reference to a callable taking a `std::string_view`;
+    `stdio_writer`, a writer's backing object over a `std::FILE*`;
+    `environment_lookup` and `failure_hook`, non-owning references too
+    (`callable_ref`).
+  - When `run` builds a command's typed result, a value that does not convert
+    is reported as `error: invalid value for '--name'` (or `<name>` for a
+    positional) with the parse error code. What it should do is not specified
+    yet.
+  - `run` and `dispatch` allocate nothing and are `constexpr`, so a whole run
+    over array writers is checked in a `static_assert`. A failed write changes
+    neither the run nor the exit code; what it should do is not specified yet.
+- `render_help` takes a `render_options` argument. `{.color_ = true}` makes
+  section headers bold and command and option names cyan, with the plain page's
+  padding; the default is the plain page, unchanged. `character_sink`, a
+  concept satisfied by `text_sink`, and `render_parse_error` accepts any such
+  sink.
 - Declared defaults are applied (change P-151). An absent option's result holds
   its `default_value_` converted by its kind, and help shows
   `(default: <text>)`. `positional_node` gains `default_value_`, and an
@@ -51,6 +91,13 @@ the first tag will be `v0.1.0`.
 
 ### Changed
 
+- **Compatibility:** the installed package exports a second target,
+  `etcli::run`, and installs `etcli.run`'s module interface units beside the
+  core's. `find_package(etcli)` is otherwise unchanged. `render_parse_error` is
+  now a template over any `character_sink` where it took a `text_sink&`; a call
+  with a `text_sink` compiles as before.
+- `examples/notes.cpp` and `docs/guides/running-a-program.md` show the runner;
+  `consumer_check` imports `etcli.run` from the installed package.
 - **Compatibility:** the field of an `append` option or a variadic positional in
   `command_result` is a `std::span` of its value type over caller storage, and a
   `count` option's field is a `std::uint64_t`. `option_result_type` and

@@ -203,15 +203,15 @@ The single-value converters (`convert_boolean`, `convert_signed_integer`,
 `convert_unsigned_integer`, `convert_floating`, `convert_choice`) are
 exported too, for values you read yourself.
 
-## Not there yet
+## Handlers and dispatch
 
-These are planned ([parity.md](../parity.md)):
-
-- **Handlers and dispatch.** Switch on the matched command yourself:
+The second module, `etcli.run`, attaches handlers to commands and calls the
+matched one ([running a program](running-a-program.md)). A program that stays
+on the core switches on the matched command itself:
 
 ```cpp
-  // There is no handler dispatch yet (docs/parity.md): the program switches on
-  // the index of the matched command. An alias selects the same index.
+  // The program switches on the index of the matched command; `etcli.run`
+  // does this with handlers. An alias selects the same index.
   auto const global = read_globals(state);
   switch (state.command_index()) {
   case copy_cmd:

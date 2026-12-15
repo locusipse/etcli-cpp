@@ -53,7 +53,7 @@ jobs:
       - name: Lint (clang-format, clang-tidy, doxygen)
         run: make lint
 
-      # Includes the compile-fail lane (24 fixtures that must NOT compile),
+      # Includes the compile-fail lane (34 fixtures that must NOT compile),
       # the installed-package consumer gate, and the deterministic fuzz
       # seed-corpus replay.
       - name: Test debug

@@ -5,6 +5,7 @@
 etcli_example(greet SOURCES greet.cpp)
 etcli_example(files SOURCES files.cpp)
 etcli_example(derived SOURCES derived.cpp)
+etcli_example(notes SOURCES notes.cpp)
 
 # etcli_example_run(<test-name> <target> <expected-regex> [args...])
 #
@@ -38,3 +39,15 @@ etcli_example_run(files.choice files "error: unrecognized choice value 'date'; d
 etcli_example_run(derived.copy derived "would copy notes.txt -> backup/notes.txt \\(verbose=false\\)" --dry-run notes.txt backup/notes.txt)
 etcli_example_run(derived.help derived "--dry-run" --help)
 etcli_example_run(derived.missing derived "error: missing required argument <destination>" notes.txt)
+
+etcli_example_run(notes.add notes "added: buy milk #home #errand\n$" add "buy milk" --tag home -t errand)
+etcli_example_run(notes.add_verbose notes "added: buy milk \\(verbose\\)" -v add "buy milk")
+etcli_example_run(notes.remove notes "removed note 2" remove 2)
+etcli_example_run(notes.failure notes "error: no_such_note: no note has that number" remove 7)
+etcli_example_run(notes.parse_error notes "error: unrecognized option '--bogus'" --bogus)
+etcli_example_run(notes.invalid_value notes "error: invalid value for <number>" remove many)
+etcli_example_run(notes.version notes "notes 1\\.0\\.0" --version)
+etcli_example_run(notes.about notes "notes 1\\.0\\.0" about)
+etcli_example_run(notes.help notes "Usage: notes \\[OPTIONS\\] <command>" --help)
+etcli_example_run(notes.list notes "Usage: notes list \\[OPTIONS\\]" list)
+etcli_example_run(notes.deprecated notes "warning: '--legacy' is deprecated" --legacy remove 1)

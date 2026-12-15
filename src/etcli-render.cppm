@@ -128,7 +128,78 @@ private:
   bool            _truncated{};
 };
 
+/// @brief What a renderer writes into: anything that stores text and reports
+/// what it took.
+///
+/// `text_sink` is the one the library ships. The concept exists so that a
+/// caller who must not truncate (the runner writing an error line whose token
+/// can be as long as `argv` allows) can pass a sink that forwards what it
+/// receives instead of storing it; `render_parse_error` accepts any such sink.
+/// Help rendering stays on `text_sink`, whose size is known from the tree.
+export template <typename Sink>
+concept character_sink = requires(Sink& sink, std::string_view text, char character) {
+  { sink.write(text) } -> std::convertible_to<bool>;
+  { sink.write(character) } -> std::convertible_to<bool>;
+  { sink.result() } -> std::same_as<render_result>;
+};
+
+static_assert(character_sink<text_sink>);
+
+/// @brief How `render_help` draws a page.
+///
+/// A plain value, so a caller states what it wants with a designated
+/// initializer: `render_options{.color_ = true}`.
+export struct render_options {
+  /// @brief Wrap section headers in bold and command and option names in cyan
+  /// (SPEC-RENDER-10). Padding is computed from the uncoloured text, so with the
+  /// escape sequences removed the page is the plain one.
+  bool color_{false};
+
+  /// @brief Compare two option sets field by field.
+  /// @return True when every field is equal.
+  [[nodiscard]] constexpr auto operator==(render_options const&) const -> bool = default;
+};
+
 namespace detail {
+
+/// @brief The escape sequence that starts bold text.
+inline constexpr std::string_view ansi_bold = "\x1b[1m";
+/// @brief The escape sequence that starts cyan text.
+inline constexpr std::string_view ansi_cyan = "\x1b[36m";
+/// @brief The escape sequence that ends a styled run.
+inline constexpr std::string_view ansi_reset = "\x1b[0m";
+
+/// @brief Write a section header, bold when colour is on.
+/// @param sink The destination.
+/// @param color Whether to wrap the header in escape sequences.
+/// @param header The header text, colon included.
+constexpr auto write_header(text_sink& sink, bool color, std::string_view header) -> void {
+  if (color) {
+    sink.write(ansi_bold);
+  }
+  sink.write(header);
+  if (color) {
+    sink.write(ansi_reset);
+  }
+}
+
+/// @brief Start a cyan run when colour is on.
+/// @param sink The destination.
+/// @param color Whether colour is on.
+constexpr auto begin_name(text_sink& sink, bool color) -> void {
+  if (color) {
+    sink.write(ansi_cyan);
+  }
+}
+
+/// @brief End a cyan run when colour is on.
+/// @param sink The destination.
+/// @param color Whether colour is on.
+constexpr auto end_name(text_sink& sink, bool color) -> void {
+  if (color) {
+    sink.write(ansi_reset);
+  }
+}
 
 /// @brief The operand placeholder shown for a value-bearing argument.
 /// @param value The value category.
@@ -204,9 +275,13 @@ constexpr auto option_label_width(option_node<Caps> const& option) -> std::size_
 /// @tparam Caps Capacity profile of the declaration.
 /// @param option The option to render.
 /// @param sink The destination.
+/// @param color Whether the spellings are wrapped in cyan; the operand never is.
 template <capacities Caps>
-constexpr auto write_option_label(option_node<Caps> const& option, text_sink& sink) -> void {
+constexpr auto write_option_label(option_node<Caps> const& option, text_sink& sink, bool color = false) -> void {
+  // The names are the coloured part, the spellings a reader types, `-x, ` among
+  // them. The padding that stands in for a missing short form is not.
   if (option.short_name_ != no_short_name) {
+    begin_name(sink, color);
     sink.write('-');
     sink.write(option.short_name_);
     sink.write(", ");
@@ -214,6 +289,7 @@ constexpr auto write_option_label(option_node<Caps> const& option, text_sink& si
     // Four spaces so long-only options line up with the ones that have a short
     // form, instead of starting two characters to their left.
     sink.fill(' ', 4);
+    begin_name(sink, color);
   }
   sink.write(option.long_name_.view());
   // Alternate spellings the parser accepts. Omitting them from help means a
@@ -229,6 +305,7 @@ constexpr auto write_option_label(option_node<Caps> const& option, text_sink& si
     sink.write(", --no-");
     sink.write(option.long_name_.view().substr(2));
   }
+  end_name(sink, color);
   write_operand(option, sink);
 }
 
@@ -236,13 +313,16 @@ constexpr auto write_option_label(option_node<Caps> const& option, text_sink& si
 /// @tparam Caps Capacity profile of the declaration.
 /// @param command The command to render.
 /// @param sink The destination.
+/// @param color Whether the name and aliases are wrapped in cyan.
 template <capacities Caps>
-constexpr auto write_command_label(command_node<Caps> const& command, text_sink& sink) -> void {
+constexpr auto write_command_label(command_node<Caps> const& command, text_sink& sink, bool color = false) -> void {
+  begin_name(sink, color);
   sink.write(command.name_.view());
   for (std::size_t index = 0; index < command.aliases_.size(); ++index) {
     sink.write(", ");
     sink.write(command.aliases_.items_.at(index).view());
   }
+  end_name(sink, color);
 }
 
 /// @brief Measure the label column width a command would occupy.
@@ -463,6 +543,9 @@ constexpr auto render_usage(command_tree<Caps> const& tree, std::size_t command,
 /// @param tree The declaration tree.
 /// @param command Pre-order index of the command to describe.
 /// @param sink The destination.
+/// @param options How to draw the page; plain by default. With
+///        `render_options{.color_ = true}` section headers are bold and command and
+///        option names cyan, and the usage line stays plain (SPEC-RENDER-10).
 /// @return What was written, what was required, and whether it truncated.
 ///
 /// Sections are emitted only when they have content, so a bare command does
@@ -471,11 +554,13 @@ constexpr auto render_usage(command_tree<Caps> const& tree, std::size_t command,
 /// genuinely accepts them here, so omitting them would be a lie, but listing
 /// them as though they were declared on this command would be a different one.
 export template <capacities Caps>
-constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, text_sink& sink) -> render_result {
+constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, text_sink& sink, render_options options = {})
+    -> render_result {
   if (command >= tree.count_) {
     return sink.result();
   }
-  auto const& node = tree.nodes_.at(command);
+  auto const& node  = tree.nodes_.at(command);
+  auto const  color = options.color_;
 
   if (!node.summary_.empty()) {
     sink.write(node.summary_.view());
@@ -571,7 +656,9 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
   };
 
   if (node.positional_count_ > 0) {
-    sink.write("\nArguments:\n");
+    sink.write('\n');
+    detail::write_header(sink, color, "Arguments:");
+    sink.write('\n');
     for (std::size_t index = 0; index < node.positional_count_; ++index) {
       auto const& positional = node.positionals_.at(index);
       sink.write("  ");
@@ -584,14 +671,16 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
 
   if (std::ranges::any_of(std::views::iota(std::size_t{0}, node.option_count_),
                           [&node](std::size_t index) { return detail::shown(node.options_.at(index).visibility_); })) {
-    sink.write("\nOptions:\n");
+    sink.write('\n');
+    detail::write_header(sink, color, "Options:");
+    sink.write('\n');
     for (std::size_t index = 0; index < node.option_count_; ++index) {
       auto const& option = node.options_.at(index);
       if (!detail::shown(option.visibility_)) {
         continue;
       }
       sink.write("  ");
-      detail::write_option_label(option, sink);
+      detail::write_option_label(option, sink, color);
       write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_,
                    option.default_value_.view());
       sink.write('\n');
@@ -609,11 +698,13 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
         continue;
       }
       if (!wrote_global_heading) {
-        sink.write("\nGlobal options:\n");
+        sink.write('\n');
+        detail::write_header(sink, color, "Global options:");
+        sink.write('\n');
         wrote_global_heading = true;
       }
       sink.write("  ");
-      detail::write_option_label(option, sink);
+      detail::write_option_label(option, sink, color);
       write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_,
                    option.default_value_.view());
       sink.write('\n');
@@ -623,7 +714,9 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
   // Declared constraints are enforced by the library but invisible in the
   // declaration a reader sees, so help is the only place they can surface.
   if (node.constraint_count_ > 0) {
-    sink.write("\nConstraints:\n");
+    sink.write('\n');
+    detail::write_header(sink, color, "Constraints:");
+    sink.write('\n');
     for (std::size_t index = 0; index < node.constraint_count_; ++index) {
       auto const& group = node.constraints_.at(index);
       sink.write("  ");
@@ -647,11 +740,13 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       continue;
     }
     if (!wrote_commands_heading) {
-      sink.write("\nCommands:\n");
+      sink.write('\n');
+      detail::write_header(sink, color, "Commands:");
+      sink.write('\n');
       wrote_commands_heading = true;
     }
     sink.write("  ");
-    detail::write_command_label(child, sink);
+    detail::write_command_label(child, sink, color);
     write_padded(detail::command_label_width(child), child.summary_.view(), visibility::visible);
     sink.write('\n');
   }
@@ -701,7 +796,7 @@ export constexpr auto parse_error_text(parse_error_category category) -> std::st
 /// @tparam Caps Capacity profile of the declaration.
 /// @param tree The declaration tree the parse ran against.
 /// @param error The failure to describe.
-/// @param sink The destination.
+/// @param sink The destination: a `text_sink`, or any `character_sink`.
 /// @return What was written, what was required, and whether it truncated.
 ///
 /// Renders nothing at all for `parse_error_category::none`, so a caller can
@@ -711,8 +806,8 @@ export constexpr auto parse_error_text(parse_error_category category) -> std::st
 /// declaration when there is not — a missing required positional has no token
 /// to quote, and quoting the empty string there would be worse than saying
 /// which argument is absent.
-export template <capacities Caps>
-constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error const& error, text_sink& sink) -> render_result {
+export template <capacities Caps, character_sink Sink>
+constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error const& error, Sink& sink) -> render_result {
   if (error.category_ == parse_error_category::none) {
     return sink.result();
   }

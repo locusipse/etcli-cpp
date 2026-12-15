@@ -11,7 +11,9 @@ this page is copied from a file the test suite builds and runs.
   module dependencies.
 - C++26 with `import std;`.
 
-etcli is one C++ module, `etcli`. There are no headers to include.
+etcli is two C++ modules: the core, `etcli` (target `etcli::etcli`), and `etcli.run`
+(target `etcli::run`), which runs a program; this page uses the core.
+There are no headers to include.
 
 ## Add etcli to a project
 
@@ -27,7 +29,9 @@ CPMAddPackage(NAME etcli GITHUB_REPOSITORY locusipse/etcli-cpp GIT_TAG <commit-o
 Or install etcli and find it as a package. The installed package ships the
 module interface units, and your build compiles them. This is the setup the
 `consumer_check` test builds on every run
-([tests/consumer/CMakeLists.txt](../tests/consumer/CMakeLists.txt)):
+([tests/consumer/CMakeLists.txt](../tests/consumer/CMakeLists.txt)), which
+imports both modules and so links `etcli::run` as well; a program that uses
+only the core links `etcli::etcli` alone:
 
 ```cmake
 cmake_minimum_required(VERSION 4.5)
@@ -42,7 +46,7 @@ find_package(etcli REQUIRED)
 
 add_executable(etcli_consumer main.cpp)
 set_target_properties(etcli_consumer PROPERTIES CXX_STANDARD 26 CXX_MODULE_STD ON)
-target_link_libraries(etcli_consumer PRIVATE etcli::etcli)
+target_link_libraries(etcli_consumer PRIVATE etcli::etcli etcli::run)
 ```
 
 Either way, configure with the compiler flags that select LLVM's libc++.
@@ -158,8 +162,9 @@ fills in the declared defaults, so `--name` is `"world"` when it was not given:
 
 An option with the action `append` and a variadic positional are a
 `std::span` over storage you own, which is what the `result_storage` is for;
-`greet` has none. Handlers and dispatch are not there yet; see
-[parity.md](parity.md).
+`greet` has none. To have handlers called, help and errors written and an exit
+code returned for you, use the second module, `etcli.run`
+([running a program](guides/running-a-program.md)).
 
 ## Next
 
@@ -167,4 +172,6 @@ An option with the action `append` and a variadic positional are a
   inherited options and the rest of the option vocabulary.
 - [examples/derived.cpp](../examples/derived.cpp): a tree derived from a
   struct.
+- [examples/notes.cpp](../examples/notes.cpp): handlers, exit codes,
+  `--version`, colour and deprecation warnings through `etcli.run`.
 - [The guides](guides/README.md), one topic each.

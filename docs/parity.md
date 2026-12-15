@@ -46,7 +46,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap** |
 | Static and file/directory value completion | have | partial: declared (`completion`), nothing generates from it |
 | Dynamic value completion | `Completion.dynamic` | partial: a reserved provider name only |
-| Compile-time validation of the tree, with compile-fail tests | have | have (31 fixtures) |
+| Compile-time validation of the tree, with compile-fail tests | have | have (34 fixtures; the handler table is checked against the tree at compile time) |
 
 ### Parsing
 
@@ -68,10 +68,13 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 
 | Capability | etcli-zig | etcli-cpp |
 |---|---|---|
-| Handlers attached to commands, and dispatch | `run`, `dispatch` | **gap** |
-| A runner owning help, `--version`, `--about`, exit codes 0/2/1 | `cli.run` | **gap** |
-| Deprecation warnings when a deprecated command is used | runner | **gap** |
-| Coloured help with `NO_COLOR` and TTY detection | runner | **gap** |
+| Handlers attached to commands, and dispatch | `run`, `dispatch` | have (`etcli.run`: `handlers<tree>(on<"copy">(copy))`, `dispatch`; a handler takes its typed invocation, so there is no cast) |
+| A runner owning help, `--version`, `--about`, exit codes 0/2/1 | `cli.run` | have (`etcli::run`; the caller passes writers, `stdout_is_terminal_` and an environment lookup, and gets the code back) |
+| Deprecation warnings when a deprecated option is used | runner | have (`warning: '--name' is deprecated`, canonical name, in declaration order, before the handler) |
+| Deprecation warning for a deprecated command | runner | **gap**: no deprecated commands until step 4 |
+| Deprecation warning for a deprecated flag that came from the environment fallback | runner | **gap**: no fallback until step 4 |
+| Coloured help with `NO_COLOR` and TTY detection | runner | have (`render_options{.color_ = true}`; `color_mode`, `stdout_is_terminal_`, the lookup) |
+| What the runner does when a write fails | `cli.run` returns the error | unspecified: a failed write changes neither the run nor the exit code, and `run_options` has no field for it yet |
 
 ### Generated outputs
 
@@ -130,14 +133,22 @@ order follows what the first consumer needs.
    in help, and the usage line shows `[OPTIONS]` for inherited options. A
    derived option still has no description because `field_info` carries none
    (recorded, not fixed).
-3. **Run a program:** handlers, dispatch and a runner with etcli-zig's policy
-   (help and `--version` to stdout with 0, usage errors to stderr with 2,
-   handler errors with 1), deprecation warnings and coloured help.
+3. **Run a program** (done 2026-12-14; roadmap M2.6, change P-164): a second
+   module, `etcli.run`, with handlers declared by path beside the tree,
+   `dispatch`, and a runner with etcli-zig's policy (help and `--version` to
+   stdout with 0, usage errors to stderr with 2, handler errors with 1),
+   deprecation warnings for deprecated options and coloured help. The runner
+   reaches the process only through the caller's writers, terminal flag and
+   environment lookup, so the core keeps its guarantees. Two parts wait for
+   step 4 because they need what it adds: the warning for a deprecated command
+   and the warning for a deprecated flag set by the environment fallback. What
+   the runner should do when a writer fails is not specified yet; today it
+   changes nothing.
 4. **Declaration parity:** hidden and deprecated commands, `value_name`,
    custom validators, `duration` and `path` kinds,
    nearest-match suggestions for unknown commands and options, environment
-   fallback in the runner, `doc`
-   content for man pages.
+   fallback in the runner (with the deprecation warning for a flag it sets),
+   the warning for a deprecated command, `doc` content for man pages.
 5. **Generators:** completion scripts for bash, zsh and fish with static
    value completion; the `__complete` builtin; man pages; schema JSON;
    packaging artifacts. Their output should match etcli-zig's for the same

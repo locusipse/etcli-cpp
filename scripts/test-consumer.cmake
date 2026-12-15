@@ -64,12 +64,13 @@ run_step("install" "${CMAKE_COMMAND}" --install "${BUILD_DIR}" --prefix "${_pref
 # that the PACKAGE does not actually contain.
 file(GLOB _installed_units "${_prefix}/lib/etcli/modules/*.cppm")
 list(LENGTH _installed_units _installed_count)
-file(GLOB _source_units "${SOURCE_DIR}/src/*.cppm")
+# Both modules ship: the core's partitions in src/ and `etcli.run` in src/run/.
+file(GLOB _source_units "${SOURCE_DIR}/src/*.cppm" "${SOURCE_DIR}/src/run/*.cppm")
 list(LENGTH _source_units _source_count)
 if(NOT _installed_count EQUAL _source_count)
   message(FATAL_ERROR
     "consumer_check: the install shipped ${_installed_count} module interface "
-    "unit(s) but src/ declares ${_source_count}. The package is incomplete — "
+    "unit(s) but src/ and src/run/ declare ${_source_count}. The package is incomplete — "
     "check the FILE_SET CXX_MODULES install rule in cmake/install.cmake.")
 endif()
 
@@ -79,17 +80,23 @@ endif()
 # so an installed package broke when this checkout moved. CMake 4.5 records
 # them under ${_IMPORT_PREFIX} (docs/toolchain-parity.md). Fail if that ever
 # regresses: an installed package that depends on the source tree is broken.
-file(GLOB _module_props "${_prefix}/lib/cmake/etcli/modules/target-etcli-*.cmake")
-if(NOT _module_props)
-  message(FATAL_ERROR "consumer_check: no module property file under ${_prefix}/lib/cmake/etcli/modules/")
-endif()
-list(GET _module_props 0 _module_prop)
-file(READ "${_module_prop}" _module_prop_text)
-if(_module_prop_text MATCHES "${SOURCE_DIR}/src/")
+# One property file per exported target, named for its export name: `etcli`
+# and `run` (`etcli::etcli` and `etcli::run`).
+file(GLOB _module_props "${_prefix}/lib/cmake/etcli/modules/target-*.cmake")
+list(LENGTH _module_props _module_prop_count)
+if(NOT _module_prop_count EQUAL 2)
   message(FATAL_ERROR
-    "consumer_check: exported module paths point at the source tree "
-    "(${_module_prop}); the installed package is not relocatable.")
+    "consumer_check: expected a module property file for each of etcli::etcli and etcli::run "
+    "under ${_prefix}/lib/cmake/etcli/modules/, found ${_module_prop_count}.")
 endif()
+foreach(_module_prop IN LISTS _module_props)
+  file(READ "${_module_prop}" _module_prop_text)
+  if(_module_prop_text MATCHES "${SOURCE_DIR}/src/")
+    message(FATAL_ERROR
+      "consumer_check: exported module paths point at the source tree "
+      "(${_module_prop}); the installed package is not relocatable.")
+  endif()
+endforeach()
 
 run_step("configure" "${CMAKE_COMMAND}"
   -S "${_project}" -B "${_build}" -G Ninja
@@ -106,9 +113,9 @@ run_step("run" "${_build}/etcli_consumer")
 # The consumer prints a line proving it actually parsed, not merely linked.
 # Assert on it: a consumer that silently returned 0 without doing the work
 # would otherwise pass this gate.
-if(NOT _last_output MATCHES "installed package parses")
+if(NOT _last_output MATCHES "installed package parses" OR NOT _last_output MATCHES "etcli.run answered")
   message(FATAL_ERROR
-    "consumer_check: the consumer ran but did not report a successful parse.\n"
+    "consumer_check: the consumer ran but did not report a successful parse and run.\n"
     "--- output ---\n${_last_output}")
 endif()
 

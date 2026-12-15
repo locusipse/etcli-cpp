@@ -12,6 +12,11 @@
 # add a second library target per partition: partitions of one module must
 # be built into the same target, and splitting them produces duplicate BMI
 # ownership that Ninja's module dependency scan reports as a cycle.
+#
+# The one exception is a second MODULE, not a partition: `etcli.run` is a
+# separate named module with its own target, `etcli_run` (`etcli::run`), which
+# links `etcli::etcli` and imports `etcli` (etcli_run_library() below, ADR 0004).
+# Its partitions all belong to that target, by the same rule.
 
 # etcli_library([INTERFACE <*.cppm>...] [SOURCES <*.cpp>...])
 #
@@ -59,6 +64,51 @@ function(etcli_library)
   set_property(GLOBAL PROPERTY ETCLI_LIBRARY_TARGET etcli)
   set_property(GLOBAL PROPERTY ETCLI_INTERFACE_UNITS ${ARG_INTERFACE})
   set_property(GLOBAL PROPERTY ETCLI_IMPLEMENTATION_UNITS ${ARG_SOURCES})
+endfunction()
+
+# etcli_run_library(INTERFACE <*.cppm>...)
+#
+# Creates the `etcli_run` STATIC library and `etcli::run` alias: the second
+# module, `etcli.run`. It links `etcli::etcli` PUBLIC, so a consumer that links
+# `etcli::run` gets both. INTERFACE files are the primary interface and its
+# partitions, relative to the current source directory. They are recorded for
+# cmake/invariants.cmake (as paths under src/) and for the install rules.
+function(etcli_run_library)
+  set(options)
+  set(one_value_args)
+  set(multi_value_args INTERFACE)
+  cmake_parse_arguments(ARG "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
+
+  if(NOT ARG_INTERFACE)
+    message(FATAL_ERROR "etcli_run_library(): no INTERFACE units given.")
+  endif()
+
+  add_library(etcli_run STATIC)
+  add_library(etcli::run ALIAS etcli_run)
+
+  target_sources(etcli_run
+    PUBLIC
+      FILE_SET CXX_MODULES
+      BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+      FILES ${ARG_INTERFACE})
+  target_link_libraries(etcli_run PUBLIC etcli::etcli)
+
+  set_target_properties(etcli_run PROPERTIES
+    CXX_STANDARD 26
+    CXX_STANDARD_REQUIRED ON
+    CXX_MODULE_STD ON
+    EXPORT_NAME run)
+
+  etcli_apply_warnings(etcli_run)
+
+  set_property(GLOBAL PROPERTY ETCLI_RUN_LIBRARY_TARGET etcli_run)
+  # Paths relative to src/, like the core's, for the invariant walk.
+  file(RELATIVE_PATH _run_dir "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+  set(_run_units "")
+  foreach(_unit IN LISTS ARG_INTERFACE)
+    list(APPEND _run_units "${_run_dir}/${_unit}")
+  endforeach()
+  set_property(GLOBAL PROPERTY ETCLI_RUN_INTERFACE_UNITS ${_run_units})
 endfunction()
 
 # etcli_apply_warnings(<target>)
@@ -147,7 +197,7 @@ function(etcli_test name)
   # carve-out for `#embed`.
   target_compile_options(${_target} PRIVATE
     $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Wno-c2y-extensions>)
-  target_link_libraries(${_target} PRIVATE Catch2::Catch2WithMain etcli::etcli)
+  target_link_libraries(${_target} PRIVATE Catch2::Catch2WithMain etcli::etcli etcli::run)
 
   if(COMMAND catch_discover_tests)
     catch_discover_tests(${_target}
@@ -182,5 +232,5 @@ function(etcli_example name)
     CXX_STANDARD_REQUIRED ON
     CXX_MODULE_STD ON)
   etcli_apply_warnings(${name})
-  target_link_libraries(${name} PRIVATE etcli::etcli)
+  target_link_libraries(${name} PRIVATE etcli::etcli etcli::run)
 endfunction()

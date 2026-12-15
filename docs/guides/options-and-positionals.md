@@ -25,7 +25,7 @@ From [examples/greet.cpp](../../examples/greet.cpp):
 | `description_` | One line for help. |
 | `value_` | The value kind; see below. |
 | `action_` | What an occurrence does; see below. Left out, it is `set_true` for a `boolean` option and `set` for every other kind. |
-| `visibility_` | `visible` (default), `hidden` (parsed, left out of help) or `deprecated` (help marks it). |
+| `visibility_` | `visible` (default), `hidden` (parsed, left out of help) or `deprecated` (help marks it, and `etcli.run` warns on stderr before the handler: [deprecation warnings](running-a-program.md#deprecation-warnings)). |
 | `required_` | The parse fails when the option is missing. |
 | `negatable_` | Also accept `--no-<name>`; help shows it. |
 | `default_value_` | The value of the option when it is absent, as text; see below. |

@@ -219,8 +219,8 @@ auto main(int argc, char const* const* argv) -> int {
   }
 
   // [dispatch]
-  // There is no handler dispatch yet (docs/parity.md): the program switches on
-  // the index of the matched command. An alias selects the same index.
+  // The program switches on the index of the matched command; `etcli.run`
+  // does this with handlers. An alias selects the same index.
   auto const global = read_globals(state);
   switch (state.command_index()) {
   case copy_cmd:

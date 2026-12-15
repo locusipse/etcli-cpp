@@ -21,16 +21,20 @@ VERSION ...)` in `CMakeLists.txt` and `etcli::version()` in
 
 ## What is public API
 
-- Everything `import etcli;` exports: types, their data members, functions,
-  concepts and constants. Names in `etcli::detail` are not public.
+- Everything `import etcli;` and `import etcli.run;` export: types, their data
+  members, functions, concepts and constants. Names in `etcli::detail` are not
+  public.
 - The exact text of rendered help, usage and parse errors. Consumers and
   their tests compare it byte for byte.
 - `parse_error_category` values and what each one means.
 - The compile-time validation rules: a declaration that compiles today keeps
   compiling.
 - The default capacity profile (`default_capacities`).
-- The installed CMake package: `find_package(etcli)` and the target
-  `etcli::etcli`.
+- The installed CMake package: `find_package(etcli)` and the targets
+  `etcli::etcli` and `etcli::run`.
+- What `run` writes and returns: the exit codes, the `error:` and `warning:`
+  lines, the `--version` and `--about` built-ins, and the escape sequences of
+  coloured help.
 
 ## What counts as breaking
 

@@ -27,7 +27,8 @@ what is specific to this repository.
 | What is missing against etcli-zig, and the order it lands in | [docs/parity.md](docs/parity.md) |
 | What has been built, milestone by milestone, and what is still missing | [docs/roadmap.md](docs/roadmap.md) |
 | The compiler and CMake pin, how it was verified, the reflection probes, warning carve-outs | [docs/toolchain-parity.md](docs/toolchain-parity.md) |
-| The library: one `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
+| The core library: the `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
+| The second module, `etcli.run`: handlers, `dispatch`, `run` and the writers; it imports `etcli` and reaches the process only through its caller | [src/run/](src/run/), entry point [etcli-run.cppm](src/run/etcli-run.cppm), [the guide](docs/guides/running-a-program.md) |
 | Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target | [tests/](tests/) |
 | Target factories, configure-time invariants, install rules | [cmake/](cmake/) |
 | C++ style, layout and tests | [C++ standards](https://github.com/locusipse/project-standards/tree/main/cpp) |
@@ -87,7 +88,8 @@ before a `release` build on the shared Mac.
   then renders from the result, into both a generous and a deliberately tiny
   buffer, so the truncation path runs on every input. A new surface that reads
   untrusted input or does bounds arithmetic over caller storage should be
-  touched there in the same change.
+  touched there in the same change. `run` and `dispatch` are in it, into a
+  writer that fits and one that refuses.
 - **Declaration vocabulary that nothing enforces is a bug, not a TODO.** A
   field a caller can set that the parser reads and ignores is a silent wrong
   answer: the declaration says one thing and the runtime does another, with no
@@ -112,9 +114,16 @@ before a `release` build on the shared Mac.
   `static_assert` whole parses — the suite's `static_assert`s are only
   possible because nothing in that path escapes constant evaluation. Losing
   that is a real regression even when the runtime behavior is unchanged.
-- **One library target.** Module partitions all belong to the `etcli` target
-  (`cmake/module.cmake`); splitting them across targets produces duplicate
-  BMI ownership that Ninja reports as a dependency cycle.
+- **One library target per module.** The partitions of the core `etcli` module
+  all belong to the `etcli` target (`cmake/module.cmake`); splitting them
+  across targets produces duplicate BMI ownership that Ninja reports as a
+  dependency cycle. `etcli.run` is a separate named module, not a partition:
+  its partitions all belong to its own target, `etcli_run` (`etcli::run`,
+  `etcli_run_library()`), which links `etcli::etcli`. The core never imports
+  it, and `etcli.run` reaches the process only through what its caller passes:
+  writers, whether stdout is a terminal and an environment lookup. It calls no
+  `isatty` or `getenv`, owns no stream (the one exception is `stdio_writer`'s
+  `std::fwrite` and `std::fflush`) and never exits.
 - **Pinned tools.** Use `/opt/homebrew/opt/llvm/bin/clang-format` and
   `clang-tidy`, not whatever `PATH` finds. These are versioned dialects.
 
@@ -156,7 +165,9 @@ fails the gate.
   `describe<T>::fields`, not `fields_`).
 - Partition files are `etcli-<partition>.cppm` for partition
   `etcli:<partition>`. Only `etcli.cppm` re-exports; a consumer writes
-  `import etcli;` and never names a partition.
+  `import etcli;` and never names a partition. The same holds for `etcli.run`:
+  `src/run/etcli-run-<partition>.cppm` is the partition `etcli.run:<partition>`,
+  and only `etcli-run.cppm` re-exports.
 - Comments explain why, not what. The existing files are the reference for
   density: a decision that took thought gets a paragraph, a mechanical line
   gets nothing.
