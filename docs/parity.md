@@ -43,7 +43,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Custom value validators | `validator` | **gap** |
 | `value_name` placeholder in help and man pages | have | **gap** |
 | Environment fallback (`Flag.env`) | have, runner only | have (`environment_`; `run` and `with_environment`; `parse` and `dispatch` never read it) |
-| Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap** |
+| Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap**: lands with the man pages, in step 5 |
 | Static and file/directory value completion | have | partial: declared (`completion`), nothing generates from it |
 | Dynamic value completion | `Completion.dynamic` | partial: a reserved provider name only |
 | Compile-time validation of the tree, with compile-fail tests | have | have (38 fixtures; the handler table is checked against the tree at compile time) |
@@ -151,9 +151,10 @@ order follows what the first consumer needs.
    when a writer fails (`write_error_`), and an unconvertible value reported
    as `invalid_value`.
    *4b, still open:* `value_name`, custom validators, the `duration` and
-   `path` kinds, and `doc` content for man pages.
+   `path` kinds.
 5. **Generators:** completion scripts for bash, zsh and fish with static
-   value completion; the `__complete` builtin; man pages; schema JSON;
+   value completion; the `__complete` builtin; man pages, with the `doc`
+   content only they read (examples, exit statuses, see also); schema JSON;
    packaging artifacts. Their output should match etcli-zig's for the same
    tree wherever the formats allow, so one set of golden files can check both.
 6. **First consumers:** the first-party C++ command-line programs, which

@@ -23,11 +23,13 @@ exit-code policy. Commands can be hidden or deprecated, with deprecation text
 that help and the runner's warnings show; an option can fall back to an
 environment variable (`with_environment`, used by `run`); an unknown command or
 option gets a "did you mean" within edit distance 2; and the runner stops at the
-first failed write and returns `write_error_`. Green on debug, asan and release;
-lint clean.
+first failed write and returns `write_error_`. Green on debug and asan,
+with lint clean; the release preset has not been run since step 3, and waits for
+the owner's go-ahead.
 
-Not yet here: `value_name`, custom validators, the `duration` and `path` kinds
-and man-page content (parity step 4b), generators ([parity.md](parity.md)),
+Not yet here: `value_name`, custom validators and the `duration` and `path`
+kinds (parity step 4b), the generators, man-page content included
+([parity.md](parity.md) step 5),
 reflection itself, and integration into a real consumer. Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
 not everything a consumer needs.
