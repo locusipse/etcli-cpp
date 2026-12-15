@@ -218,15 +218,20 @@ constexpr auto value_placeholder(value_kind value) -> std::string_view {
     return "uint";
   case value_kind::floating:
     return "float";
+  case value_kind::duration:
+    return "duration";
   case value_kind::text:
     return "text";
+  case value_kind::path:
+    return "path";
   case value_kind::choice:
     return "choice";
   }
   return {};
 }
 
-/// @brief Render an option's operand, spelling out a choice set when declared.
+/// @brief Render an option's operand: its declared value name, else its choice
+///        set when declared, else its kind's placeholder.
 /// @tparam Caps Capacity profile of the declaration.
 /// @param option The option being rendered.
 /// @param sink The destination.
@@ -234,9 +239,15 @@ constexpr auto value_placeholder(value_kind value) -> std::string_view {
 /// A declared choice set is rendered as its candidates (`<json|text>`) rather
 /// than as the word "choice": the closed set is the single most useful thing
 /// help text can tell someone about that option, and it is already in the
-/// declaration.
+/// declaration. A declared `value_name_` replaces the placeholder (SPEC-OPT-14).
 template <capacities Caps>
 constexpr auto write_operand(option_node<Caps> const& option, text_sink& sink) -> void {
+  if (!option.value_name_.empty()) {
+    sink.write(" <");
+    sink.write(option.value_name_.view());
+    sink.write('>');
+    return;
+  }
   if (option.value_ == value_kind::boolean) {
     // A boolean flag takes no operand. A boolean option that says `set` takes one
     // (`--verbose true`), and help says so rather than suggest a flag.
@@ -852,6 +863,8 @@ export constexpr auto parse_error_text(parse_error_category category) -> std::st
     return "option takes no value";
   case parse_error_category::unknown_choice:
     return "unrecognized choice value";
+  case parse_error_category::rejected_value:
+    return "invalid value";
   case parse_error_category::missing_required_positional:
     return "missing required argument";
   case parse_error_category::too_many_positionals:
@@ -932,10 +945,18 @@ constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error co
     sink.write('=');
     sink.write(error.token_);
     sink.write('\'');
-  } else if (!error.token_.empty()) {
+  } else if (!error.token_.empty() || error.category_ == parse_error_category::rejected_value) {
+    // A rejected value is quoted even when it is empty (`--port=`): the line
+    // says which value, and nothing else in it does.
     sink.write(" '");
     sink.write(error.token_);
     sink.write('\'');
+  }
+
+  // A rejected value ends with the validator's own words, as it returned them.
+  if (error.category_ == parse_error_category::rejected_value && !error.message_.empty()) {
+    sink.write(": ");
+    sink.write(error.message_);
   }
 
   // The suggestion, when there is one: the declared candidate nearest an unknown

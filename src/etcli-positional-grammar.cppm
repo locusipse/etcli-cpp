@@ -102,6 +102,7 @@ export enum class positional_error_kind {
   missing_required, ///< A required positional slot received no value.
   too_many,         ///< More tokens remained than the declared positionals accept.
   unknown_choice,   ///< A choice positional's value is not one of its candidates.
+  rejected_value,   ///< The positional's validator rejected a value.
   capacity_exceeded ///< More occurrences appeared than the bound can hold.
 };
 
@@ -183,6 +184,13 @@ export struct positional_error {
    * of the positional @ref positional_index_ names.
    */
   std::size_t suggestion_index_{npos};
+  /**
+   * @brief What the validator said about a rejected value, or empty.
+   *
+   * Set only for `positional_error_kind::rejected_value`: the message the
+   * validator returned, which outlives the parse (SPEC-OPT-15).
+   */
+  std::string_view message_{};
 
   /**
    * @brief The error classification.
@@ -428,6 +436,17 @@ constexpr auto assign_positionals(std::size_t command_index, Source& source) -> 
                                            .suggestion_index_ = checked.suggestion_};
         }
       }
+      // The validator sees each token after the choice check, which has not
+      // failed when this runs (SPEC-PARSE-26); the first error is the one kept.
+      if (positional.validator_ != nullptr && !result.has_error()) {
+        if (auto const rejection = positional.validator_(value); rejection.has_value()) {
+          result.error_ = positional_error{.kind_             = positional_error_kind::rejected_value,
+                                           .positional_index_ = slot,
+                                           .token_index_      = token_index,
+                                           .token_            = value,
+                                           .message_          = *rejection};
+        }
+      }
       ++accepted;
     }
     if (accepted == 0 && positional.required_ && !result.has_error()) {
@@ -471,7 +490,8 @@ constexpr auto assign_positionals(std::size_t command_index, Source& source) -> 
  * last slot is filled are a @ref positional_error_kind::too_many error; a value of
  * a `choice` positional that is not a candidate is a
  * @ref positional_error_kind::unknown_choice error (with the nearest candidate as
- * a suggestion); and exceeding @p MaxOccurrences is a
+ * a suggestion); a value its validator rejects is a
+ * @ref positional_error_kind::rejected_value error; and exceeding @p MaxOccurrences is a
  * @ref positional_error_kind::capacity_exceeded error. Only the first error is
  * retained. This function matches no options, consults no `--` terminator
  * (already consumed upstream), formats nothing, and throws nothing.

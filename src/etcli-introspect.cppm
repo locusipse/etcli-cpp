@@ -53,9 +53,11 @@ export enum class field_role {
 /// the descriptions written today already agree with what will be derived
 /// tomorrow instead of merely resembling it.
 ///
-/// `choice` is deliberately unreachable here: a choice set is a declaration
-/// concern (a closed candidate list), not a property of the member's type, so
-/// it stays an explicit annotation rather than something guessed from an enum.
+/// `std::chrono::nanoseconds` maps to `duration`. `choice` and `path` are
+/// deliberately unreachable here: a choice set is a declaration concern (a
+/// closed candidate list), and a path is text that says what it names, neither
+/// a property of the member's type, so each stays an explicit annotation rather
+/// than something guessed from the type.
 export template <typename Field>
 [[nodiscard]] consteval auto value_kind_of() -> value_kind {
   using bare = std::remove_cvref_t<Field>;
@@ -63,6 +65,8 @@ export template <typename Field>
     return value_kind::boolean;
   } else if constexpr (std::same_as<bare, std::string_view>) {
     return value_kind::text;
+  } else if constexpr (std::same_as<bare, std::chrono::nanoseconds>) {
+    return value_kind::duration;
   } else if constexpr (std::floating_point<bare>) {
     return value_kind::floating;
   } else if constexpr (std::unsigned_integral<bare>) {

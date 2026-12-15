@@ -152,6 +152,7 @@ export enum class option_error_kind {
   missing_value,        ///< A value-taking option ended the input with no value.
   unexpected_value,     ///< A flag long option was given an attached `=value` other than `=true` or `=false` on `set_true`.
   unknown_choice,       ///< A choice option's value is not one of its candidates.
+  rejected_value,       ///< The option's validator rejected a value.
   capacity_exceeded     ///< More occurrences appeared than the bound can hold.
 };
 
@@ -306,6 +307,13 @@ export struct option_error {
    * option with a short name exists within edit distance 2 (SPEC-ERR-3).
    */
   char suggestion_short_{no_short_name};
+  /**
+   * @brief What the validator said about a rejected value, or empty.
+   *
+   * Set only for `option_error_kind::rejected_value`: the message the validator
+   * returned, which outlives the parse (SPEC-OPT-15).
+   */
+  std::string_view message_{};
 
   /**
    * @brief The error classification.
@@ -700,7 +708,9 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
 
   // Push a value an option takes. A choice option's value must be one of its
   // candidates, and that is decided here, as the value is read, so the error is
-  // met in token order with the other option errors.
+  // met in token order with the other option errors. The option's validator, when
+  // it has one, then sees the value, still before any conversion (SPEC-PARSE-26);
+  // a value either check refuses is not recorded.
   auto push_value = [&result, &push](option_match const& match, std::size_t token_index, std::size_t value_index,
                                      std::string_view value, std::string_view token, char short_name) -> bool {
     auto const& option = Tree.nodes_[match.command_index_].options_[match.option_index_];
@@ -714,6 +724,18 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
                                      .command_index_    = match.command_index_,
                                      .option_index_     = match.option_index_,
                                      .suggestion_index_ = checked.suggestion_};
+        return false;
+      }
+    }
+    if (option.validator_ != nullptr) {
+      if (auto const rejection = option.validator_(value); rejection.has_value()) {
+        result.error_ = option_error{.kind_          = option_error_kind::rejected_value,
+                                     .token_index_   = value_index,
+                                     .token_         = value,
+                                     .short_name_    = short_name,
+                                     .command_index_ = match.command_index_,
+                                     .option_index_  = match.option_index_,
+                                     .message_       = *rejection};
         return false;
       }
     }
