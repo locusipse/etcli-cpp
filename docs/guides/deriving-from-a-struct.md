@@ -56,6 +56,9 @@ default; the toolchain does not support reflection yet
 - Options and positionals are numbered separately, each in field order. In
   the example, `--verbose` is option 0 and `<source>` is positional 0.
 
+A member of type `std::chrono::nanoseconds` derives a `duration` option; the
+derived tree equals the hand-written one ([tests/derive.t.cpp](../../tests/derive.t.cpp)).
+
 `field_info` says, per field: `name_`, `index_`, `value_` (use
 `value_kind_of<T>()`), `role_` (`option` by default, or `positional`) and
 `required_`.
@@ -66,9 +69,10 @@ These are facts about the program rather than about a type, so you give them
 to `cmd_from` or use the value API:
 
 - The command's name, summary and subcommands are arguments of `cmd_from`.
-- `append` and `count` actions, choice sets, short names, aliases, hidden
-  options, deprecated commands and options with their `deprecation_` text,
-  `environment_` and constraint groups need the value API
+- `append` and `count` actions, choice sets, the `path` kind, short names,
+  aliases, hidden options, deprecated commands and options with their
+  `deprecation_` text, `environment_`, `value_name_`, validators and constraint
+  groups need the value API
   ([options and positionals](options-and-positionals.md)).
 - Derived options have no description, so help lists them without text:
 

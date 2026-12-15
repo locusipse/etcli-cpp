@@ -5,11 +5,12 @@
 > engine as first consumer. M2.5's inert vocabulary closed in step 2's first
 > pull request (change P-151), and the parse behaviour step 2 found closed in
 > its second. Step 3, running a program, closed in change P-164 (M2.6). Step 4a,
-> commands and environment, closed in change P-167 (M2.7); step 4b remains. M3
+> commands and environment, closed in change P-167 (M2.7), and step 4b, values and
+> validators, in change P-170 (M2.8); step 4, declaration parity, is done. M3
 > below is superseded (Planar's CLI is Zig).
 
 Current state: **the declaration, parse, result and run halves are in place, with
-parity step 4a.** The
+parity step 4, declaration parity.** The
 library declares command trees — by hand or derived from a plain struct —
 validates them at compile time, parses argv, enforces required options and
 constraint groups, converts option and positional values, applies option and
@@ -23,12 +24,13 @@ exit-code policy. Commands can be hidden or deprecated, with deprecation text
 that help and the runner's warnings show; an option can fall back to an
 environment variable (`with_environment`, used by `run`); an unknown command or
 option gets a "did you mean" within edit distance 2; and the runner stops at the
-first failed write and returns `write_error_`. Green on debug and asan,
+first failed write and returns `write_error_`. An option can name its value for
+help (`<FILE>`), carry a validator that the parse runs on each value, and read a
+`duration` into `std::chrono::nanoseconds` or a `path`. Green on debug and asan,
 with lint clean; the release preset has not been run since step 3, and waits for
 the owner's go-ahead.
 
-Not yet here: `value_name`, custom validators and the `duration` and `path`
-kinds (parity step 4b), the generators, man-page content included
+Not yet here: the generators, man-page content included
 ([parity.md](parity.md) step 5),
 reflection itself, and integration into a real consumer. Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
@@ -250,7 +252,35 @@ Parity step 4a, change P-167.
       suggestions and the new run paths; a `static_assert` runs a whole run with
       a constexpr environment lookup; the fuzz walk inserts environment values.
 
-Left open: step 4b (`value_name`, validators, the `duration` and `path` kinds).
+Left open when this milestone closed, and closed in M2.8: step 4b
+(`value_name`, validators, the `duration` and `path` kinds).
+
+## M2.8 — Values and validators (complete)
+
+Parity step 4b, change P-170.
+
+- [x] **A value name for help.** `option_node::value_name_`; help shows
+      `--output <FILE>` in place of the kind's placeholder. Parsing is
+      unchanged. `coherent_value_names` (SPEC-VAL-22), with fixtures
+      `declaration_value_name` and `declaration_value_name_action`.
+- [x] **Validators.** `etcli::validator`, a pointer to a constant function of a
+      value's text, on options and positionals; the parse calls it on each value
+      as it reads it, after the choice check and before conversion
+      (ADR 0008). A rejection is `parse_error_category::rejected_value` with
+      `message()`, and under `run` a usage error. A tree with validators is still
+      parsed whole in a `static_assert`. `coherent_validators` (SPEC-VAL-23) and
+      a default its validator rejects are compile errors, with fixtures
+      `declaration_validator_action` and `declaration_default_validator`.
+- [x] **`duration`.** `convert_duration` into `std::chrono::nanoseconds` with
+      etcli-zig's syntax; a default is checked at compile time; a struct member
+      of that type derives a `duration` option.
+- [x] **`path`.** `convert_path`; help shows `<path>`; an argument with no
+      declared completion carries `file_completion()`.
+- [x] **Coverage.** `tests/validators.t.cpp`; the allocation guard covers the
+      parse and `run` with validators; the fuzz walk has a validated option and
+      positional, a duration and a path, with ten new seeds; help asserted whole
+      in `render.t.cpp`; the derived duration option equals the hand-written one
+      in `derive.t.cpp`.
 
 ## M3 — Planar integration (superseded)
 

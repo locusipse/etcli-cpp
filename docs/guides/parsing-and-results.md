@@ -39,9 +39,10 @@ positionals ([commands and trees](commands-and-trees.md#selecting-a-command)).
 After `--`, every token is a positional. Then required options and constraint
 groups are checked. The first error wins, and errors in the syntax rank above
 a missing required option: an error met while reading options (including a
-`choice` option's value outside its candidates), then an unknown command, then a
-positional error (including a `choice` positional's value outside its
-candidates), then a missing required option, then a violated constraint group.
+`choice` option's value outside its candidates and an option value a validator
+rejects), then an unknown command, then a positional error (including a
+`choice` positional's value outside its candidates and a positional value a
+validator rejects), then a missing required option, then a violated constraint group.
 
 `--help` or `-h`, as a token of its own before `--`, ends the parse with a help
 outcome: `help_requested()` is true, `failed()` is false, and

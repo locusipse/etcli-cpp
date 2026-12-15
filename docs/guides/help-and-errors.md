@@ -59,6 +59,9 @@ fixed and checked character by character in
 subcommand with none of its own, whose parent declares some, still shows it.
 A negatable option lists its `--no-<name>` spelling after its aliases, and a
 boolean option that takes a separate value (`.action_ = set`) shows `<bool>`.
+A value shows its kind's placeholder (`<int>`, `<uint>`, `<float>`,
+`<duration>`, `<text>`, `<path>`, or the candidates of a choice) unless the
+option declares a `value_name_`, which replaces it: `--attach <FILE>`.
 
 The parse answers `--help` and `-h` itself, but does not print anything: it
 ends with a help outcome, `state.help_requested()`, and
@@ -118,7 +121,7 @@ files: error: unrecognized choice value 'date'; did you mean 'name'?
 
 The error itself is data. `parse_error` carries a `category()`
 (`unknown_long_option`, `unknown_command`, `missing_option_value`,
-`unknown_choice`, `missing_required_option`, `constraint_violated` and
+`unknown_choice`, `rejected_value`, `missing_required_option`, `constraint_violated` and
 others), the command, option or positional it concerns, and the offending
 token. An `unknown_choice` error also carries `suggestion_index()`: the index,
 among the candidates of the option or positional it names, of the one nearest
@@ -140,6 +143,20 @@ error: unrecognized command 'cpoy'; did you mean 'copy'?
 error: unrecognized option '--forse=1'; did you mean '--force'?
 error: unrecognized short option '-q'; did you mean '-f'?
 ```
+
+A value that a validator rejects is `rejected_value`, and the line ends with the
+validator's own words, after the token it refused (the token is quoted even when
+it is empty):
+
+```text
+error: invalid value '99999': must be at most 65535
+error: invalid value '5000': must be at most 999
+```
+
+`message()` on the error is that text. A value that does not convert
+is not a parse error; it appears when the typed result is built, and `run`
+reports it as `error: invalid value for '--remind'`
+([running a program](running-a-program.md)).
 
 A program can render its own messages from the error;
 `parse_error_text(category)` gives the standard wording.
