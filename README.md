@@ -151,7 +151,8 @@ target_link_libraries(app PRIVATE etcli::etcli etcli::run)
 
 `etcli::run` links `etcli::etcli`, and the package installs both. The runner
 writes only through the writers you pass it, learns whether stdout is a
-terminal and what `NO_COLOR` holds from you, and never exits; see
+terminal, what `NO_COLOR` holds and what the variables behind the environment
+fallback hold from you, and never exits; see
 [running a program](docs/guides/running-a-program.md) and
 [examples/notes.cpp](examples/notes.cpp). A program that renders its own
 output links `etcli::etcli` alone and keeps a library with no I/O.

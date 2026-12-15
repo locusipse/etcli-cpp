@@ -139,9 +139,9 @@ order follows what the first consumer needs.
    stdout with 0, usage errors to stderr with 2, handler errors with 1),
    deprecation warnings for deprecated options and coloured help. The runner
    reaches the process only through the caller's writers, terminal flag and
-   environment lookup, so the core keeps its guarantees. Two parts wait for
-   step 4a because they needed what it adds: the warning for a deprecated command
-   and the warning for a deprecated flag set by the environment fallback.
+   environment lookup, so the core keeps its guarantees. Two parts needed what
+   step 4a adds, and it landed both: the warning for a deprecated command and the
+   warning for a deprecated flag set by the environment fallback.
 4. **Declaration parity**, in two pull requests.
    *4a, commands and environment* (done 2026-12-15, change P-167): hidden and
    deprecated commands with deprecation text on commands and options,

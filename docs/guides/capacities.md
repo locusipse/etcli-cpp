@@ -8,7 +8,7 @@ CLI raises it.
 
 | Field | Default | Bounds |
 |---|---|---|
-| `max_text_` | 32 | bytes in any name, summary or description |
+| `max_text_` | 32 | bytes in any name, summary or description, in a deprecation's `replacement_` and `message_`, and in an `environment_` variable name |
 | `max_aliases_` | 4 | aliases on one command or option |
 | `max_candidates_` | 8 | completion candidates or choices on one argument |
 | `max_options_` | 8 | options declared on one command |
