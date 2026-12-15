@@ -10,6 +10,49 @@ the first tag will be `v0.1.0`.
 
 ### Added
 
+- Commands and environment (change P-167, parity step 4a).
+  - `command_node` and `command_spec` gain `visibility_` and `deprecation_`
+    (after `aliases_`, before `options_`). A hidden command is left out of its
+    parent's `Commands:` list and of ` <command>` in usage when every child is
+    hidden, and is still selected by name and alias, with its own help. A
+    deprecated command is listed with `(deprecated[; use X][; message])`.
+  - `deprecation<Caps>`, the two strings `replacement_` and `message_`, and
+    `option_node::deprecation_`; help marks a deprecated option the same way.
+  - `option_node::environment_` and help's `(env: NAME)`, after the description,
+    `(required)`, the deprecation and `(default: ...)`.
+  - Validation: `coherent_visibility` (SPEC-VAL-6) also rejects deprecation text
+    on a declaration that is not deprecated and a root that is not visible;
+    `coherent_environment` (SPEC-VAL-21) rejects a variable name outside
+    `[A-Za-z_][A-Za-z0-9_]*` and an environment on a `count` or `set_false`
+    option. Four compile-fail fixtures: `declaration_environment_name`,
+    `declaration_environment_action`, `declaration_deprecation_text`,
+    `declaration_root_visibility`.
+  - `parse_error::suggestion()`, a `std::string_view`, and
+    `; did you mean '<x>'?` on `render_parse_error` for an unknown command, long
+    option (also with `=value`) and short option: the nearest visible name or
+    alias within edit distance 2, the first declared on a tie, never a hidden
+    one. It allocates nothing. The staged `unknown_command_error` carries no
+    suggestion yet.
+  - `etcli.run`: `with_environment(tree, arguments, lookup, storage)` inserts
+    `--name value` after the last command word, for each option with
+    `environment_` that the arguments leave out, into
+    `environment_storage<Tree, MaxArguments>` and returns
+    `std::expected<borrowed_arguments, parse_error>`; storage too small is
+    `capacity_exceeded`. `environment_argument_capacity<Tree>` is the size `run`
+    uses. `run` fills the environment before the parse when the lookup is set;
+    `parse` and `dispatch` never read it. The arguments win under every
+    spelling; `set_true` takes `true` or `false` only; `append` receives one
+    item; a partner in a mutual-exclusion or exactly-one group already named
+    stops the fill; a root with subcommands and no command word gets nothing.
+  - `run` warns for a deprecated selected command, before the option warnings
+    (no warning for a deprecated ancestor), and a deprecated option filled from
+    the environment warns as if typed. Warnings carry `; use <replacement>` and
+    `; <message>`.
+  - `exit_codes::write_error_` (default 1): `run` stops at the first failed
+    write or flush, writes nothing more, calls no handler after it and returns
+    it. `dispatch_result::write_failed()` reports the same.
+  - The src partitions `etcli:argument_scan` and `etcli.run:environment`.
+
 - `etcli.run`, a second module (`import etcli.run;`, CMake target `etcli::run`,
   change P-164), which runs a program. It imports `etcli` and is installed and
   exported with it. The core module still never runs a handler, reads the
@@ -39,12 +82,10 @@ the first tag will be `v0.1.0`.
     `environment_lookup` and `failure_hook`, non-owning references too
     (`callable_ref`).
   - When `run` builds a command's typed result, a value that does not convert
-    is reported as `error: invalid value for '--name'` (or `<name>` for a
-    positional) with the parse error code. What it should do is not specified
-    yet.
+    is reported as `error: invalid value for '--name'` (or `'name'` for a
+    positional) with the parse error code.
   - `run` and `dispatch` allocate nothing and are `constexpr`, so a whole run
-    over array writers is checked in a `static_assert`. A failed write changes
-    neither the run nor the exit code; what it should do is not specified yet.
+    over array writers is checked in a `static_assert`.
 - `render_help` takes a `render_options` argument. `{.color_ = true}` makes
   section headers bold and command and option names cyan, with the plain page's
   padding; the default is the plain page, unchanged. `character_sink`, a
@@ -91,6 +132,17 @@ the first tag will be `v0.1.0`.
 
 ### Changed
 
+- **Compatibility** (change P-167): `command_node`, `command_spec`,
+  `option_node`, `option_error` and `parse_error` gain fields, `exit_codes` gains
+  `write_error_`, and `dispatch_result` gains `write_failed_`. An aggregate
+  initialised positionally needs the new fields in declaration order; designated
+  initialisers are unaffected.
+- **Compatibility** (change P-167): a failed write or flush now makes `run`
+  return `write_error_` where it used to change nothing.
+- **Compatibility** (change P-167): the invalid-value line for a positional is
+  `error: invalid value for 'number'` where it was `<number>`.
+- **Compatibility** (change P-167): an unknown command, long option or short
+  option may end its error line with `; did you mean '<x>'?`.
 - **Compatibility:** the installed package exports a second target,
   `etcli::run`, and installs `etcli.run`'s module interface units beside the
   core's. `find_package(etcli)` is otherwise unchanged. `render_parse_error` is

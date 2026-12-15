@@ -9,7 +9,7 @@ One topic per guide. Start with the [quickstart](../quickstart.md).
 | [Deriving from a struct](deriving-from-a-struct.md) | `cmd_from`, the `describe` seam, naming rules, what cannot be derived |
 | [Parsing and results](parsing-and-results.md) | `parse` and how it reads a line (`--help` and `-h` included), reading options and positionals, converting values, building the typed result with `result_from`, dispatching on the matched command |
 | [Help and errors](help-and-errors.md) | Rendering help, usage and parse errors into caller-owned buffers; measuring first; coloured help |
-| [Running a program](running-a-program.md) | `import etcli.run;`: handlers, `dispatch` and `run`, writers, exit codes, `--version`, colour, deprecation warnings, testing a whole run |
+| [Running a program](running-a-program.md) | `import etcli.run;`: handlers, `dispatch` and `run`, writers, exit codes, `--version`, colour, deprecation warnings, the environment fallback, failed writes, testing a whole run |
 | [Capacities](capacities.md) | The fixed bounds of a tree, raising them, and what happens when a declaration exceeds them |
 | [Testing a CLI](testing-a-cli.md) | Checking a tree and whole parses at compile time; running a program in ctest |
 

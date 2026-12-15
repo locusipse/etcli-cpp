@@ -4,7 +4,8 @@
 > ahead is ordered in [parity.md](parity.md): parity with etcli-zig, then the
 > engine as first consumer. M2.5's inert vocabulary closed in step 2's first
 > pull request (change P-151), and the parse behaviour step 2 found closed in
-> its second. Step 3, running a program, closed in change P-164 (M2.6). M3
+> its second. Step 3, running a program, closed in change P-164 (M2.6). Step 4a,
+> commands and environment, closed in change P-167 (M2.7); step 4b remains. M3
 > below is superseded (Planar's CLI is Zig).
 
 Current state: **the declaration, parse, result and run halves are in place.** The
@@ -212,8 +213,36 @@ the process only through its caller.
       tree. The fuzz walk runs both over hostile tokens into a roomy writer and
       one that refuses.
 
-Left open: what `run` should do when a writer returns `false`. The spec leaves
-it out, so a failed write changes neither the run nor its exit code.
+Left open when this milestone closed, and closed in M2.7: what `run` should do
+when a writer returns `false`.
+
+## M2.7 — Commands and environment (complete)
+
+Parity step 4a, change P-167.
+
+- [x] **Hidden and deprecated commands.** `command_node::visibility_` and
+      `deprecation_`; hidden commands are left out of `Commands:` and of
+      ` <command>` in usage when every child is hidden, and stay selectable.
+      Options gain `deprecation_` too; help shows
+      `(deprecated[; use X][; message])`.
+- [x] **The environment fallback.** `option_node::environment_`,
+      `with_environment` into caller storage (`environment_storage`), used by
+      `run`; `parse` and `dispatch` never read the environment. Storage too
+      small is `capacity_exceeded`. Help shows `(env: NAME)`.
+- [x] **Suggestions.** `; did you mean '<x>'?` within edit distance 2 for an
+      unknown command, long option and short option, through
+      `parse_error::suggestion()`; hidden names are never suggested.
+- [x] **Validation.** `coherent_visibility` widened, `coherent_environment`
+      (SPEC-VAL-21) added, with four compile-fail fixtures.
+- [x] **The runner's policy.** `exit_codes::write_error_`; the run stops at the
+      first failed write; the warning for a deprecated command, then the
+      options'; an unconvertible value is `invalid_value`.
+- [x] **Coverage.** `tests/command_lifecycle.t.cpp`, `environment.t.cpp` and
+      `run_policy.t.cpp`; the allocation guard covers `with_environment`,
+      suggestions and the new run paths; a `static_assert` runs a whole run with
+      a constexpr environment lookup; the fuzz walk inserts environment values.
+
+Left open: step 4b (`value_name`, validators, the `duration` and `path` kinds).
 
 ## M3 — Planar integration (superseded)
 

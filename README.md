@@ -15,9 +15,12 @@ boolean option is a flag, `--help` and `-h` end the parse with a help outcome,
 and a choice outside its candidates fails with the nearest candidate as a
 suggestion. A second module, `etcli.run`, attaches handlers to commands and runs
 a program: it writes help, errors and deprecation warnings through the
-writers you give it, colours help for a terminal and returns the exit code.
-Hidden and deprecated commands, the environment fallback, completion scripts,
-man pages and schemas are still missing.
+writers you give it, colours help for a terminal and returns the exit code (also when
+a write fails).
+Commands can be hidden or deprecated, an option can fall back to an environment
+variable, and an unknown command or option gets a "did you mean" within edit
+distance 2. Completion scripts, man pages and schemas are still missing, as are
+`value_name`, validators and the `duration` and `path` kinds.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.
