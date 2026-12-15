@@ -27,7 +27,8 @@ the first tag will be `v0.1.0`.
     accepts; a message rejects. A validator is a constant function of the text
     (ADR 0008): the tree stays a constant and a template argument, a whole parse
     with validators still runs in a `static_assert`, and the parse allocates
-    nothing around it. A captureless lambda converts to the pointer and can be
+    nothing around it. A function that is not constant is outside the contract
+    and fails to compile where constant evaluation reaches it. A captureless lambda converts to the pointer and can be
     written in the tree; so can the name of a `constexpr` function.
   - `parse_error_category::rejected_value`, phrase `invalid value`, with
     `parse_error::message()`, `option_error_kind::rejected_value` and

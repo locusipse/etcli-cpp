@@ -146,9 +146,9 @@ tree a constant that is a template argument, keeps the parse constant-evaluable
 (a tree with validators is still parsed whole in a `static_assert`) and lets a
 bad default fail to compile. A check that needs the file system or the network
 belongs in the handler. The function pointer type cannot say `constexpr`, so
-nothing stops you from passing a function that is not; a tree that uses one
-cannot be evaluated at compile time, and its declared defaults and
-`static_assert`ed parses fail to compile. A captureless lambda converts to the
+nothing stops you from passing a function that is not; such a function is
+outside the contract, and it fails to compile where constant evaluation reaches
+it (a declared default it must check, a `static_assert`ed parse). A captureless lambda converts to the
 pointer and can be written where the validator is declared, and the tree that
 holds it is still a template argument. From
 [tests/validators.t.cpp](../../tests/validators.t.cpp):

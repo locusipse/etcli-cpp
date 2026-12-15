@@ -329,13 +329,14 @@ consumer needs on day one:
 
 - [ ] **How is etcli vendored?** planar's vendoring rule requires a pinned
       release archive (`URL` + `URL_HASH SHA256`), never a git checkout or a
-      path dependency. etcli is a **private** repository, so CPM cannot fetch a
-      release archive from it without credentials, and planar's build is
-      supposed to work offline from a committed `vendor/` tree. The options are
-      to make etcli public (deferred to M5 by explicit decision), to vendor the
-      source tree by hand as a documented exception, or to defer integration
-      until etcli goes public. This needs an operator decision before any
-      planar edit.
+      path dependency, and its build is supposed to work offline from a
+      committed `vendor/` tree. When this item was written etcli was a private
+      repository, so CPM could not fetch a release archive without
+      credentials, and the options were to make etcli public, to vendor the
+      source tree by hand as a documented exception, or to defer integration.
+      The repository is public now (MIT), and [release.md](release.md) says
+      consumers pin a release archive and its SHA-256 (M5, below). No version
+      has been tagged yet, so there is no archive to pin.
 
 ### Then
 

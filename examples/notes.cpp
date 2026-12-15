@@ -3,8 +3,10 @@
 // Shows what `etcli.run` adds to the parser: handlers attached to commands by
 // path, the exit-code policy, `--version`, deprecation warnings for an option and
 // a command, a hidden command, an option filled from the environment, a "did you
-// mean" for a mistyped command, help coloured for a terminal, and a failure a
-// handler reports. `main` is the whole of the
+// mean" for a mistyped command, help coloured for a terminal, a failure a
+// handler reports, and values: a `duration` option (`--remind`), a `path` option
+// whose help names its value (`--attach <FILE>`) and a validator that bounds a
+// note's number. `main` is the whole of the
 // process-facing code: it names the streams, says whether stdout is a terminal
 // and how to read the environment, and returns the code `run` gives it.
 //
@@ -69,7 +71,9 @@ constexpr auto tree = etcli::cmd({
                             .action_      = etcli::option_action::append,
                             .environment_ = "NOTES_TAG"}),
                 // A duration is `500ms`, `10m`, `1h` or seconds, and arrives as
-                // `std::chrono::nanoseconds`; a path is text that help names `<FILE>`.
+                // `std::chrono::nanoseconds`. A path is text that completes file
+                // names and that help shows as `<path>`; `.value_name_ = "FILE"`
+                // is what makes help call it `<FILE>` instead.
                 etcli::opt({.long_name_ = "--remind", .description_ = "Remind me after", .value_ = etcli::value_kind::duration}),
                 etcli::opt({.long_name_   = "--attach",
                             .description_ = "Attach a file",

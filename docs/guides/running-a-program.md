@@ -35,13 +35,22 @@ ancestor's, here the root's, which holds the options the command inherits;
 // `result<0>()` the root's, the options `add` inherits.
 auto add_note(etcli::invocation<tree, add_command> const& call) -> etcli::handler_result {
   auto const tags    = std::get<0>(call.result());
-  auto const text    = std::get<1>(call.result());
+  auto const remind  = std::get<1>(call.result());
+  auto const attach  = std::get<2>(call.result());
+  auto const text    = std::get<3>(call.result());
   auto const verbose = std::get<0>(call.result<root_command>());
   std::print("added: {}", text);
   for (auto const tag : tags) {
     std::print(" #{}", tag);
   }
   std::println("{}", verbose > 0 ? " (verbose)" : "");
+  // A duration is a `std::chrono::nanoseconds`, so it converts with no ceremony.
+  if (remind > std::chrono::nanoseconds::zero()) {
+    std::println("  remind in {}s", std::chrono::duration_cast<std::chrono::seconds>(remind).count());
+  }
+  if (!attach.empty()) {
+    std::println("  attached {}", attach);
+  }
   return {};
 }
 ```

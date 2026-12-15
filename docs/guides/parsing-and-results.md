@@ -137,7 +137,9 @@ does.
 | a `signed_integer` option or positional | `std::int64_t` |
 | an `unsigned_integer` option or positional | `std::uint64_t` |
 | a `floating` option or positional | `double` |
+| a `duration` option or positional | `std::chrono::nanoseconds` |
 | a `text` option or positional | `std::string_view`, borrowed from argv |
+| a `path` option or positional | `std::string_view`, borrowed from argv |
 | a `choice` option or positional | `etcli::choice_value` |
 | a `count` option | `std::uint64_t` |
 | an `append` option, or a variadic positional | `std::span` of the type above, over your storage |
@@ -201,8 +203,9 @@ the spelling:
 ```
 
 The single-value converters (`convert_boolean`, `convert_signed_integer`,
-`convert_unsigned_integer`, `convert_floating`, `convert_choice`) are
-exported too, for values you read yourself.
+`convert_unsigned_integer`, `convert_floating`, `convert_duration`,
+`convert_text`, `convert_path`, `convert_choice`) are exported too, for values
+you read yourself.
 
 ## Handlers and dispatch
 
