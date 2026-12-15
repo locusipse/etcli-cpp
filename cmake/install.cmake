@@ -34,10 +34,11 @@ include(CMakePackageConfigHelpers)
 get_property(_etcli_target GLOBAL PROPERTY ETCLI_LIBRARY_TARGET)
 
 get_property(_etcli_run_target GLOBAL PROPERTY ETCLI_RUN_LIBRARY_TARGET)
+get_property(_etcli_generate_target GLOBAL PROPERTY ETCLI_GENERATE_LIBRARY_TARGET)
 
-# Both modules ship in one package and one export set, so `find_package(etcli)`
-# gives `etcli::etcli` and `etcli::run`.
-install(TARGETS ${_etcli_target} ${_etcli_run_target}
+# The three modules ship in one package and one export set, so `find_package(etcli)`
+# gives `etcli::etcli`, `etcli::run` and `etcli::generate`.
+install(TARGETS ${_etcli_target} ${_etcli_run_target} ${_etcli_generate_target}
   EXPORT etcliTargets
   ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
   FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_LIBDIR}/etcli/modules")

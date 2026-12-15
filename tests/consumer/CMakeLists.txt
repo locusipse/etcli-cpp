@@ -19,4 +19,4 @@ find_package(etcli REQUIRED)
 
 add_executable(etcli_consumer main.cpp)
 set_target_properties(etcli_consumer PROPERTIES CXX_STANDARD 26 CXX_MODULE_STD ON)
-target_link_libraries(etcli_consumer PRIVATE etcli::etcli etcli::run)
+target_link_libraries(etcli_consumer PRIVATE etcli::etcli etcli::run etcli::generate)

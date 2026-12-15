@@ -16,6 +16,7 @@
 import std;
 import etcli;
 import etcli.run;
+import etcli.generate;
 
 // --- a caller's command struct --------------------------------------------
 struct tool_options {
@@ -113,5 +114,22 @@ auto main() -> int {
     return 1;
   }
   std::println("etcli.run answered: exit code {}, handler called {} time", code, calls);
+
+  // The third module: write a completion script and the schema of the same tree
+  // into sinks, as constants and into caller storage, and check they agree.
+  constexpr auto         script = etcli::completion_script<etcli::shell::bash, tree>();
+  std::array<char, 8192> storage{};
+  etcli::text_sink       script_sink{storage};
+  auto const             written = etcli::completion_script<etcli::shell::bash>(tree, script_sink);
+  if (written.truncated_ || script_sink.view() != script.view() || script.view().empty()) {
+    std::println("consumer: the completion script does not match its constant");
+    return 1;
+  }
+  constexpr auto schema = etcli::schema_json<tree>();
+  if (!schema.view().starts_with("{\"schemaVersion\":1,")) {
+    std::println("consumer: the schema does not start as it must");
+    return 1;
+  }
+  std::println("etcli.generate wrote: {} bytes of bash completion, {} bytes of schema", script.size(), schema.size());
   return 0;
 }

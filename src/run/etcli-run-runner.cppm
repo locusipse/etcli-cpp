@@ -24,6 +24,7 @@ export module etcli.run:runner;
 import etcli;
 import :writer;
 import :handlers;
+import :providers;
 import :environment;
 import :dispatch;
 import std;
@@ -76,6 +77,8 @@ export struct run_options {
   color_mode color_{color_mode::automatic};
   /// @brief Whether stdout is a terminal; read only for `color_mode::automatic`.
   bool stdout_is_terminal_{false};
+  /// @brief The program's dynamic completion providers, from `providers<tree>(...)`; empty means `__complete` completes nothing.
+  provider_ref providers_{};
 };
 
 namespace detail {
@@ -158,7 +161,11 @@ constexpr auto answer_builtin(borrowed_arguments const& arguments, run_options c
 
 /// @brief Run a program: parse, warn, call the handler, report, and return the exit code.
 ///
-/// In order (SPEC-RUN-1 to -12): a sole `--version` or `--about` (or the word
+/// In order (SPEC-RUN-1 to -13): a request the generated scripts make, the
+/// arguments `__complete <--option> <prefix>`, is answered first by `complete`
+/// through `providers_`, to stdout, with the exit code `success_` or, when a write
+/// failed, `write_error_`; it is never parsed, so no handler runs and no
+/// environment is read (SPEC-RUN-13). Then a sole `--version` or `--about` (or the word
 /// `version` or `about` when the root declares no command of that name) is
 /// answered when its text is set. Otherwise, with `environment_` set, the options
 /// the arguments leave out are filled from the environment, and the arguments are
@@ -191,7 +198,10 @@ export template <capacities Caps, auto Tree, typename... Entries>
                                  borrowed_arguments const& arguments, run_options const& options) -> int {
   static_assert(std::same_as<command_tree<Caps>, std::remove_cvref_t<decltype(Tree)>>,
                 "etcli run: the tree and the handler table were declared with different capacity profiles");
-  static_cast<void>(tree);
+  if (!arguments.empty() && arguments[0] == "__complete") {
+    return complete(tree, options.providers_, arguments.subview(1), options.stdout_) ? options.exit_codes_.success_
+                                                                                     : options.exit_codes_.write_error_;
+  }
   if (auto const answered = detail::answer_builtin<Tree>(arguments, options)) {
     return *answered;
   }
