@@ -13,10 +13,9 @@
 ///
 /// The words a script embeds are the declared candidates, written as they are, so
 /// a candidate with a shell metacharacter or a space would change the script's
-/// meaning (`compgen -W` expands its word list a second time). etcli-zig refuses
-/// such a candidate when the tree is validated; here the tree is already declared
-/// and `shell_safe_candidates` says whether it can be written. A generator given
-/// an unsafe tree writes nothing.
+/// meaning (`compgen -W` expands its word list a second time). `etcli::valid`
+/// refuses such a candidate when the tree is validated, as etcli-zig does
+/// (SPEC-SHELL-11), so a generator never meets one.
 
 export module etcli.generate:completion;
 
@@ -27,35 +26,6 @@ import std;
 namespace etcli {
 
 namespace detail {
-
-/// @brief Whether a character is allowed in a candidate a script embeds.
-/// @param character The character.
-/// @return True for ASCII letters and digits and for `- _ . / @ % + , =`.
-constexpr auto is_safe_candidate_character(char character) -> bool {
-  return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
-         (character >= '0' && character <= '9') || character == '-' || character == '_' || character == '.' || character == '/' ||
-         character == '@' || character == '%' || character == '+' || character == ',' || character == '=';
-}
-
-/// @brief Whether every candidate of a completion is safe to embed.
-/// @tparam Caps Capacity profile of the completion.
-/// @param metadata The completion.
-/// @return True when each candidate is non-empty and uses only safe characters.
-template <capacities Caps>
-constexpr auto candidates_safe(completion<Caps> const& metadata) -> bool {
-  for (std::size_t index = 0; index < metadata.candidates_.size(); ++index) {
-    auto const text = metadata.candidates_[index].view();
-    if (text.empty()) {
-      return false;
-    }
-    for (char const character : text) {
-      if (!is_safe_candidate_character(character)) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
 
 /// @brief Write text escaped for a zsh double-quoted word.
 /// @param sink The destination.
@@ -694,34 +664,6 @@ constexpr auto write_fish_script(command_tree<Caps> const& tree, text_sink& sink
 
 } // namespace detail
 
-/// @brief Whether every candidate of a tree can be written into a completion script.
-///
-/// A script embeds each static candidate and each choice as it is declared; one
-/// with a space, a quote, a `$` or another metacharacter would change what the
-/// script means. A candidate is safe when it is not empty and uses only ASCII
-/// letters and digits and `- _ . / @ % + , =`, as etcli-zig requires.
-///
-/// @tparam Caps Capacity profile of the tree.
-/// @param tree The declaration tree.
-/// @return True when `completion_script` can write the tree.
-export template <capacities Caps>
-[[nodiscard]] constexpr auto shell_safe_candidates(command_tree<Caps> const& tree) -> bool {
-  for (std::size_t command = 0; command < tree.count_; ++command) {
-    auto const& node = tree.nodes_.at(command);
-    for (std::size_t index = 0; index < node.option_count_; ++index) {
-      if (!detail::candidates_safe(node.options_.at(index).completion_)) {
-        return false;
-      }
-    }
-    for (std::size_t index = 0; index < node.positional_count_; ++index) {
-      if (!detail::candidates_safe(node.positionals_.at(index).completion_)) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
 /// @brief Write the completion script of a tree for one shell (SPEC-SHELL-1).
 ///
 /// The script lists commands, options with their short forms and `--help`/`-h`,
@@ -732,9 +674,9 @@ export template <capacities Caps>
 /// `include_hidden_` is set, deprecated ones when `include_deprecated_` is not.
 /// Aliases of commands are not offered (SPEC-SHELL-10).
 ///
-/// A tree with a candidate `shell_safe_candidates` rejects writes nothing and
-/// reports `required_` 0. A sink too small keeps counting, so `required_` is the
-/// size the whole script needs.
+/// A sink too small keeps counting, so `required_` is the size the whole script
+/// needs. Every candidate of a valid tree is shell-safe (SPEC-SHELL-11), so the
+/// script never carries one that a shell would expand.
 ///
 /// @tparam Shell The shell to write for.
 /// @tparam Caps Capacity profile of the tree.
@@ -745,7 +687,7 @@ export template <capacities Caps>
 export template <shell Shell, capacities Caps>
 constexpr auto completion_script(command_tree<Caps> const& tree, text_sink& sink, completion_options options = {})
     -> render_result {
-  if (tree.count_ == 0 || !shell_safe_candidates(tree)) {
+  if (tree.count_ == 0) {
     return sink.result();
   }
   auto const what = detail::listing{.hidden_ = options.include_hidden_, .deprecated_ = options.include_deprecated_};
@@ -766,7 +708,6 @@ constexpr auto completion_script(command_tree<Caps> const& tree, text_sink& sink
 /// @brief A completion script as a constant, sized at compile time (SPEC-GEN-1).
 ///
 /// `constexpr auto script = etcli::completion_script<etcli::shell::bash, tree>();`.
-/// A tree with an unsafe candidate is a compile error.
 ///
 /// @tparam Shell The shell to write for.
 /// @tparam Tree The declaration tree.
@@ -775,7 +716,6 @@ constexpr auto completion_script(command_tree<Caps> const& tree, text_sink& sink
 /// @return The script.
 export template <shell Shell, auto Tree, completion_options const& Options = default_completion_options>
 [[nodiscard]] consteval auto completion_script() {
-  static_assert(shell_safe_candidates(Tree), "etcli generate: a completion candidate is not shell-safe");
   return detail::make_generated<decltype([](text_sink& sink) { return completion_script<Shell>(Tree, sink, Options); })>();
 }
 

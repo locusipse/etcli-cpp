@@ -139,6 +139,7 @@ etcli_compile_fail(default_positional_variadic "${_cf}/declaration_default_posit
 etcli_compile_fail(constraint_reference "${_cf}/declaration_constraint_reference.cpp"
   "etcli declaration: invalid constraint reference")
 etcli_compile_fail(completion "${_cf}/declaration_completion.cpp" "etcli declaration: incoherent completion metadata")
+etcli_compile_fail(completion_unsafe "${_cf}/declaration_completion_unsafe.cpp" "etcli declaration: incoherent completion metadata")
 etcli_compile_fail(completion_provider "${_cf}/declaration_completion_provider.cpp"
   "etcli declaration: malformed completion provider")
 etcli_compile_fail(generated_name "${_cf}/declaration_generated_name.cpp" "etcli declaration: generated name collision")
@@ -191,7 +192,6 @@ etcli_compile_fail(docs_text_overflow "${_cf}/docs_text_overflow.cpp" "etcli doc
 etcli_compile_fail(providers_unknown_name "${_cf}/providers_unknown_name.cpp" "etcli providers: the name is declared by no completion of the tree")
 etcli_compile_fail(providers_duplicate_name "${_cf}/providers_duplicate_name.cpp" "etcli providers: a provider is named by two entries")
 etcli_compile_fail(providers_does_not_fit "${_cf}/providers_does_not_fit.cpp" "etcli providers: a provider does not fit")
-etcli_compile_fail(generate_unsafe_candidate "${_cf}/generate_unsafe_candidate.cpp" "etcli generate: a completion candidate is not shell-safe")
 etcli_compile_fail(generate_man_section "${_cf}/generate_man_section.cpp" "etcli generate: the man section must be 1 to 9")
 etcli_compile_fail(generate_unknown_path "${_cf}/generate_unknown_path.cpp" "etcli generate: the path names no command of the tree")
 

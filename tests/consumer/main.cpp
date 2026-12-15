@@ -1,6 +1,6 @@
 // Standing proof that the INSTALLED etcli package is usable: this file is
 // built by a project that knows nothing about etcli's source tree, finds it
-// via find_package(etcli), imports both modules (`etcli` and `etcli.run`), and
+// via find_package(etcli), imports all three modules (`etcli`, `etcli.run` and `etcli.generate`), and
 // drives the library the way it is meant to be driven — declare a struct,
 // derive a command tree from it, parse argv against it, then run a program
 // with `etcli.run` and its `stdio_writer`.

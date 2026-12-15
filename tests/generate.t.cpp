@@ -290,28 +290,6 @@ TEST_CASE("hidden and deprecated entries are listed only when asked", "[generate
   CHECK(plain.size() > no_old.size());
 }
 
-TEST_CASE("a candidate the shell would expand writes no script", "[generate][shell]") {
-  constexpr auto unsafe = etcli::cmd({
-      .name_    = "tool",
-      .summary_ = "Unsafe",
-      .options_ = etcli::options(etcli::opt({.long_name_  = "--mode",
-                                             .value_      = etcli::value_kind::choice,
-                                             .completion_ = etcli::choice_completion("fast", "$(slow)")})),
-  });
-  static_assert(etcli::shell_safe_candidates(tree));
-  static_assert(!etcli::shell_safe_candidates(unsafe));
-  std::array<char, 8192> storage{};
-  etcli::text_sink       sink{storage};
-  auto const             result = etcli::completion_script<etcli::shell::bash>(unsafe, sink);
-  CHECK(result.required_ == 0);
-  CHECK(result.size_ == 0);
-  CHECK(sink.view().empty());
-  etcli::text_sink zsh{storage};
-  CHECK(etcli::completion_script<etcli::shell::zsh>(unsafe, zsh).required_ == 0);
-  etcli::text_sink fish{storage};
-  CHECK(etcli::completion_script<etcli::shell::fish>(unsafe, fish).required_ == 0);
-}
-
 TEST_CASE("man page names and the pages of a tree", "[generate][man]") {
   constexpr auto name = etcli::man_page_name<tree, "remote add">();
   static_assert(name.view() == "tool-remote-add");
