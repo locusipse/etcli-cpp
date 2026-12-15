@@ -35,7 +35,8 @@ etcli_test(unit
     required_constraints.t.cpp
     typed_result.t.cpp
     results.t.cpp
-    parse_placement.t.cpp)
+    parse_placement.t.cpp
+    run.t.cpp)
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------
 #
@@ -78,7 +79,7 @@ function(etcli_compile_fail name source marker)
     CXX_STANDARD 26
     CXX_STANDARD_REQUIRED ON
     CXX_MODULE_STD ON)
-  target_link_libraries(${_target} PRIVATE etcli::etcli)
+  target_link_libraries(${_target} PRIVATE etcli::etcli etcli::run)
   add_test(NAME "compile_fail.${name}"
     COMMAND "${CMAKE_COMMAND}"
       "-DBINARY_DIR=${CMAKE_BINARY_DIR}"
@@ -140,6 +141,14 @@ etcli_compile_fail(generated_path_collision "${_cf}/declaration_generated_path_c
 # `parse` requires a valid tree (SPEC-VAL-20).
 etcli_compile_fail(parse_invalid_tree "${_cf}/parse_invalid_tree.cpp" "etcli parse: the declaration tree is not valid")
 
+# The handler table is checked against its tree (SPEC-HANDLER-3).
+etcli_compile_fail(handlers_unknown_path "${_cf}/handlers_unknown_path.cpp"
+  "etcli handlers: the path names no command of the tree")
+etcli_compile_fail(handlers_duplicate_path "${_cf}/handlers_duplicate_path.cpp"
+  "etcli handlers: a command is named by two entries")
+etcli_compile_fail(handlers_wrong_signature "${_cf}/handlers_wrong_signature.cpp"
+  "etcli handlers: a handler does not fit its command")
+
 # Typed-result index bounds.
 etcli_compile_fail(typed_result_command_index "${_cf}/typed_result_command_index.cpp"
   "etcli typed result: command index out of range")
@@ -179,7 +188,7 @@ if(ETCLI_ENABLE_FUZZERS)
     CXX_STANDARD_REQUIRED ON
     CXX_MODULE_STD ON)
   etcli_apply_warnings(etcli_token_fuzzer)
-  target_link_libraries(etcli_token_fuzzer PRIVATE etcli::etcli)
+  target_link_libraries(etcli_token_fuzzer PRIVATE etcli::etcli etcli::run)
   target_compile_options(etcli_token_fuzzer PRIVATE ${_fuzz_flags})
   target_link_options(etcli_token_fuzzer PRIVATE ${_fuzz_flags})
 

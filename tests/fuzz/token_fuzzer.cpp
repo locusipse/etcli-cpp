@@ -31,6 +31,7 @@
 
 import std;
 import etcli;
+import etcli.run;
 
 namespace {
 
@@ -159,15 +160,54 @@ constexpr auto result_tree = etcli::cmd({
 
 static_assert(etcli::valid(result_tree));
 
+// A sink the optimizer cannot elide, so every touched accessor is a real read.
+volatile std::size_t fuzz_sink = 0;
+
+// A writer over a fixed array that refuses what does not fit, so the runner's
+// write-failure path (a line longer than the buffer) runs on inputs that are
+// merely long. The array is the harness's own: nothing here allocates.
+template <std::size_t Capacity>
+struct bounded_writer {
+  std::array<char, Capacity> buffer_{};
+  std::size_t                size_{};
+  std::size_t                refused_{};
+
+  auto operator()(std::string_view text) -> bool {
+    if (text.size() > Capacity - size_) {
+      ++refused_;
+      return false;
+    }
+    for (char const character : text) {
+      buffer_.at(size_++) = character;
+    }
+    return true;
+  }
+};
+
+// The handler of `copy`: when `--force` is given it fails with views taken from
+// the hostile tokens themselves (the name from `--output`, the message from the
+// first positional), so the runner's `error: <name>: <message>` line is built
+// from argv-sized text. Otherwise it reads every field it was handed, the
+// root's inherited ones included, so the sanitizers see the whole invocation.
+auto copy_handler(etcli::invocation<fuzz_tree, 1> const& call) -> etcli::handler_result {
+  auto const& own       = call.result();
+  auto const& inherited = call.template result<0>();
+  fuzz_sink =
+      fuzz_sink + std::get<2>(own).size() + std::get<0>(inherited).size() + static_cast<std::size_t>(std::get<1>(inherited));
+  if (std::get<0>(own)) {
+    return std::unexpected(etcli::handler_failure{.name_ = std::get<1>(own), .message_ = call.state().positional_value(0)});
+  }
+  return {};
+}
+
+constexpr auto fuzz_handlers = etcli::handlers<fuzz_tree>(etcli::on<"copy">(copy_handler));
+
 // Bounded token storage. An input with more NUL-separated runs than this is
 // truncated to the first `max_tokens` — a deliberate trade: the alternative is
 // allocating per input, and no realistic command line approaches this bound
 // anyway. Sized well above the tree's own capacities so the parser's bounds,
 // not the harness's, are what the fuzzer explores.
 constexpr std::size_t max_tokens = 64;
-
-// A sink the optimizer cannot elide, so every touched accessor is a real read.
-volatile std::size_t fuzz_sink = 0;
 
 } // namespace
 
@@ -275,6 +315,29 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   std::array<char, 512> typed_page{};
   etcli::text_sink      typed_help{typed_page};
   sink += etcli::render_help(result_tree, typed.command_index(), typed_help).required_;
+
+  // The runner and dispatch over the same hostile tokens. The run is given a
+  // writer that fits and one that holds eight bytes and refuses the rest, so a
+  // help page, an error line quoting a token and a handler's failure line are
+  // each written both whole and into a writer that says no. Colour is forced on
+  // so the coloured renderer runs too. What a refused write should do is not
+  // specified, so only that the run returns, with a code, is recorded.
+  bounded_writer<4096> roomy_out{};
+  bounded_writer<4096> roomy_err{};
+  bounded_writer<8>    tight_out{};
+  bounded_writer<8>    tight_err{};
+  auto const           version_text = std::string_view{"tool 1.0"};
+  auto const           roomy_code =
+      etcli::run(fuzz_tree, fuzz_handlers, arguments,
+                 etcli::run_options{
+                     .stdout_ = roomy_out, .stderr_ = roomy_err, .version_ = version_text, .color_ = etcli::color_mode::always});
+  auto const tight_code = etcli::run(fuzz_tree, fuzz_handlers, arguments,
+                                     etcli::run_options{.stdout_ = tight_out, .stderr_ = tight_err, .version_ = version_text});
+  sink += static_cast<std::size_t>(roomy_code) + static_cast<std::size_t>(tight_code);
+  sink += roomy_out.size_ + roomy_err.size_ + tight_out.refused_ + tight_err.refused_;
+  bounded_writer<8> dispatched{};
+  auto const        dispatch_outcome = etcli::dispatch(fuzz_tree, fuzz_handlers, arguments, dispatched);
+  sink += static_cast<std::size_t>(dispatch_outcome.outcome_) + dispatched.refused_;
 
   fuzz_sink = sink;
   return 0;

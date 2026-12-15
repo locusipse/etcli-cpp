@@ -55,6 +55,8 @@ function(etcli_check_invariants)
   # include-before-import order they need is itself the documented pattern
   # (see tests/*.cpp header comments).
   get_property(_interface_units GLOBAL PROPERTY ETCLI_INTERFACE_UNITS)
+  get_property(_run_units GLOBAL PROPERTY ETCLI_RUN_INTERFACE_UNITS)
+  list(APPEND _interface_units ${_run_units})
   get_property(_impl_units GLOBAL PROPERTY ETCLI_IMPLEMENTATION_UNITS)
   foreach(_unit IN LISTS _interface_units _impl_units)
     set(_path "${CMAKE_SOURCE_DIR}/src/${_unit}")

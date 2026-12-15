@@ -1,15 +1,21 @@
 // Standing proof that the INSTALLED etcli package is usable: this file is
 // built by a project that knows nothing about etcli's source tree, finds it
-// via find_package(etcli), imports the module, and drives the library the way
-// it is meant to be driven — declare a struct, derive a command tree from it,
-// parse argv against it.
+// via find_package(etcli), imports both modules (`etcli` and `etcli.run`), and
+// drives the library the way it is meant to be driven — declare a struct,
+// derive a command tree from it, parse argv against it, then run a program
+// with `etcli.run` and its `stdio_writer`.
 //
 // Deliberately uses the DERIVED path rather than the value API. Both are
 // supported, but the derived path is the one that spans the most machinery in
 // one line (introspect -> derive -> declaration -> validation -> parse), so a
 // packaging regression anywhere in that chain shows up here.
+// `stdout` and `stderr` are macros, which `import std;` cannot carry; a program
+// that wants them includes <cstdio>, before the imports.
+#include <cstdio>
+
 import std;
 import etcli;
+import etcli.run;
 
 // --- a caller's command struct --------------------------------------------
 struct tool_options {
@@ -90,5 +96,22 @@ auto main() -> int {
   std::println("etcli {} — installed package parses a derived tree: verbose={} output={} dry-run={}", etcli::version(),
                state.option_present(0, 0), state.option_value(0, 1), state.option_present(0, 2));
   std::print("{}", help.view());
+
+  // The second module: run the same tree through `etcli.run`, writing through
+  // a writer over stdout, and report that its exit code and handler agree.
+  std::size_t calls   = 0;
+  auto const  handler = [&calls](etcli::invocation<tree, 0> const& call) -> etcli::handler_result {
+    calls += std::get<0>(call.result()) ? 1U : 0U;
+    return {};
+  };
+  auto const          table = etcli::handlers<tree>(etcli::on<"">(handler));
+  etcli::stdio_writer standard_out{stdout};
+  etcli::stdio_writer standard_error{stderr};
+  auto const code = etcli::run(tree, table, arguments, etcli::run_options{.stdout_ = standard_out, .stderr_ = standard_error});
+  if (code != 0 || calls != 1) {
+    std::println("consumer: etcli.run returned {} with {} handler call(s)", code, calls);
+    return 1;
+  }
+  std::println("etcli.run answered: exit code {}, handler called {} time", code, calls);
   return 0;
 }

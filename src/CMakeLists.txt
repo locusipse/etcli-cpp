@@ -31,3 +31,6 @@ etcli_library(
     etcli-derive.cppm
     etcli.cppm)
 
+
+# The second module, `etcli.run` (src/run/).
+add_subdirectory(run)
