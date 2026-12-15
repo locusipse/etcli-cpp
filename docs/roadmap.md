@@ -301,9 +301,9 @@ Parity step 5, change P-173.
 - [x] **Completion scripts.** `completion_script<shell>` for bash, zsh and
       fish: commands, options with short forms, `--help`/`-h`, choice and static
       candidates, files and directories, values after an option,
-      `--name=<prefix>` and, in bash and zsh, `-x<prefix>`. A candidate a shell
-      would expand is a compile error for the constant and writes nothing for the
-      runtime form.
+      `--name=<prefix>` and, in bash and zsh, `-x<prefix>`. A `choice` or
+      static candidate a shell would expand fails `valid` at declaration, as in
+      etcli-zig; `complete` skips such a provider candidate.
 - [x] **Man pages.** `man_page`, `man_pages`, `man_page_count`,
       `man_page_command` and `man_page_name`; the documentation only they read is a
       table beside the tree (`docs<tree>(document<"copy">({...}))`) with

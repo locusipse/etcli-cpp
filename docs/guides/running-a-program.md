@@ -162,8 +162,8 @@ one per line and the code is `success_` (`write_error_` when a write failed);
 with no providers, or no option of that name, nothing is written. No handler runs
 and the environment is not read. A program that parses by itself calls
 `etcli::complete(tree, providers, words, writer)` with the tokens after
-`__complete`. A program with a command named `__complete` does not reach it
-through `run`.
+`__complete`. A first argument `__complete` is always taken as the completion
+request; `__complete` after another argument is an ordinary word.
 
 ## Colour
 

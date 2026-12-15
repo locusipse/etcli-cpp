@@ -22,7 +22,7 @@ the first tag will be `v0.1.0`.
     `etcli::man_page<tree, "copy">()`, `etcli::schema_json<tree>()`. Options carry
     `include_hidden_` and `include_deprecated_`.
   - Completion scripts for bash, zsh and fish (`completion_script`,
-    `completion_options`, `shell_safe_candidates`); man pages (`man_page`,
+    `completion_options`); man pages (`man_page`,
     `man_pages`, `man_page_count`, `man_page_command`, `man_page_name`,
     `man_options`); the command schema (`schema_json`, `schema_options`); and
     packaging artifacts (`artifact`, `artifact_category`, `destination_hint`,
@@ -229,16 +229,24 @@ the first tag will be `v0.1.0`.
 ### Changed
 
 - Compatibility (P-173). `run` now treats a first argument `__complete` as the
-  request the generated scripts make and answers it itself; a program with a
-  command named `__complete` no longer reaches it through `run` (`dispatch` and
-  `parse` are unchanged). `run_options` gains a last member, `providers_`, so a
+  request the generated scripts make and answers it itself; a program whose first
+  argument is the literal `__complete`, for example a root-level text argument
+  given that value, no longer parses it (no command can be named `__complete`,
+  so a command is not affected; `dispatch` and `parse` are unchanged). `run_options` gains a last member, `providers_`, so a
   designated initializer written in declaration order still compiles. The
   package installs and exports a third target, `etcli::generate`, and
   `find_package(etcli)` defines it with the others; a build that lists the
   installed module files by count (the consumer check does) sees more of them.
   `completion` declarations that nothing read before (static, file, directory
   and dynamic) now change what the generators write. No rendered help text,
-  parse error, validation rule or default capacity changed.
+  parse error or default capacity changed.
+- Compatibility (P-173). A `choice` or static completion candidate may hold
+  only ASCII letters, digits and `- _ . / @ % + , =`, because a completion script
+  embeds it in a word the shell expands. `coherent_completion` (and so `valid`)
+  now rejects any other candidate, so a choice value with a space, a quote or a
+  `$`, which compiled before, no longer compiles. etcli-zig has the same rule.
+  A provider's candidates are known only at run time, so `complete` skips one
+  holding any other character and writes the rest.
 
 - **Compatibility** (change P-170): `parse_error_category` gains
   `rejected_value`, between `unknown_choice` and `missing_required_positional`.

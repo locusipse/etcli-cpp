@@ -30,7 +30,7 @@ what is specific to this repository.
 | The core library: the `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
 | The second module, `etcli.run`: handlers, `dispatch`, `run`, the writers and the providers of dynamic completion; it imports `etcli` and reaches the process only through its caller | [src/run/](src/run/), entry point [etcli-run.cppm](src/run/etcli-run.cppm), [the guide](docs/guides/running-a-program.md) |
 | The third module, `etcli.generate`: completion scripts, man pages, the schema and packaging artifacts; it imports `etcli` only and writes no file | [src/generate/](src/generate/), entry point [etcli-generate.cppm](src/generate/etcli-generate.cppm), [the guide](docs/guides/generating-outputs.md), [examples/pack.cpp](examples/pack.cpp) |
-| Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target, and etcli-zig's generated files the generators are compared with (`tests/golden/`) | [tests/](tests/) |
+| Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target, and etcli-zig's generated files the generators are compared with (`tests/golden/`) | [tests/](tests/), [tests/golden/README.md](tests/golden/README.md) |
 | Target factories, configure-time invariants, install rules | [cmake/](cmake/) |
 | C++ style, layout and tests | [C++ standards](https://github.com/locusipse/project-standards/tree/main/cpp) |
 | Branches, commits and pull requests | [Git rules](https://github.com/locusipse/project-standards/blob/main/general/git.md) |
@@ -90,7 +90,8 @@ before a `release` build on the shared Mac.
   buffer, so the truncation path runs on every input. A new surface that reads
   untrusted input or does bounds arithmetic over caller storage should be
   touched there in the same change. `run` and `dispatch` are in it, into a
-  writer that fits and one that refuses.
+  writer that fits and one that refuses; so are every generator (into a large
+  and a tiny sink) and `complete` (with hostile words).
 - **Declaration vocabulary that nothing enforces is a bug, not a TODO.** A
   field a caller can set that the parser reads and ignores is a silent wrong
   answer: the declaration says one thing and the runtime does another, with no
@@ -139,7 +140,7 @@ before a `release` build on the shared Mac.
 - **A candidate a shell reads must be shell-safe.** The scripts embed static
   candidates in a word list the shell expands, and `complete` writes what a
   script's shell reads, so both allow only letters, digits and `- _ . / @ % + , =`
-  (`shell_safe_candidates`, `candidate_writer`). Do not widen that set.
+  (`coherent_completion`, `candidate_writer`). Do not widen that set.
 - **Pinned tools.** Use `/opt/homebrew/opt/llvm/bin/clang-format` and
   `clang-tidy`, not whatever `PATH` finds. These are versioned dialects.
 

@@ -32,7 +32,7 @@ VERSION ...)` in `CMakeLists.txt` and `etcli::version()` in
   compiling.
 - The default capacity profile (`default_capacities`).
 - The installed CMake package: `find_package(etcli)` and the targets
-  `etcli::etcli` and `etcli::run`.
+  `etcli::etcli`, `etcli::run` and `etcli::generate`.
 - What `run` writes and returns: the exit codes, the `error:` and `warning:`
   lines, the `--version` and `--about` built-ins, and the escape sequences of
   coloured help.

@@ -80,10 +80,12 @@ declare.
 
 A script embeds each static candidate inside a word list that the user's shell
 expands. A candidate with a space, a quote, a `$` or any character but letters,
-digits and `- _ . / @ % + , =` would change what the script means, so the
-constant is a compile error for such a tree and the runtime form writes nothing
-(`shell_safe_candidates(tree)` says which). A `dynamic` completion calls the
-program: `<program> __complete <--option> <prefix>`.
+digits and `- _ . / @ % + , =` would change what the script means, so `valid`
+rejects such a `choice` or static candidate when the tree is declared, as
+etcli-zig does, and no generator meets one. A provider's candidates are known
+only at run time, and `complete` skips one with any other character and writes
+the rest. A `dynamic` completion calls the program:
+`<program> __complete <--option> <prefix>`.
 
 ## Dynamic completion
 

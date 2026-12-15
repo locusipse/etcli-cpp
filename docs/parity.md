@@ -6,7 +6,8 @@ Zig CLI. This document lists what etcli-zig does that etcli-cpp does not,
 what etcli-cpp does that etcli-zig does not, and the order the gaps close in.
 The reference is etcli-zig's specification (cited as `SPEC-…`; kept with
 the owning product's documents, outside this repository) at commit `d9f6f37`, compared with etcli-cpp at
-`5ef0f9f` on 2026-12-09.
+`5ef0f9f` on 2026-12-09. The generator comparison (step 5) is against etcli-zig's
+generated files at commit `7944eca`, the commit `tests/golden/` records.
 
 Parity means the same capabilities, not the same API. etcli-cpp keeps its
 three invariants: modules only, no allocation at runtime, and one
@@ -106,7 +107,7 @@ environment variables and every documentation field). These are the
 differences, each there because the two declarations cannot say the same thing:
 
 - **Documentation lives in a table** beside the tree, keyed by command path,
-  not in the command as `Cmd.doc` (decision D5). A man page's text for the
+  not in the command as `Cmd.doc`; the table is checked against the tree at compile time. A man page's text for the
   same content is the same.
 - **A boolean flag has no default.** etcli-zig's `default false` on a flag is
   the absence of a default in `set_true`, so a man page has no `, default: false`
@@ -115,7 +116,7 @@ differences, each there because the two declarations cannot say the same thing:
   schema `description` carry the group's text; etcli-cpp's group is a kind, a
   name and members, so the line is absent and the schema's `description` is
   `""`. An unnamed group is labelled `constraint`.
-- **The schema's `completion`** reports what the tree declares (decision D6): a
+- **The schema's `completion`** reports what the tree declares: a
   `choice` option shows its candidates as `values`, and a `path` option or
   positional shows `files`, where etcli-zig says `none`.
 - **The ENVIRONMENT section** names etcli-cpp's entry points: `run` or
@@ -124,10 +125,10 @@ differences, each there because the two declarations cannot say the same thing:
   page name it `uint` and show the placeholder `N`. A boolean option that takes a
   value (`set`, not `set_true`) shows `BOOL`.
 - **A variadic positional** is written `name...` in a man page's synopsis.
-- **A candidate with a character a shell would expand** (anything but letters,
-  digits and `- _ . / @ % + , =`) is a compile error for a constant and writes
-  nothing for the runtime form, and `complete` skips such a candidate; etcli-zig
-  writes it and leaves the shell to expand it.
+- **A provider's candidate with a character a shell would expand** (anything but
+  letters, digits and `- _ . / @ % + , =`) is skipped by `complete`, and the
+  rest are written. A `choice` or static candidate with such a character is
+  rejected when the tree is declared, as in etcli-zig.
 - **A hidden or excluded command's whole subtree** is left out of every output,
   and so is a constraint group with a member that is left out.
 - **`[OPTIONS]`** in a synopsis is written when the page lists any option, not
