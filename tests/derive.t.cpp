@@ -31,6 +31,14 @@ struct tool_options {
   bool             dry_run_{};
 };
 
+// A member of type `std::chrono::nanoseconds` derives a `duration` option
+// (SPEC-DER-3). `path` is not derivable: a path is text that says what it names,
+// and `std::string_view` maps to `text`.
+struct timed_options {
+  std::chrono::nanoseconds wait_{};
+  std::string_view         where_{};
+};
+
 } // namespace
 
 namespace etcli {
@@ -44,6 +52,16 @@ struct describe<tool_options> {
       {.name_ = "output_", .index_ = 1, .value_ = value_kind_of<std::string_view>()},
       {.name_ = "retries_", .index_ = 2, .value_ = value_kind_of<std::int64_t>()},
       {.name_ = "dry_run_", .index_ = 3, .value_ = value_kind_of<bool>()},
+  }};
+};
+
+/// @brief Description of the duration test's spec type.
+template <>
+struct describe<timed_options> {
+  /// @brief Field descriptions, in declaration order.
+  static constexpr std::array<field_info, 2> fields{{
+      {.name_ = "wait_", .index_ = 0, .value_ = value_kind_of<std::chrono::nanoseconds>()},
+      {.name_ = "where_", .index_ = 1, .value_ = value_kind_of<std::string_view>(), .role_ = field_role::positional},
   }};
 };
 
@@ -82,6 +100,46 @@ static_assert(etcli::valid(handwritten));
 static_assert(std::same_as<etcli::command_result<derived, 0>, std::tuple<bool, std::string_view, std::int64_t, bool>>);
 
 } // namespace
+
+namespace {
+
+constexpr auto derived_timed = etcli::cmd_from<timed_options>("timed", "Derived with a duration");
+
+constexpr auto handwritten_timed = etcli::cmd({
+    .name_    = "timed",
+    .summary_ = "Derived with a duration",
+    .options_ = etcli::options(
+        etcli::opt({.long_name_ = "--wait", .value_ = etcli::value_kind::duration, .action_ = etcli::option_action::set})),
+    .positionals_ = etcli::positionals(etcli::pos({.name_ = "where", .value_ = etcli::value_kind::text, .required_ = false})),
+});
+
+static_assert(derived_timed == handwritten_timed, "a derived duration option must be exactly a hand-written one");
+static_assert(etcli::valid(derived_timed));
+static_assert(std::same_as<etcli::command_result<derived_timed, 0>, std::tuple<std::chrono::nanoseconds, std::string_view>>);
+
+} // namespace
+
+TEST_CASE("a std::chrono::nanoseconds member derives a duration option", "[derive][duration]") {
+  static_assert(etcli::value_kind_of<std::chrono::nanoseconds>() == etcli::value_kind::duration);
+  static_assert(etcli::value_kind_of<std::chrono::nanoseconds const&>() == etcli::value_kind::duration);
+  static_assert(derived_timed == handwritten_timed);
+  static_assert(derived_timed.nodes_[0].options_[0].value_ == etcli::value_kind::duration);
+  static_assert(etcli::effective_action(derived_timed.nodes_[0].options_[0]) == etcli::option_action::set);
+  // Never derived: a path, a validator and a value name are authored.
+  static_assert(derived_timed.nodes_[0].options_[0].validator_ == nullptr);
+  static_assert(derived_timed.nodes_[0].options_[0].value_name_.empty());
+  static_assert(derived_timed.nodes_[0].positionals_[0].value_ != etcli::value_kind::path);
+  static_assert(derived_timed.nodes_[0].positionals_[0].validator_ == nullptr);
+
+  // And it parses and converts like the hand-written option.
+  std::array<std::string_view, 2> const tokens{"--wait", "250ms"};
+  auto const                            state = etcli::parse<derived_timed>(etcli::borrowed_arguments::from_arguments(tokens));
+  REQUIRE_FALSE(state.failed());
+  etcli::result_storage<derived_timed, 0> storage{};
+  auto const                              result = etcli::result_from<derived_timed, 0>(state, storage);
+  REQUIRE(result.has_value());
+  REQUIRE(std::get<0>(*result) == std::chrono::milliseconds{250});
+}
 
 TEST_CASE("a derived tree equals the hand-written declaration", "[derive]") {
   static_assert(derived == handwritten);
