@@ -8,7 +8,8 @@
 > commands and environment, closed in change P-167 (M2.7); step 4b remains. M3
 > below is superseded (Planar's CLI is Zig).
 
-Current state: **the declaration, parse, result and run halves are in place.** The
+Current state: **the declaration, parse, result and run halves are in place, with
+parity step 4a.** The
 library declares command trees — by hand or derived from a plain struct —
 validates them at compile time, parses argv, enforces required options and
 constraint groups, converts option and positional values, applies option and
@@ -18,10 +19,15 @@ storage. The parse reads a line as etcli-zig does: command words and options
 anywhere before `--`, a boolean option as a flag, `--help` and `-h` as a help
 outcome, and a choice checked during the parse. A second module, `etcli.run`,
 attaches handlers to commands, dispatches, and runs a program with etcli-zig's
-exit-code policy. Green on debug, asan and release; lint clean.
+exit-code policy. Commands can be hidden or deprecated, with deprecation text
+that help and the runner's warnings show; an option can fall back to an
+environment variable (`with_environment`, used by `run`); an unknown command or
+option gets a "did you mean" within edit distance 2; and the runner stops at the
+first failed write and returns `write_error_`. Green on debug, asan and release;
+lint clean.
 
-Not yet here: hidden and deprecated commands, the environment fallback,
-generators ([parity.md](parity.md)),
+Not yet here: `value_name`, custom validators, the `duration` and `path` kinds
+and man-page content (parity step 4b), generators ([parity.md](parity.md)),
 reflection itself, and integration into a real consumer. Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
 not everything a consumer needs.

@@ -188,12 +188,12 @@ Help marks the option after its description, required and default marks:
 From [tests/command_lifecycle.t.cpp](../../tests/command_lifecycle.t.cpp):
 
 ```cpp
-        etcli::opt({.long_name_   = "--config",
-                    .short_name_  = 'c',
-                    .description_ = "Config file",
-                    .value_       = etcli::value_kind::text,
-                    .action_      = etcli::option_action::set,
-                    .environment_ = "TOOL_CONFIG"}),
+                       etcli::opt({.long_name_   = "--config",
+                                   .short_name_  = 'c',
+                                   .description_ = "Config file",
+                                   .value_       = etcli::value_kind::text,
+                                   .action_      = etcli::option_action::set,
+                                   .environment_ = "TOOL_CONFIG"}),
 ```
 
 ## Constraint groups

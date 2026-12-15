@@ -173,5 +173,8 @@ code returned for you, use the second module, `etcli.run`
 - [examples/derived.cpp](../examples/derived.cpp): a tree derived from a
   struct.
 - [examples/notes.cpp](../examples/notes.cpp): handlers, exit codes,
-  `--version`, colour and deprecation warnings through `etcli.run`.
+  `--version`, colour and deprecation warnings through `etcli.run`, a
+  deprecated command and option with their replacement, a hidden command, an
+  option filled from the environment (`NOTES_TAG`) and a "did you mean" for a
+  mistyped command.
 - [The guides](guides/README.md), one topic each.

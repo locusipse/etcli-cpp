@@ -136,9 +136,9 @@ form, since every one is a single edit away. Hidden options are never
 suggested.
 
 ```text
-tool: error: unrecognized command 'cpoy'; did you mean 'copy'?
-tool: error: unrecognized option '--forse=1'; did you mean '--force'?
-tool: error: unrecognized short option '-q'; did you mean '-f'?
+error: unrecognized command 'cpoy'; did you mean 'copy'?
+error: unrecognized option '--forse=1'; did you mean '--force'?
+error: unrecognized short option '-q'; did you mean '-f'?
 ```
 
 A program can render its own messages from the error;

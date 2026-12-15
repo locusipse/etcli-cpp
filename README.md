@@ -5,7 +5,7 @@ and parsing arguments against it.
 
 ## Status
 
-Status (2026-12-14): not yet ready for a consumer, and no release is tagged.
+Status (2026-12-15): not yet ready for a consumer, and no release is tagged.
 Command trees (written or derived), compile-time validation, argv parsing,
 conversions, actions, and help and diagnostic rendering work, with a
 compile-fail lane and a libFuzzer lane. Defaults are applied, positionals are
