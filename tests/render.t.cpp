@@ -487,3 +487,122 @@ TEST_CASE("aliases widen the shared label column", "[render][help]") {
   REQUIRE(copy_at != std::string_view::npos);
   REQUIRE(line_of(json_at) == line_of(copy_at));
 }
+
+namespace {
+
+// The page with its `ESC [ ... m` sequences taken out: what a terminal that
+// ignored colour would show.
+template <std::size_t Capacity>
+consteval auto without_escapes(std::string_view page) -> std::array<char, Capacity> {
+  std::array<char, Capacity> kept{};
+  std::size_t                size = 0;
+  for (std::size_t index = 0; index < page.size(); ++index) {
+    if (page[index] == '\x1b') {
+      while (index < page.size() && page[index] != 'm') {
+        ++index;
+      }
+      continue;
+    }
+    kept.at(size++) = page[index];
+  }
+  return kept;
+}
+
+// Whether the coloured page, stripped of its escapes, is byte for byte the plain
+// page, for one command of one tree (SPEC-RENDER-10).
+template <auto Tree, std::size_t Command>
+consteval auto colour_strips_to_plain() -> bool {
+  std::array<char, 4096> plain_buffer{};
+  etcli::text_sink       plain{plain_buffer};
+  etcli::render_help(Tree, Command, plain);
+  std::array<char, 4096> coloured_buffer{};
+  etcli::text_sink       coloured{coloured_buffer};
+  etcli::render_help(Tree, Command, coloured, etcli::render_options{.color_ = true});
+  if (coloured.truncated() || coloured.view().size() <= plain.view().size()) {
+    return false;
+  }
+  auto const stripped = without_escapes<4096>(coloured.view());
+  return std::string_view{stripped.data(), plain.view().size()} == plain.view() && stripped.at(plain.view().size()) == '\0';
+}
+
+template <std::size_t Capacity = 2048>
+consteval auto coloured_help_is(std::size_t command, std::string_view expected) -> bool {
+  std::array<char, Capacity> buffer{};
+  etcli::text_sink           sink{buffer};
+  etcli::render_help(tree, command, sink, etcli::render_options{.color_ = true});
+  return sink.view() == expected;
+}
+
+} // namespace
+
+TEST_CASE("coloured root help wraps headers in bold and names in cyan", "[render][help][color]") {
+  // Bold is ESC[1m, cyan ESC[36m, both closed by ESC[0m. The usage line, the
+  // summary and the descriptions stay plain; the value placeholder is outside the
+  // cyan run, and the padding is the plain page's, so the columns still line up.
+  static_assert(coloured_help_is(root_index, "Does a thing\n"
+                                             "\n"
+                                             "Usage: tool [OPTIONS] <command>\n"
+                                             "\n"
+                                             "Longer prose about it.\n"
+                                             "\n"
+                                             "\x1b[1mOptions:\x1b[0m\n"
+                                             "  \x1b[36m-c, --config\x1b[0m <text>       Config file\n"
+                                             "  \x1b[36m-v, --verbose\x1b[0m             Be loud\n"
+                                             "      \x1b[36m--format\x1b[0m <json|text>  Output format\n"
+                                             "      \x1b[36m--old\x1b[0m                 Legacy (deprecated)\n"
+                                             "\n"
+                                             "\x1b[1mCommands:\x1b[0m\n"
+                                             "  \x1b[36mcopy\x1b[0m                      Copy files\n"));
+  SUCCEED("compile-time only");
+}
+
+TEST_CASE("coloured subcommand help colours arguments, local and global sections", "[render][help][color]") {
+  // Positional names are not command or option names, so `Arguments:` has a bold
+  // header and plain entries.
+  static_assert(coloured_help_is(copy_index, "Copy files\n"
+                                             "\n"
+                                             "Usage: tool copy [OPTIONS] <source> [extra...]\n"
+                                             "\n"
+                                             "\x1b[1mArguments:\x1b[0m\n"
+                                             "  source                    Input path\n"
+                                             "  extra                     More\n"
+                                             "\n"
+                                             "\x1b[1mOptions:\x1b[0m\n"
+                                             "  \x1b[36m-f, --force\x1b[0m               Overwrite\n"
+                                             "\n"
+                                             "\x1b[1mGlobal options:\x1b[0m\n"
+                                             "  \x1b[36m-c, --config\x1b[0m <text>       Config file\n"
+                                             "  \x1b[36m-v, --verbose\x1b[0m             Be loud\n"
+                                             "      \x1b[36m--format\x1b[0m <json|text>  Output format\n"
+                                             "      \x1b[36m--old\x1b[0m                 Legacy (deprecated)\n"));
+  SUCCEED("compile-time only");
+}
+
+TEST_CASE("a coloured page without its escapes is the plain page", "[render][help][color]") {
+  static_assert(colour_strips_to_plain<tree, root_index>());
+  static_assert(colour_strips_to_plain<tree, copy_index>());
+  // Aliases, a negation, constraints and a command with aliases, all on one page.
+  static_assert(colour_strips_to_plain<annotated, 0>());
+  SUCCEED("compile-time only");
+}
+
+TEST_CASE("plain help is unchanged by the colour option's default", "[render][help][color]") {
+  std::array<char, 2048> implicit_buffer{};
+  etcli::text_sink       implicit_sink{implicit_buffer};
+  etcli::render_help(tree, root_index, implicit_sink);
+  std::array<char, 2048> explicit_buffer{};
+  etcli::text_sink       explicit_sink{explicit_buffer};
+  etcli::render_help(tree, root_index, explicit_sink, etcli::render_options{});
+  REQUIRE(implicit_sink.view() == explicit_sink.view());
+  REQUIRE(implicit_sink.view().find('\x1b') == std::string_view::npos);
+}
+
+TEST_CASE("coloured help reports truncation like plain help", "[render][help][color][measure]") {
+  etcli::text_sink       measure{std::span<char>{}};
+  auto const             needed = etcli::render_help(tree, root_index, measure, etcli::render_options{.color_ = true}).required_;
+  std::array<char, 2048> exact{};
+  etcli::text_sink       fits{std::span{exact}.first(needed)};
+  REQUIRE_FALSE(etcli::render_help(tree, root_index, fits, etcli::render_options{.color_ = true}).truncated_);
+  etcli::text_sink short_of{std::span{exact}.first(needed - 1)};
+  REQUIRE(etcli::render_help(tree, root_index, short_of, etcli::render_options{.color_ = true}).truncated_);
+}
