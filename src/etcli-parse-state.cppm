@@ -582,7 +582,8 @@ export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<
         error = parse_error{.category_      = parse_error_category::unknown_command,
                             .token_index_   = pending.tokens_[position].token_index_,
                             .token_         = pending.tokens_[position].value_,
-                            .command_index_ = command_index};
+                            .command_index_ = command_index,
+                            .suggestion_    = detail::nearest_command<Tree>(command_index, pending.tokens_[position].value_)};
         break;
       }
     }

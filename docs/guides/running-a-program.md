@@ -2,8 +2,9 @@
 
 `import etcli;` parses and renders and leaves everything else to `main`.
 `import etcli.run;` is a second module that does that part: it attaches
-handlers to commands, writes help and errors, warns about deprecated options,
-colours help for a terminal and returns the exit code. A program that renders
+handlers to commands, writes help and errors, warns about deprecated commands
+and options, fills options from the environment, colours help for a terminal
+and returns the exit code. A program that renders
 its own output keeps to `etcli::etcli` and never links it.
 
 ```cmake
@@ -12,8 +13,8 @@ target_link_libraries(app PRIVATE etcli::etcli etcli::run)
 
 `etcli::run` links `etcli::etcli`, and `import etcli.run;` goes beside
 `import etcli;`. The runner reaches the process only through what you pass
-it: two writers, whether stdout is a terminal, and a lookup for `NO_COLOR`. It
-calls no `isatty` or `getenv`, owns no stream, never exits and allocates
+it: two writers, whether stdout is a terminal, and a lookup for `NO_COLOR` and
+for the environment fallback. It calls no `isatty` or `getenv`, owns no stream, never exits and allocates
 nothing. That is what lets a whole run be tested over strings or checked in a
 `static_assert`.
 
@@ -115,8 +116,9 @@ rejected at compile time.
 | A parse error, or a value that does not convert | one `error: ...` line to stderr | `parse_error_`, 2 |
 | A handler failed | `error: <name>` or `error: <name>: <message>` to stderr | `handler_error_`, 1 |
 | A handler succeeded | whatever the handler wrote | `success_`, 0 |
+| A write or a flush failed | nothing more | `write_error_`, 1 |
 
-`run_options::exit_codes_` changes the three codes. `on_handler_failure_` is a
+`run_options::exit_codes_` changes the four codes. `on_handler_failure_` is a
 hook that receives the failure and the stderr writer and returns an exit code,
 or `std::nullopt` to use `handler_error_`; when it is set, the runner writes no
 line of its own. A parse error line is written whole, however long the
@@ -124,9 +126,8 @@ offending token is, and a help page is never truncated: its buffer is sized at
 compile time to the largest page of the tree.
 
 A value that does not convert (`remove many` where a number is expected) is
-reported as `error: invalid value for <number>`, naming the option or
-positional, and exits with the parse error code. That is what the code does
-today; the specification does not cover this case yet.
+reported as `error: invalid value for 'number'`, naming the option or
+positional, and exits with the parse error code.
 
 ## Version and about
 
@@ -157,12 +158,67 @@ coloured pages whole.)
 
 ## Deprecation warnings
 
-After a successful parse and before the handler, the runner writes one
-`warning: '--name' is deprecated` line to stderr for each deprecated option the
-command line used, however it was spelled and however often. The name is the
-canonical long name. Ancestors' options come first, and each command's in
-declaration order. A deprecated command warns too in etcli-zig; etcli-cpp has
-no deprecated command yet ([parity.md](../parity.md), step 4).
+After a successful parse and before the handler, the runner writes a warning
+line to stderr: `warning: 'delete' is deprecated; use remove` for the selected
+command when it is deprecated, then one line for each deprecated option the
+command line used, however it was spelled and however often. The line is
+`warning: '<name>' is deprecated`, then `; use <replacement>` and `; <message>`
+when the declaration has them. The option's name is its canonical long name.
+Ancestors' options come first, and each command's in declaration order. A
+deprecated ancestor of the selected command does not warn. An option filled
+from the environment warns as if it had been typed. From
+[tests/run_policy.t.cpp](../../tests/run_policy.t.cpp):
+
+```text
+warning: 'legacy' is deprecated; use copy; gone soon
+warning: '--old' is deprecated; use --new; removed in 2.0
+warning: '--older' is deprecated
+warning: '--stale' is deprecated; use --fresh
+```
+
+## The environment fallback
+
+An option that declares `environment_` is filled from that variable when the
+command line leaves it out. `run` asks the lookup in `run_options` for each such
+option, and inserts `--name value` after the last command word of the line
+before the parse, so every check applies to the value as to a typed one: a
+required option is satisfied by it, a `choice` is checked, a number is
+converted. The command line wins under every spelling: the long name, an alias,
+the short name, `--name=value`, `--no-name` and a cluster all name the option.
+A value that another option reads as its own (`--tag --profile`) does not.
+
+- A `set_true` option takes `true` or `false` only; anything else fails like
+  `--color=yes` typed. An `append` option receives the whole value as one item.
+- An option in a mutual-exclusion or exactly-one group is not read when a
+  partner is named on the command line; an at-least-one partner does not stop it.
+- A root with subcommands and no command word (`tool` alone, or `tool group`
+  where `group` has children) is a help request, and inserts nothing.
+- A hidden option is filled like any other.
+
+`parse` and `dispatch` take no lookup and never read the environment: a
+required option the variable would have satisfied is still missing there.
+A program that wants the augmented line for its own parse calls
+`etcli::with_environment` with storage of its own. From
+[tests/environment.t.cpp](../../tests/environment.t.cpp):
+
+```cpp
+  etcli::environment_storage<tree, etcli::environment_argument_capacity<tree>> storage{};
+  etcli::environment_lookup const                                              lookup{env};
+  tokens_of<2> const                                                           tokens{"copy", "a.txt"};
+  auto const augmented = etcli::with_environment(tree, etcli::borrowed_arguments::from_arguments(tokens), lookup, storage);
+```
+
+It returns `std::expected<borrowed_arguments, parse_error>`. When the storage
+cannot hold the arguments and the insertions the result is `capacity_exceeded`,
+never a silent skip; `environment_argument_capacity<Tree>` is what `run` uses
+and always fits what the parse itself accepts. A `set_true` option takes `true`
+or `false`: `with_environment` inserts `--name=true` or `--name=false` as one
+token, in a buffer of the storage sized from the tree's longest such name. Any
+other value is an `unexpected_option_value` error returned for that option, with
+the whole value from the lookup as its token (`from_environment()` is true) and
+the line `error: option takes no value '--color=definitely-not-a-bool'`, however
+long the value is; nothing is shortened. The views the lookup returns must
+outlive the parse and the handler.
 
 ## dispatch
 
@@ -221,7 +277,15 @@ static_assert(constant_streams(version_word, "tool 9", false, "tool 9\n", "", 0)
 
 ## What a failed write does
 
-Nothing in this step: a writer that returns `false` does not change what `run`
-returns or stop the run, and the outcome alone decides the exit code. What a
-failed write should do is not decided yet, and `run_options` has no field for
-it until it is.
+A writer that returns `false`, or a flush that fails, stops the run: nothing
+more is written to either stream, no handler that had not yet run is called, and
+`run` returns `exit_codes::write_error_` (default 1) whatever it would have
+returned otherwise. That includes a handler that succeeded and a stdout that
+then fails to flush. `dispatch_result::write_failed()` says the same for
+`dispatch`, which writes to one writer and leaves the exit code to its caller.
+After a failed write `outcome_` is the step the run had reached; a failed
+warning write before any handler reports `no_handler`.
+
+A value that does not convert is a `dispatch_outcome::invalid_value`: the line
+`error: invalid value for '--count'` (`'number'` for a positional), the parse
+error code and no handler.

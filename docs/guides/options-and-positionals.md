@@ -26,9 +26,11 @@ From [examples/greet.cpp](../../examples/greet.cpp):
 | `value_` | The value kind; see below. |
 | `action_` | What an occurrence does; see below. Left out, it is `set_true` for a `boolean` option and `set` for every other kind. |
 | `visibility_` | `visible` (default), `hidden` (parsed, left out of help) or `deprecated` (help marks it, and `etcli.run` warns on stderr before the handler: [deprecation warnings](running-a-program.md#deprecation-warnings)). |
+| `deprecation_` | The replacement and message shown with a `deprecated` option and in `run`'s warning: `etcli::deprecation{.replacement_ = "--new"}`. Text on an option that is not `deprecated` is a compile error. |
 | `required_` | The parse fails when the option is missing. |
 | `negatable_` | Also accept `--no-<name>`; help shows it. |
 | `default_value_` | The value of the option when it is absent, as text; see below. |
+| `environment_` | The name of an environment variable `etcli::run` falls back to when the command line leaves the option out; help shows `(env: NAME)`; see [the environment fallback](#the-environment-fallback). |
 | `aliases_` | Other long names: `etcli::option_aliases("--overwrite")`. |
 | `completion_` | Completion metadata; see below. |
 
@@ -168,6 +170,31 @@ it: `error: unrecognized choice value 'date'; did you mean 'name'?`.
 `required_ = true` makes the parse fail with `missing_required_option` when
 the option is absent. An inherited required option is owed by every
 descendant command.
+
+### The environment fallback
+
+`environment_` names a variable, `FOO_BAR`: a letter or `_`, then letters,
+digits or `_`. It is not allowed on a `count` or `set_false` option, since no
+value could say what they mean. `parse` and `dispatch` never read the
+environment. `etcli::run` does, through the lookup in `run_options`, and
+`etcli::with_environment` does it for a program that wants the augmented
+arguments itself ([running a program](running-a-program.md#the-environment-fallback)).
+Help marks the option after its description, required and default marks:
+
+```text
+  -c, --config <text>  Config file (env: TOOL_CONFIG)
+```
+
+From [tests/command_lifecycle.t.cpp](../../tests/command_lifecycle.t.cpp):
+
+```cpp
+                       etcli::opt({.long_name_   = "--config",
+                                   .short_name_  = 'c',
+                                   .description_ = "Config file",
+                                   .value_       = etcli::value_kind::text,
+                                   .action_      = etcli::option_action::set,
+                                   .environment_ = "TOOL_CONFIG"}),
+```
 
 ## Constraint groups
 

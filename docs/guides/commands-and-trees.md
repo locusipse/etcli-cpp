@@ -40,12 +40,69 @@ The full declaration is in the example file. Each command has:
 | `summary_` | One line, shown first in its help and in its parent's command list. |
 | `description_` | Optional longer text, shown in its own help. |
 | `aliases_` | Other words that select it: `etcli::command_aliases("cp")`. |
+| `visibility_` | `visible` (default), `hidden` or `deprecated`; see [hidden and deprecated commands](#hidden-and-deprecated-commands). |
+| `deprecation_` | The replacement and message of a deprecated command: `etcli::deprecation{.replacement_ = "copy", .message_ = "removed in 2.0"}`. |
 | `options_` | `etcli::options(...)`; see [options and positionals](options-and-positionals.md). |
 | `positionals_` | `etcli::positionals(...)`. |
 | `constraints_` | `etcli::constraints(...)`: groups of options that limit each other. |
 | `subcommands_` | `etcli::subcommands(...)`: nested `cmd` values. |
 
 Fields are designated initializers and must appear in the order above.
+
+## Hidden and deprecated commands
+
+A command is `visible`, `hidden` or `deprecated`. A hidden command is left out
+of its parent's `Commands:` list, and the ` <command>` of the usage line is
+dropped when every child of a command is hidden. It is still selected by its
+name and its aliases, and its own `--help` renders. A deprecated command stays
+in the list and help marks it; `deprecation_` adds what replaces it and why.
+From [tests/command_lifecycle.t.cpp](../../tests/command_lifecycle.t.cpp):
+
+```cpp
+        etcli::cmd({.name_        = "legacy",
+                    .summary_     = "Old copy",
+                    .visibility_  = etcli::visibility::deprecated,
+                    .deprecation_ = etcli::deprecation{.replacement_ = "copy", .message_ = "removed in 2.0"}}),
+        etcli::cmd({.name_ = "older", .summary_ = "Older", .visibility_ = etcli::visibility::deprecated}),
+        etcli::cmd({.name_ = "secret", .summary_ = "Internal", .visibility_ = etcli::visibility::hidden}),
+```
+
+```text
+Commands:
+  copy, cp             Copy files
+  legacy               Old copy (deprecated; use copy; removed in 2.0)
+  older                Older (deprecated)
+  group                Grouped
+```
+
+`etcli::deprecation` holds two strings, `replacement_` and `message_`, either
+of which may be empty; help shows `(deprecated)`, then `; use <replacement>`,
+then `; <message>`. The same type is the `deprecation_` of an option. The
+fields come after `aliases_` and before `options_`, in this order:
+`name_`, `summary_`, `description_`, `aliases_`, `visibility_`, `deprecation_`,
+`options_`, ... . `etcli.run` warns when a deprecated command is selected
+([running a program](running-a-program.md#deprecation-warnings)).
+
+Validation rejects deprecation text on a declaration that is not
+`deprecated`, and a root that is not `visible` (`coherent_visibility`).
+
+## Suggestions
+
+An unknown command word that is within edit distance 2 of a visible command's
+name or alias gets `; did you mean '<name>'?` in `render_parse_error`, and the
+same word is `parse_error::suggestion()`:
+
+```text
+error: unrecognized command 'cpoy'; did you mean 'copy'?
+```
+
+The nearest spelling wins; on a tie the first declared, a name before its
+aliases. Hidden commands and options are never suggested. The suggestion is a
+view into the tree, or into the error itself for a short option, so it needs no
+buffer; it is empty when nothing is near. Unknown options are described in
+[help and errors](help-and-errors.md#parse-errors). The staged
+`select_command` finds the same suggestion (`command_selection::suggestion()`)
+and `unknown_command_error` carries it into the error.
 
 ## Validation
 

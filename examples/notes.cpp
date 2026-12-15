@@ -1,13 +1,18 @@
 // notes: a program run by `etcli::run`.
 //
 // Shows what `etcli.run` adds to the parser: handlers attached to commands by
-// path, the exit-code policy, `--version`, a deprecation warning, help coloured
-// for a terminal, and a failure a handler reports. `main` is the whole of the
+// path, the exit-code policy, `--version`, deprecation warnings for an option and
+// a command, a hidden command, an option filled from the environment, a "did you
+// mean" for a mistyped command, help coloured for a terminal, and a failure a
+// handler reports. `main` is the whole of the
 // process-facing code: it names the streams, says whether stdout is a terminal
 // and how to read the environment, and returns the code `run` gives it.
 //
 //   notes add "buy milk" --tag home
+//   NOTES_TAG=work notes add "send report"
 //   notes remove 7
+//   notes delete 7
+//   notes lst
 //   notes --version
 //
 // `stdout` and `stderr` are macros, so `import std;` cannot carry them; a
@@ -32,7 +37,10 @@ constexpr auto tree = etcli::cmd({
                     .description_ = "Say more",
                     .value_       = etcli::value_kind::boolean,
                     .action_      = etcli::option_action::count}),
-        etcli::opt({.long_name_ = "--legacy", .description_ = "The old format", .visibility_ = etcli::visibility::deprecated})),
+        etcli::opt({.long_name_   = "--legacy",
+                    .description_ = "The old format",
+                    .visibility_  = etcli::visibility::deprecated,
+                    .deprecation_ = etcli::deprecation{.replacement_ = "--verbose", .message_ = "removed in 2.0"}})),
     .subcommands_ = etcli::subcommands(
         etcli::cmd({
             .name_        = "add",
@@ -41,7 +49,8 @@ constexpr auto tree = etcli::cmd({
                                                        .short_name_  = 't',
                                                        .description_ = "Label the note; repeatable",
                                                        .value_       = etcli::value_kind::text,
-                                                       .action_      = etcli::option_action::append})),
+                                                       .action_      = etcli::option_action::append,
+                                                       .environment_ = "NOTES_TAG"})),
             .positionals_ = etcli::positionals(etcli::pos({.name_ = "text", .description_ = "What to remember"})),
         }),
         etcli::cmd({
@@ -50,7 +59,17 @@ constexpr auto tree = etcli::cmd({
             .positionals_ = etcli::positionals(etcli::pos(
                 {.name_ = "number", .description_ = "The note's number", .value_ = etcli::value_kind::unsigned_integer})),
         }),
-        etcli::cmd({.name_ = "list", .summary_ = "List the notes"})),
+        etcli::cmd({.name_ = "list", .summary_ = "List the notes"}),
+        // Still selectable, but a warning names what replaces it; a hidden command
+        // is left out of help and never suggested.
+        etcli::cmd(
+            {.name_        = "delete",
+             .summary_     = "Remove a note",
+             .visibility_  = etcli::visibility::deprecated,
+             .deprecation_ = etcli::deprecation{.replacement_ = "remove"},
+             .positionals_ = etcli::positionals(etcli::pos(
+                 {.name_ = "number", .description_ = "The note's number", .value_ = etcli::value_kind::unsigned_integer}))}),
+        etcli::cmd({.name_ = "debug", .summary_ = "Show internals", .visibility_ = etcli::visibility::hidden})),
 });
 
 static_assert(etcli::valid(tree));
@@ -92,7 +111,9 @@ auto remove_note(etcli::invocation<tree, remove_command> const& call) -> etcli::
 // `list` has no handler: `run` writes its help instead.
 // [handlers]
 
-// The environment lookup: `run` only asks for `NO_COLOR`. A name arrives as a
+// The environment lookup: `run` asks it for `NO_COLOR`, and for the variable of
+// each option that names one and that the command line left out (`NOTES_TAG`
+// here). A name arrives as a
 // view, and `getenv` wants a terminated string, so it is copied into a small
 // buffer rather than into a `std::string`. It is a lambda because a lookup is a
 // reference to an object, not to a function.

@@ -5,7 +5,7 @@ and parsing arguments against it.
 
 ## Status
 
-Status (2026-12-14): not yet ready for a consumer, and no release is tagged.
+Status (2026-12-15): not yet ready for a consumer, and no release is tagged.
 Command trees (written or derived), compile-time validation, argv parsing,
 conversions, actions, and help and diagnostic rendering work, with a
 compile-fail lane and a libFuzzer lane. Defaults are applied, positionals are
@@ -15,9 +15,12 @@ boolean option is a flag, `--help` and `-h` end the parse with a help outcome,
 and a choice outside its candidates fails with the nearest candidate as a
 suggestion. A second module, `etcli.run`, attaches handlers to commands and runs
 a program: it writes help, errors and deprecation warnings through the
-writers you give it, colours help for a terminal and returns the exit code.
-Hidden and deprecated commands, the environment fallback, completion scripts,
-man pages and schemas are still missing.
+writers you give it, colours help for a terminal and returns the exit code (also when
+a write fails).
+Commands can be hidden or deprecated, an option can fall back to an environment
+variable, and an unknown command or option gets a "did you mean" within edit
+distance 2. Completion scripts, man pages and schemas are still missing, as are
+`value_name`, validators and the `duration` and `path` kinds.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.
@@ -148,7 +151,8 @@ target_link_libraries(app PRIVATE etcli::etcli etcli::run)
 
 `etcli::run` links `etcli::etcli`, and the package installs both. The runner
 writes only through the writers you pass it, learns whether stdout is a
-terminal and what `NO_COLOR` holds from you, and never exits; see
+terminal, what `NO_COLOR` holds and what the variables behind the environment
+fallback hold from you, and never exits; see
 [running a program](docs/guides/running-a-program.md) and
 [examples/notes.cpp](examples/notes.cpp). A program that renders its own
 output links `etcli::etcli` alone and keeps a library with no I/O.

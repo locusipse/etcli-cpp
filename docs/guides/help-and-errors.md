@@ -46,8 +46,11 @@ Constraints:
 
 A page has the summary, the usage line, the description, then sections for
 arguments, options, inherited ("global") options, subcommands and
-constraint groups. Hidden options are left out; deprecated ones are marked
-`(deprecated)`; required options are marked `(required)`. The layout is
+constraint groups. Hidden options and commands are left out; deprecated ones
+are marked `(deprecated)`, with `; use <replacement>` and `; <message>` when the
+declaration has them; required options are marked `(required)`. After the
+description an option's marks come in this order: `(required)`, the
+deprecation, `(default: ...)`, `(env: NAME)`. The layout is
 fixed and checked character by character in
 [tests/render.t.cpp](../../tests/render.t.cpp).
 
@@ -120,9 +123,26 @@ others), the command, option or positional it concerns, and the offending
 token. An `unknown_choice` error also carries `suggestion_index()`: the index,
 among the candidates of the option or positional it names, of the one nearest
 to the token within edit distance 2 (the first declared on a tie), or
-`etcli::npos`. It is the only suggestion etcli makes. A program can
-render its own messages from it; `parse_error_text(category)` gives the
-standard wording.
+`etcli::npos`.
+
+An unknown command, long option or short option also carries a suggestion,
+`suggestion()`, a `std::string_view`: the visible name or alias within edit
+distance 2 of the token, or empty. `render_parse_error` ends the line with
+`; did you mean '<x>'?` for it. A long option is compared without its
+`=value`, so `--forse=1` suggests `--force`. The candidates of an unknown option
+are the options of the selected command and its ancestors, root first, in
+declaration order; an unknown short option is offered the first visible short
+form, since every one is a single edit away. Hidden options are never
+suggested.
+
+```text
+error: unrecognized command 'cpoy'; did you mean 'copy'?
+error: unrecognized option '--forse=1'; did you mean '--force'?
+error: unrecognized short option '-q'; did you mean '-f'?
+```
+
+A program can render its own messages from the error;
+`parse_error_text(category)` gives the standard wording.
 
 ## Colour
 

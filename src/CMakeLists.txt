@@ -21,6 +21,7 @@ etcli_library(
     etcli-input.cppm
     etcli-parser.cppm
     etcli-option-grammar.cppm
+    etcli-argument-scan.cppm
     etcli-positional-grammar.cppm
     etcli-parse-errors.cppm
     etcli-parse-state.cppm

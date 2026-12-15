@@ -67,7 +67,8 @@ to `cmd_from` or use the value API:
 
 - The command's name, summary and subcommands are arguments of `cmd_from`.
 - `append` and `count` actions, choice sets, short names, aliases, hidden
-  options and constraint groups need the value API
+  options, deprecated commands and options with their `deprecation_` text,
+  `environment_` and constraint groups need the value API
   ([options and positionals](options-and-positionals.md)).
 - Derived options have no description, so help lists them without text:
 

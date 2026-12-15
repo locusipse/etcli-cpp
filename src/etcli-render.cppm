@@ -365,6 +365,64 @@ constexpr auto shown(visibility where) -> bool {
   return where != visibility::hidden;
 }
 
+/// @brief Whether a command has a child that help lists.
+/// @tparam Caps Capacity profile of the declaration.
+/// @param tree The declaration tree.
+/// @param command Pre-order index of the parent.
+/// @return True when at least one direct child is not hidden.
+///
+/// Decides ` <command>` in a usage line: a command whose children are all hidden
+/// has none a reader could type from help (SPEC-RENDER-2).
+template <capacities Caps>
+constexpr auto has_shown_child(command_tree<Caps> const& tree, std::size_t command) -> bool {
+  for (std::size_t index = 0; index < tree.count_; ++index) {
+    if (tree.nodes_.at(index).parent_ == command && shown(tree.nodes_.at(index).visibility_)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// @brief What follows a description in a help line.
+///
+/// A plain value so one writer serves options, positionals and commands. The
+/// order the line writes them in is the order a reader needs them: whether the
+/// argument must be supplied, whether it is going away, what it holds when left
+/// out, and where else it can come from.
+struct annotations {
+  /// @brief The text before the annotations.
+  std::string_view description_{};
+  /// @brief Whether `(required)` is written.
+  bool required_{false};
+  /// @brief Whether a deprecation is written.
+  bool deprecated_{false};
+  /// @brief What to use instead; written after `use` when not empty.
+  std::string_view replacement_{};
+  /// @brief Why; written last in the deprecation when not empty.
+  std::string_view message_{};
+  /// @brief The default, or empty.
+  std::string_view default_text_{};
+  /// @brief The environment variable, or empty.
+  std::string_view environment_{};
+};
+
+/// @brief Write a deprecation as `(deprecated[; use <replacement>][; <message>])`.
+/// @param sink The destination.
+/// @param replacement What to use instead, or empty.
+/// @param message Why, or empty.
+constexpr auto write_deprecation(text_sink& sink, std::string_view replacement, std::string_view message) -> void {
+  sink.write("(deprecated");
+  if (!replacement.empty()) {
+    sink.write("; use ");
+    sink.write(replacement);
+  }
+  if (!message.empty()) {
+    sink.write("; ");
+    sink.write(message);
+  }
+  sink.write(')');
+}
+
 /// @brief Walk from a command up to the root, collecting indices.
 /// @tparam Caps Capacity profile of the declaration.
 /// @param tree The declaration tree.
@@ -527,12 +585,11 @@ constexpr auto render_usage(command_tree<Caps> const& tree, std::size_t command,
   }
 
   // A command with children accepts one, and the reader needs to know that
-  // even though the children are listed further down.
-  for (std::size_t index = 0; index < tree.count_; ++index) {
-    if (tree.nodes_.at(index).parent_ == command) {
-      sink.write(" <command>");
-      break;
-    }
+  // even though the children are listed further down. Hidden children do not
+  // count: help names none of them, so a usage line that promised a command
+  // would promise one the page cannot show.
+  if (detail::has_shown_child(tree, command)) {
+    sink.write(" <command>");
   }
 
   return sink.result();
@@ -601,7 +658,7 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
     widen(node.positionals_.at(index).name_.size());
   }
   for (std::size_t index = 0; index < tree.count_; ++index) {
-    if (tree.nodes_.at(index).parent_ == command) {
+    if (tree.nodes_.at(index).parent_ == command && detail::shown(tree.nodes_.at(index).visibility_)) {
       widen(detail::command_label_width(tree.nodes_.at(index)));
     }
   }
@@ -616,43 +673,58 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
   // for what they must supply reads the annotation column, the same one
   // `(deprecated)` uses. Positionals need no equivalent — usage already
   // distinguishes them with `<>` versus `[]`.
-  auto const write_padded = [&sink, width](std::size_t used, std::string_view description, visibility where,
-                                           bool required = false, std::string_view default_text = {}) {
-    auto const deprecated = where == visibility::deprecated;
-    if (description.empty() && !deprecated && !required && default_text.empty()) {
+  auto const write_padded = [&sink, width](std::size_t used, detail::annotations const& note) {
+    if (note.description_.empty() && !note.deprecated_ && !note.required_ && note.default_text_.empty() &&
+        note.environment_.empty()) {
       return;
     }
     // Always at least two spaces, so an over-wide label pushes its description
     // right rather than colliding with it.
     sink.fill(' ', used < width ? width - used + 2 : 2);
-    sink.write(description);
-    auto written = !description.empty();
+    sink.write(note.description_);
+    auto       written  = !note.description_.empty();
+    auto const separate = [&sink, &written] {
+      if (written) {
+        sink.write(' ');
+      }
+      written = true;
+    };
     // Requiredness before lifecycle: whether a reader must supply the option is
     // the fact that changes what they type.
-    if (required) {
-      if (written) {
-        sink.write(' ');
-      }
+    if (note.required_) {
+      separate();
       sink.write("(required)");
-      written = true;
     }
-    if (deprecated) {
-      if (written) {
-        sink.write(' ');
-      }
-      sink.write("(deprecated)");
-      written = true;
+    if (note.deprecated_) {
+      separate();
+      detail::write_deprecation(sink, note.replacement_, note.message_);
     }
-    // The default last: it is what the argument holds when the reader says
-    // nothing, so it closes the line the way a value closes a sentence.
-    if (!default_text.empty()) {
-      if (written) {
-        sink.write(' ');
-      }
+    // The default after them: it is what the argument holds when the reader says
+    // nothing, so it closes the line the way a value closes a sentence. Where
+    // else a value can come from, the environment, follows it.
+    if (!note.default_text_.empty()) {
+      separate();
       sink.write("(default: ");
-      sink.write(default_text);
+      sink.write(note.default_text_);
       sink.write(')');
     }
+    if (!note.environment_.empty()) {
+      separate();
+      sink.write("(env: ");
+      sink.write(note.environment_);
+      sink.write(')');
+    }
+  };
+
+  // The annotations of an option, as every section that lists one writes them.
+  auto const option_note = [](auto const& option) {
+    return detail::annotations{.description_  = option.description_.view(),
+                               .required_     = option.required_,
+                               .deprecated_   = option.visibility_ == visibility::deprecated,
+                               .replacement_  = option.deprecation_.replacement_.view(),
+                               .message_      = option.deprecation_.message_.view(),
+                               .default_text_ = option.default_value_.view(),
+                               .environment_  = option.environment_.view()};
   };
 
   if (node.positional_count_ > 0) {
@@ -663,8 +735,8 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       auto const& positional = node.positionals_.at(index);
       sink.write("  ");
       sink.write(positional.name_.view());
-      write_padded(positional.name_.size(), positional.description_.view(), visibility::visible, false,
-                   positional.default_value_.view());
+      write_padded(positional.name_.size(), detail::annotations{.description_  = positional.description_.view(),
+                                                                .default_text_ = positional.default_value_.view()});
       sink.write('\n');
     }
   }
@@ -681,8 +753,7 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       }
       sink.write("  ");
       detail::write_option_label(option, sink, color);
-      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_,
-                   option.default_value_.view());
+      write_padded(detail::option_label_width(option), option_note(option));
       sink.write('\n');
     }
   }
@@ -705,8 +776,7 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
       }
       sink.write("  ");
       detail::write_option_label(option, sink, color);
-      write_padded(detail::option_label_width(option), option.description_.view(), option.visibility_, option.required_,
-                   option.default_value_.view());
+      write_padded(detail::option_label_width(option), option_note(option));
       sink.write('\n');
     }
   }
@@ -736,7 +806,7 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
   auto wrote_commands_heading = false;
   for (std::size_t index = 0; index < tree.count_; ++index) {
     auto const& child = tree.nodes_.at(index);
-    if (child.parent_ != command) {
+    if (child.parent_ != command || !detail::shown(child.visibility_)) {
       continue;
     }
     if (!wrote_commands_heading) {
@@ -747,7 +817,11 @@ constexpr auto render_help(command_tree<Caps> const& tree, std::size_t command, 
     }
     sink.write("  ");
     detail::write_command_label(child, sink, color);
-    write_padded(detail::command_label_width(child), child.summary_.view(), visibility::visible);
+    write_padded(detail::command_label_width(child),
+                 detail::annotations{.description_ = child.summary_.view(),
+                                     .deprecated_  = child.visibility_ == visibility::deprecated,
+                                     .replacement_ = child.deprecation_.replacement_.view(),
+                                     .message_     = child.deprecation_.message_.view()});
     sink.write('\n');
   }
 
@@ -850,20 +924,28 @@ constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error co
         sink.write(group->members_[member].view());
       }
     }
+  } else if (error.environment_ && error.category_ == parse_error_category::unexpected_option_value) {
+    // A value from the environment is quoted whole, as the option it would have
+    // been typed to: `'--color=yes'`, however long the value is.
+    sink.write(" '");
+    sink.write(detail::failing_option_name(tree, error));
+    sink.write('=');
+    sink.write(error.token_);
+    sink.write('\'');
   } else if (!error.token_.empty()) {
     sink.write(" '");
     sink.write(error.token_);
     sink.write('\'');
   }
 
-  // The one suggestion etcli makes: the declared candidate nearest an unknown
-  // choice value.
-  if (error.category_ == parse_error_category::unknown_choice) {
-    if (auto const candidate = detail::suggested_candidate(tree, error); !candidate.empty()) {
-      sink.write("; did you mean '");
-      sink.write(candidate);
-      sink.write("'?");
-    }
+  // The suggestion, when there is one: the declared candidate nearest an unknown
+  // choice value, or the declared spelling nearest an unknown command or option.
+  auto const suggestion =
+      error.category_ == parse_error_category::unknown_choice ? detail::suggested_candidate(tree, error) : error.suggestion();
+  if (!suggestion.empty()) {
+    sink.write("; did you mean '");
+    sink.write(suggestion);
+    sink.write("'?");
   }
 
   return sink.result();

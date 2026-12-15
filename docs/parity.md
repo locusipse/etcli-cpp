@@ -26,7 +26,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Command tree with nested subcommands | `Cmd` | have (`cmd`, `command_tree`) |
 | Command summary and long description | `desc`, `long_desc` | have (`summary_`, `description_`) |
 | Command aliases | have | have |
-| Hidden and deprecated commands | have | **gap**: visibility exists on options only |
+| Hidden and deprecated commands | have | have (`visibility_`, `deprecation_`; help marks or leaves them out) |
 | Long and short flags, flag aliases | have | have |
 | Hidden and deprecated flags | have | have (`visibility`; help marks `(deprecated)`) |
 | Value kinds: bool, string, int, float, choice | have | have (`boolean`, `text`, `signed_integer`, `floating`, `choice`); also `unsigned_integer` |
@@ -42,11 +42,11 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Positional value conversion | have | have (`apply_positional`, `result_from`) |
 | Custom value validators | `validator` | **gap** |
 | `value_name` placeholder in help and man pages | have | **gap** |
-| Environment fallback (`Flag.env`) | have, runner only | **gap** |
-| Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap** |
+| Environment fallback (`Flag.env`) | have, runner only | have (`environment_`; `run` and `with_environment`; `parse` and `dispatch` never read it) |
+| Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap**: lands with the man pages, in step 5 |
 | Static and file/directory value completion | have | partial: declared (`completion`), nothing generates from it |
 | Dynamic value completion | `Completion.dynamic` | partial: a reserved provider name only |
-| Compile-time validation of the tree, with compile-fail tests | have | have (34 fixtures; the handler table is checked against the tree at compile time) |
+| Compile-time validation of the tree, with compile-fail tests | have | have (38 fixtures; the handler table is checked against the tree at compile time) |
 
 ### Parsing
 
@@ -58,7 +58,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | A bool flag takes `--x`, `--x=true`, `--x=false` and, when negatable, `--no-x`; `--x true` leaves `true` as a positional | have | have (a boolean option with no action is `set_true`) |
 | `--help` and `-h` before `--` end the parse with a help outcome | have (SPEC-PARSE-8) | have (`help_requested()`; the caller renders; `--help` and `h` are reserved names) |
 | Choice membership checked during the parse, with a nearest-match suggestion | have (edit distance 2) | have (`unknown_choice`; the suggestion is the candidate's index) |
-| Nearest-match suggestion for an unknown command or option | have | **gap** |
+| Nearest-match suggestion for an unknown command or option | have | have (`suggestion()`, edit distance 2; hidden names never) |
 | `parse` requires a valid tree | comptime | have (compile error; fixture `parse_invalid_tree`) |
 | Typed result for the matched command | `ArgsType` | have (`result_from`; a repeated field is a span over caller storage) |
 | No allocation in the parser | have | have, with an allocation guard |
@@ -71,10 +71,10 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Handlers attached to commands, and dispatch | `run`, `dispatch` | have (`etcli.run`: `handlers<tree>(on<"copy">(copy))`, `dispatch`; a handler takes its typed invocation, so there is no cast) |
 | A runner owning help, `--version`, `--about`, exit codes 0/2/1 | `cli.run` | have (`etcli::run`; the caller passes writers, `stdout_is_terminal_` and an environment lookup, and gets the code back) |
 | Deprecation warnings when a deprecated option is used | runner | have (`warning: '--name' is deprecated`, canonical name, in declaration order, before the handler) |
-| Deprecation warning for a deprecated command | runner | **gap**: no deprecated commands until step 4 |
-| Deprecation warning for a deprecated flag that came from the environment fallback | runner | **gap**: no fallback until step 4 |
+| Deprecation warning for a deprecated command | runner | have (`warning: 'name' is deprecated[; use X][; message]`, before the option warnings) |
+| Deprecation warning for a deprecated flag that came from the environment fallback | runner | have (warns as if typed) |
 | Coloured help with `NO_COLOR` and TTY detection | runner | have (`render_options{.color_ = true}`; `color_mode`, `stdout_is_terminal_`, the lookup) |
-| What the runner does when a write fails | `cli.run` returns the error | unspecified: a failed write changes neither the run nor the exit code, and `run_options` has no field for it yet |
+| What the runner does when a write fails | `cli.run` returns the error | have (`exit_codes::write_error_`, default 1; nothing more is written and no later handler runs; `dispatch_result::write_failed()`) |
 
 ### Generated outputs
 
@@ -139,18 +139,22 @@ order follows what the first consumer needs.
    stdout with 0, usage errors to stderr with 2, handler errors with 1),
    deprecation warnings for deprecated options and coloured help. The runner
    reaches the process only through the caller's writers, terminal flag and
-   environment lookup, so the core keeps its guarantees. Two parts wait for
-   step 4 because they need what it adds: the warning for a deprecated command
-   and the warning for a deprecated flag set by the environment fallback. What
-   the runner should do when a writer fails is not specified yet; today it
-   changes nothing.
-4. **Declaration parity:** hidden and deprecated commands, `value_name`,
-   custom validators, `duration` and `path` kinds,
-   nearest-match suggestions for unknown commands and options, environment
-   fallback in the runner (with the deprecation warning for a flag it sets),
-   the warning for a deprecated command, `doc` content for man pages.
+   environment lookup, so the core keeps its guarantees. Two parts needed what
+   step 4a adds, and it landed both: the warning for a deprecated command and the
+   warning for a deprecated flag set by the environment fallback.
+4. **Declaration parity**, in two pull requests.
+   *4a, commands and environment* (done 2026-12-15, change P-167): hidden and
+   deprecated commands with deprecation text on commands and options,
+   nearest-match suggestions for unknown commands and options, the
+   environment fallback in the runner (with the deprecation warning for a
+   flag it sets), the warning for a deprecated command, what the runner does
+   when a writer fails (`write_error_`), and an unconvertible value reported
+   as `invalid_value`.
+   *4b, still open:* `value_name`, custom validators, the `duration` and
+   `path` kinds.
 5. **Generators:** completion scripts for bash, zsh and fish with static
-   value completion; the `__complete` builtin; man pages; schema JSON;
+   value completion; the `__complete` builtin; man pages, with the `doc`
+   content only they read (examples, exit statuses, see also); schema JSON;
    packaging artifacts. Their output should match etcli-zig's for the same
    tree wherever the formats allow, so one set of golden files can check both.
 6. **First consumers:** the first-party C++ command-line programs, which

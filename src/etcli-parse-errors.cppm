@@ -151,6 +151,43 @@ export struct parse_error {
    * from the declaration and the error holds no string.
    */
   std::size_t suggestion_index_{npos};
+  /**
+   * @brief The nearest declared spelling of an unknown command or long option.
+   *
+   * Set for `parse_error_category::unknown_command` and
+   * `parse_error_category::unknown_long_option`, and then only when a visible
+   * spelling lies within edit distance 2 of the offending text (SPEC-ERR-3). A
+   * view into the declaration tree, which outlives the parse. An unknown short
+   * option keeps its suggestion in @ref suggestion_short_ instead; read either
+   * through @ref suggestion().
+   */
+  std::string_view suggestion_{};
+  /**
+   * @brief The `-x` form nearest an unknown short option, as `{'-', x}`, or zeros.
+   *
+   * A short form is not stored as one string anywhere in the tree (a short name is
+   * a single character), so the error carries the two characters itself.
+   */
+  std::array<char, 2> suggestion_short_{};
+  /**
+   * @brief Whether @ref token_ is the value of an environment variable, not a command-line token.
+   *
+   * Set by `etcli::with_environment` for a `set_true` option whose variable holds
+   * something other than `true` or `false`: the error is
+   * `parse_error_category::unexpected_option_value`, @ref token_ is the whole
+   * value as the lookup returned it (never shortened), and @ref command_index_ and
+   * @ref option_index_ name the option. `render_parse_error` then quotes
+   * `'--name=<value>'`, the line the same value typed would give.
+   */
+  bool environment_{false};
+
+  /**
+   * @brief Whether the offending token is an environment variable's value.
+   * @return True when @ref environment_ is set.
+   */
+  [[nodiscard]] constexpr auto from_environment() const -> bool {
+    return environment_;
+  }
 
   /**
    * @brief The failure category.
@@ -225,6 +262,24 @@ export struct parse_error {
   }
 
   /**
+   * @brief The suggested spelling for an unknown command, long option or short option.
+   *
+   * For an unknown command or long option it is a view into the declaration tree;
+   * for an unknown short option it is a view of this error's own two characters
+   * (`-x`), so it is valid while this value is alive and not copied from. An
+   * unknown choice value has no spelling here: it names a candidate by
+   * @ref suggestion_index().
+   *
+   * @return The suggested spelling, or an empty view when none applies.
+   */
+  [[nodiscard]] constexpr auto suggestion() const -> std::string_view {
+    if (suggestion_short_[1] != no_short_name) {
+      return std::string_view{suggestion_short_.data(), suggestion_short_.size()};
+    }
+    return suggestion_;
+  }
+
+  /**
    * @brief Whether this value records a failure.
    * @return True when @ref category_ is not `parse_error_category::none`.
    */
@@ -235,7 +290,7 @@ export struct parse_error {
   /**
    * @brief Compare two parse errors by their contents.
    * @return True when category, token index, token, command, option, positional,
-   *         short-name, constraint context and suggestion all match.
+   *         short-name, constraint context and suggestions all match.
    */
   constexpr auto operator==(parse_error const&) const -> bool = default;
 };
@@ -259,7 +314,9 @@ export struct parse_error {
  * result is a `parse_error_category::none` value; otherwise it is a
  * `parse_error_category::unknown_command` naming the residual token (read from
  * @p cursor, which selection left positioned at it), its index, and the command
- * whose children were searched. Formats nothing; throws nothing.
+ * whose children were searched, and the suggestion the selection found for it
+ * (@ref command_selection::suggestion), as `parse` gives one. Formats nothing;
+ * throws nothing.
  *
  * @tparam Capacity Character capacity of the selection's stored path segments.
  * @tparam MaxDepth Maximum representable path depth of the selection.
@@ -279,7 +336,8 @@ export template <std::size_t Capacity, std::size_t MaxDepth>
     return parse_error{.category_      = parse_error_category::unknown_command,
                        .token_index_   = cursor.index(),
                        .token_         = cursor.exhausted() ? std::string_view{} : cursor.peek(),
-                       .command_index_ = selection.index()};
+                       .command_index_ = selection.index(),
+                       .suggestion_    = selection.suggestion()};
   }
   std::unreachable();
 }
@@ -312,13 +370,17 @@ export [[nodiscard]] constexpr auto to_parse_error(option_error const& error, st
     return parse_error{.category_      = parse_error_category::unknown_long_option,
                        .token_index_   = error.token_index_,
                        .token_         = error.token_,
-                       .command_index_ = command_index};
-  case option_error_kind::unknown_short_option:
-    return parse_error{.category_      = parse_error_category::unknown_short_option,
-                       .token_index_   = error.token_index_,
-                       .token_         = error.token_,
                        .command_index_ = command_index,
-                       .short_name_    = error.short_name_};
+                       .suggestion_    = error.suggestion_};
+  case option_error_kind::unknown_short_option:
+    return parse_error{.category_         = parse_error_category::unknown_short_option,
+                       .token_index_      = error.token_index_,
+                       .token_            = error.token_,
+                       .command_index_    = command_index,
+                       .short_name_       = error.short_name_,
+                       .suggestion_short_ = error.suggestion_short_ == no_short_name
+                                                ? std::array<char, 2>{}
+                                                : std::array<char, 2>{'-', error.suggestion_short_}};
   case option_error_kind::missing_value:
     return parse_error{.category_      = parse_error_category::missing_option_value,
                        .token_index_   = error.token_index_,

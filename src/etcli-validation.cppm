@@ -324,27 +324,86 @@ consteval auto unique_command_names(command_tree<Caps> const& tree) -> bool {
 }
 
 /**
- * @brief Verify that option visibility is coherent with requiredness.
+ * @brief Verify that visibility, requiredness and deprecation text agree.
  *
  * Conservative: the specification enumerates @ref visibility as exactly one of
- * visible, hidden, or deprecated and does not define a disallowed combination,
- * so this predicate rejects the one representable-but-incoherent case — a
- * @ref option_node::required_ option that is @ref visibility::hidden. A required
- * option the user must supply cannot also be absent from every generated
- * surface. Deprecated-and-required is permitted because deprecated declarations
- * are still shown.
+ * visible, hidden, or deprecated and does not define a disallowed combination
+ * beyond these, so this predicate rejects the representable-but-incoherent
+ * cases:
+ *
+ *  - a @ref option_node::required_ option that is @ref visibility::hidden. A
+ *    required option the user must supply cannot also be absent from every
+ *    generated surface. Deprecated-and-required is permitted because deprecated
+ *    declarations are still shown;
+ *  - deprecation text (a replacement or a message) on an option or a command
+ *    that is not @ref visibility::deprecated, because nothing shows it
+ *    (SPEC-TREE-10);
+ *  - a root command that is not @ref visibility::visible. The root is the
+ *    program: a hidden or deprecated root could not be named, listed or warned
+ *    about, so the declaration is rejected rather than ignored (SPEC-TREE-9).
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
- * @return True when no required option is hidden.
+ * @return True when every declaration's visibility is coherent.
  */
 export template <capacities Caps>
 consteval auto coherent_visibility(command_tree<Caps> const& tree) -> bool {
   for (std::size_t node = 0; node < tree.count_; ++node) {
     auto const& command = tree.nodes_.at(node);
+    if (command.parent_ == npos && command.visibility_ != visibility::visible) {
+      return false;
+    }
+    if (command.deprecation_.has_text() && command.visibility_ != visibility::deprecated) {
+      return false;
+    }
     for (std::size_t index = 0; index < command.option_count_; ++index) {
       auto const& option = command.options_.at(index);
       if (option.required_ && option.visibility_ == visibility::hidden) {
+        return false;
+      }
+      if (option.deprecation_.has_text() && option.visibility_ != visibility::deprecated) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * @brief Verify that every option's environment fallback is well formed.
+ *
+ * An `environment_` name, when declared, is an ASCII letter or `_` followed by
+ * letters, digits or `_`: the names an environment accepts everywhere. Only an
+ * option that takes a value, or a `set_true` flag, can be filled from a
+ * variable; a `count` or `set_false` option has nothing the variable could say,
+ * so an `environment_` on one is rejected rather than ignored (SPEC-OPT-13,
+ * SPEC-VAL-21).
+ *
+ * @tparam Caps Capacity profile of the tree.
+ * @param tree Declaration tree to inspect.
+ * @return True when every declared environment name is well formed and sits on
+ *         an option that can use it.
+ */
+export template <capacities Caps>
+consteval auto coherent_environment(command_tree<Caps> const& tree) -> bool {
+  for (std::size_t node = 0; node < tree.count_; ++node) {
+    auto const& command = tree.nodes_.at(node);
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      auto const& option = command.options_.at(index);
+      if (option.environment_.empty()) {
+        continue;
+      }
+      auto const name = option.environment_.view();
+      if (!(detail::is_alpha(name.front()) || name.front() == '_')) {
+        return false;
+      }
+      for (auto const character : name) {
+        if (!(detail::is_alpha(character) || detail::is_digit(character) || character == '_')) {
+          return false;
+        }
+      }
+      auto const action = effective_action(option);
+      if (action == option_action::count || action == option_action::set_false) {
         return false;
       }
     }
@@ -694,7 +753,8 @@ consteval auto unreserved_names(command_tree<Caps> const& tree) -> bool {
  * The conjunction of the storage-integrity query @ref overflowed (negated) and
  * every semantic predicate in this partition: names, option-name and
  * command-name uniqueness, cross-level visible-option-spelling uniqueness along
- * each invocation path, visibility, positional ordering, action and default
+ * each invocation path, visibility and deprecation text, environment fallback,
+ * positional ordering, action and default
  * coherence, constraint references, completion coherence, reserved
  * dynamic-provider identity, generated-name distinctness, and the reserved help
  * names. A representative
@@ -708,9 +768,9 @@ consteval auto unreserved_names(command_tree<Caps> const& tree) -> bool {
 export template <capacities Caps>
 consteval auto valid(command_tree<Caps> const& tree) -> bool {
   return !overflowed(tree) && valid_names(tree) && unique_long_option_names(tree) && unique_path_option_names(tree) &&
-         unique_command_names(tree) && coherent_visibility(tree) && ordered_positionals(tree) && coherent_actions(tree) &&
-         coherent_defaults(tree) && valid_constraints(tree) && coherent_completion(tree) && valid_completion_providers(tree) &&
-         distinct_generated_names(tree) && unreserved_names(tree);
+         unique_command_names(tree) && coherent_visibility(tree) && coherent_environment(tree) && ordered_positionals(tree) &&
+         coherent_actions(tree) && coherent_defaults(tree) && valid_constraints(tree) && coherent_completion(tree) &&
+         valid_completion_providers(tree) && distinct_generated_names(tree) && unreserved_names(tree);
 }
 
 } // namespace etcli

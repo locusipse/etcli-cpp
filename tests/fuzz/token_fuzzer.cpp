@@ -48,7 +48,24 @@ constexpr auto fuzz_tree = etcli::cmd({
                                    etcli::opt({.long_name_ = "--color", .negatable_ = true}),
                                    etcli::opt({.long_name_  = "--format",
                                                .value_      = etcli::value_kind::choice,
-                                               .completion_ = etcli::choice_completion("json", "text")})),
+                                               .completion_ = etcli::choice_completion("json", "text")}),
+                                   // The environment fallback: a text option, a set_true flag (its value is
+                                   // inserted as one `--name=value` token) and an append option, plus a
+                                   // deprecated one, so the fallback, the "did you mean" search and the
+                                   // warnings all read the hostile tokens.
+                                   etcli::opt({.long_name_   = "--env-text",
+                                               .value_       = etcli::value_kind::text,
+                                               .action_      = etcli::option_action::set,
+                                               .environment_ = "FUZZ_TEXT"}),
+                                   etcli::opt({.long_name_ = "--env-flag", .environment_ = "FUZZ_FLAG"}),
+                                   etcli::opt({.long_name_   = "--env-tag",
+                                               .value_       = etcli::value_kind::text,
+                                               .action_      = etcli::option_action::append,
+                                               .environment_ = "FUZZ_TAG"}),
+                                   etcli::opt({.long_name_   = "--env-old",
+                                               .visibility_  = etcli::visibility::deprecated,
+                                               .deprecation_ = etcli::deprecation{.replacement_ = "--env-text"},
+                                               .environment_ = "FUZZ_OLD"})),
     .subcommands_ = etcli::subcommands(
         etcli::cmd({
             .name_        = "copy",
@@ -77,7 +94,14 @@ constexpr auto fuzz_tree = etcli::cmd({
         etcli::cmd({
             .name_    = "ping",
             .summary_ = "Argument-less leaf command",
-        })),
+        }),
+        // A hidden command and a deprecated one, so selection, suggestions and
+        // the Commands list meet hostile words.
+        etcli::cmd({.name_ = "secret", .summary_ = "Hidden", .visibility_ = etcli::visibility::hidden}),
+        etcli::cmd({.name_        = "old",
+                    .summary_     = "Deprecated",
+                    .visibility_  = etcli::visibility::deprecated,
+                    .deprecation_ = etcli::deprecation{.replacement_ = "copy", .message_ = "gone"}})),
 });
 
 static_assert(etcli::valid(fuzz_tree));
@@ -240,6 +264,7 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   sink += static_cast<std::size_t>(state.terminated());
   sink += static_cast<std::size_t>(state.help_requested());
   sink += state.error().suggestion_index();
+  sink += state.error().suggestion().size();
   sink += static_cast<std::size_t>(state.error().category());
   for (std::size_t index = 0; index < state.options().size(); ++index) {
     sink += state.options()[index].value().size();
@@ -338,6 +363,51 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   bounded_writer<8> dispatched{};
   auto const        dispatch_outcome = etcli::dispatch(fuzz_tree, fuzz_handlers, arguments, dispatched);
   sink += static_cast<std::size_t>(dispatch_outcome.outcome_) + dispatched.refused_;
+
+  // The environment fallback over the same hostile tokens, with a lookup that
+  // answers from them too: a variable's value is one of the tokens, so values of
+  // any length and any bytes are inserted, checked and (under `run`) converted.
+  // Into storage that fits, and into storage too small even for the arguments, so
+  // `capacity_exceeded` runs on every input that is merely long.
+  auto const lookup_fn = [&storage, count](std::string_view name) -> std::optional<std::string_view> {
+    auto const pick = (name.size() * 7 + static_cast<std::size_t>(name.back())) % (count + 1);
+    if (pick == count) {
+      return std::nullopt;
+    }
+    return storage.at(pick);
+  };
+  etcli::environment_lookup const                                                        lookup{lookup_fn};
+  etcli::environment_storage<fuzz_tree, etcli::environment_argument_capacity<fuzz_tree>> env_roomy{};
+  auto const filled = etcli::with_environment(fuzz_tree, arguments, lookup, env_roomy);
+  if (filled) {
+    sink += filled->size();
+    for (std::size_t index = 0; index < filled->size(); ++index) {
+      sink += (*filled)[index].size();
+    }
+    auto const augmented = etcli::parse<fuzz_tree>(*filled);
+    sink += static_cast<std::size_t>(augmented.failed()) + augmented.options().size();
+    std::array<char, 8> augmented_cramped{};
+    etcli::text_sink    augmented_diagnostic{augmented_cramped};
+    sink += etcli::render_parse_error(fuzz_tree, augmented.error(), augmented_diagnostic).required_;
+  } else {
+    sink += static_cast<std::size_t>(filled.error().category()) + filled.error().token().size();
+  }
+  etcli::environment_storage<fuzz_tree, 2> env_cramped{};
+  auto const                               tight_fill = etcli::with_environment(fuzz_tree, arguments, lookup, env_cramped);
+  sink += static_cast<std::size_t>(tight_fill.has_value());
+  if (!tight_fill) {
+    sink += static_cast<std::size_t>(tight_fill.error().category());
+  }
+  bounded_writer<4096> env_out{};
+  bounded_writer<4096> env_err{};
+  bounded_writer<8>    env_tight{};
+  auto const           env_code =
+      etcli::run(fuzz_tree, fuzz_handlers, arguments,
+                 etcli::run_options{.stdout_ = env_out, .stderr_ = env_err, .version_ = version_text, .environment_ = lookup});
+  auto const env_tight_code = etcli::run(fuzz_tree, fuzz_handlers, arguments,
+                                         etcli::run_options{.stdout_ = env_tight, .stderr_ = env_tight, .environment_ = lookup});
+  sink += static_cast<std::size_t>(env_code) + static_cast<std::size_t>(env_tight_code) + env_out.size_ + env_err.size_ +
+          env_tight.refused_;
 
   fuzz_sink = sink;
   return 0;
