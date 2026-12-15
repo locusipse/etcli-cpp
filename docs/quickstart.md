@@ -29,7 +29,9 @@ CPMAddPackage(NAME etcli GITHUB_REPOSITORY locusipse/etcli-cpp GIT_TAG <commit-o
 Or install etcli and find it as a package. The installed package ships the
 module interface units, and your build compiles them. This is the setup the
 `consumer_check` test builds on every run
-([tests/consumer/CMakeLists.txt](../tests/consumer/CMakeLists.txt)):
+([tests/consumer/CMakeLists.txt](../tests/consumer/CMakeLists.txt)), which
+imports both modules and so links `etcli::run` as well; a program that uses
+only the core links `etcli::etcli` alone:
 
 ```cmake
 cmake_minimum_required(VERSION 4.5)
@@ -44,7 +46,7 @@ find_package(etcli REQUIRED)
 
 add_executable(etcli_consumer main.cpp)
 set_target_properties(etcli_consumer PROPERTIES CXX_STANDARD 26 CXX_MODULE_STD ON)
-target_link_libraries(etcli_consumer PRIVATE etcli::etcli)
+target_link_libraries(etcli_consumer PRIVATE etcli::etcli etcli::run)
 ```
 
 Either way, configure with the compiler flags that select LLVM's libc++.
