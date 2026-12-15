@@ -56,8 +56,9 @@ constexpr auto is_candidate(std::string_view candidate) -> bool {
 export class candidate_writer {
 public:
   /// @brief Write through a writer.
-  /// @param out Where candidates go, one per line. It must outlive this object.
-  constexpr explicit candidate_writer(writer const& out) noexcept : _out{&out} {
+  /// @param out Where candidates go, one per line. A writer refers to its object, which must outlive this one; the
+  ///        writer itself is copied, so one made from a sink in the call is fine.
+  constexpr explicit candidate_writer(writer out) noexcept : _out{out} {
   }
 
   /// @brief Offer a candidate.
@@ -76,7 +77,7 @@ public:
     if (_failed) {
       return false;
     }
-    if (!(*_out)(candidate) || !(*_out)("\n")) {
+    if (!_out(candidate) || !_out("\n")) {
       _failed = true;
       return false;
     }
@@ -103,10 +104,10 @@ public:
   }
 
 private:
-  writer const* _out;
-  std::size_t   _written{0};
-  std::size_t   _skipped{0};
-  bool          _failed{false};
+  writer      _out;
+  std::size_t _written{0};
+  std::size_t _skipped{0};
+  bool        _failed{false};
 };
 
 /// @brief A reference to a program's providers, as `run_options` holds it.
