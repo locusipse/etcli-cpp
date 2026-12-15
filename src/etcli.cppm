@@ -26,6 +26,7 @@ export import :validation;
 export import :input;
 export import :parser;
 export import :option_grammar;
+export import :argument_scan;
 export import :positional_grammar;
 export import :parse_errors;
 export import :parse_state;

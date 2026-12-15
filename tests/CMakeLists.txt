@@ -36,7 +36,8 @@ etcli_test(unit
     typed_result.t.cpp
     results.t.cpp
     parse_placement.t.cpp
-    run.t.cpp)
+    run.t.cpp
+    command_lifecycle.t.cpp)
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------
 #
@@ -137,6 +138,12 @@ etcli_compile_fail(negation_capacity "${_cf}/declaration_negation_capacity.cpp" 
 etcli_compile_fail(reserved_help "${_cf}/declaration_reserved_help.cpp" "etcli declaration: reserved name")
 etcli_compile_fail(generated_path_collision "${_cf}/declaration_generated_path_collision.cpp"
   "etcli declaration: generated option collides along invocation path")
+etcli_compile_fail(environment_name "${_cf}/declaration_environment_name.cpp"
+  "etcli declaration: incoherent environment fallback")
+etcli_compile_fail(environment_action "${_cf}/declaration_environment_action.cpp"
+  "etcli declaration: incoherent environment fallback")
+etcli_compile_fail(deprecation_text "${_cf}/declaration_deprecation_text.cpp" "etcli declaration: incoherent visibility")
+etcli_compile_fail(root_visibility "${_cf}/declaration_root_visibility.cpp" "etcli declaration: incoherent visibility")
 
 # `parse` requires a valid tree (SPEC-VAL-20).
 etcli_compile_fail(parse_invalid_tree "${_cf}/parse_invalid_tree.cpp" "etcli parse: the declaration tree is not valid")

@@ -291,6 +291,21 @@ export struct option_error {
    * of the option that @ref command_index_ and @ref option_index_ name.
    */
   std::size_t suggestion_index_{npos};
+  /**
+   * @brief The long spelling nearest an unknown long option, or empty.
+   *
+   * Set only for `option_error_kind::unknown_long_option`, and then only when a
+   * visible option's spelling lies within edit distance 2 of the text before any
+   * `=` (SPEC-ERR-3). A view into the declaration tree.
+   */
+  std::string_view suggestion_{};
+  /**
+   * @brief The short name nearest an unknown short option, or `no_short_name`.
+   *
+   * Set only for `option_error_kind::unknown_short_option`, when a visible
+   * option with a short name exists within edit distance 2 (SPEC-ERR-3).
+   */
+  char suggestion_short_{no_short_name};
 
   /**
    * @brief The error classification.
@@ -353,7 +368,7 @@ export struct option_error {
   /**
    * @brief Compare two error signals by their contents.
    * @return True when kind, token index, token, short name, the declaring
-   *         command and option indices, and the suggestion all match.
+   *         command and option indices, and the suggestions all match.
    */
   constexpr auto operator==(option_error const&) const -> bool = default;
 };
@@ -559,6 +574,84 @@ template <auto Tree>
   return {};
 }
 
+// The character capacity of a tree's stored text: the bound on every candidate a
+// suggestion compares against.
+template <auto Tree>
+inline constexpr std::size_t suggestion_capacity = std::remove_cvref_t<decltype(Tree.nodes_[0].name_)>::capacity();
+
+// Edit distances at or below this give a suggestion (SPEC-ERR-3).
+inline constexpr std::size_t suggestion_bound = 2;
+
+// The nearest of the long spellings (canonical names, then aliases, of each
+// visible option) of the selected command's ancestors, root first, then its own,
+// to @p spelling, or an empty view when none is within `suggestion_bound`. The
+// first in that order wins a tie. A hidden option is never offered: help does not
+// list it, so an error must not reveal it.
+template <auto Tree>
+[[nodiscard]] constexpr auto nearest_long_option(std::size_t command_index, std::string_view spelling) -> std::string_view {
+  std::array<std::size_t, Tree.nodes_.size()> chain{};
+  std::size_t                                 depth = 0;
+  for (auto current = command_index; current != npos && depth < chain.size(); current = Tree.nodes_[current].parent_) {
+    chain[depth++] = current;
+  }
+  std::string_view best{};
+  std::size_t      best_distance = suggestion_bound + 1;
+  auto const       consider      = [&](std::string_view candidate) {
+    auto const distance = bounded_edit_distance<suggestion_capacity<Tree>>(spelling, candidate, suggestion_bound);
+    if (distance < best_distance) {
+      best_distance = distance;
+      best          = candidate;
+    }
+  };
+  for (auto position = depth; position-- > 0;) {
+    auto const& command = Tree.nodes_[chain[position]];
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      auto const& option = command.options_[index];
+      if (option.visibility_ == visibility::hidden) {
+        continue;
+      }
+      consider(option.long_name_.view());
+      for (std::size_t alias = 0; alias < option.aliases_.size(); ++alias) {
+        consider(option.aliases_[alias].view());
+      }
+    }
+  }
+  return best;
+}
+
+// The short name of the first visible option, ancestors root first and then the
+// selected command's own, whose `-x` form is within `suggestion_bound` of `-` and
+// @p character, or `no_short_name`. Two characters apart by at most one
+// substitution, so any visible short form qualifies and the first one wins.
+template <auto Tree>
+[[nodiscard]] constexpr auto nearest_short_option(std::size_t command_index, char character) -> char {
+  std::array<std::size_t, Tree.nodes_.size()> chain{};
+  std::size_t                                 depth = 0;
+  for (auto current = command_index; current != npos && depth < chain.size(); current = Tree.nodes_[current].parent_) {
+    chain[depth++] = current;
+  }
+  std::array<char, 2> const typed{'-', character};
+  char                      best          = no_short_name;
+  std::size_t               best_distance = suggestion_bound + 1;
+  for (auto position = depth; position-- > 0;) {
+    auto const& command = Tree.nodes_[chain[position]];
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      auto const& option = command.options_[index];
+      if (option.visibility_ == visibility::hidden || option.short_name_ == no_short_name) {
+        continue;
+      }
+      std::array<char, 2> const candidate{'-', option.short_name_};
+      auto const                distance = bounded_edit_distance<suggestion_capacity<Tree>>(
+          std::string_view{typed.data(), typed.size()}, std::string_view{candidate.data(), candidate.size()}, suggestion_bound);
+      if (distance < best_distance) {
+        best_distance = distance;
+        best          = option.short_name_;
+      }
+    }
+  }
+  return best;
+}
+
 } // namespace detail
 
 namespace detail {
@@ -682,7 +775,8 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
         result.error_ = option_error{.kind_        = option_error_kind::unknown_long_option,
                                      .token_index_ = token_index,
                                      .token_       = token,
-                                     .short_name_  = no_short_name};
+                                     .short_name_  = no_short_name,
+                                     .suggestion_  = detail::nearest_long_option<Tree>(command_index, spelling)};
         break;
       }
 
@@ -758,10 +852,11 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
       char const character = cluster[position];
       auto const match     = detail::resolve_short_option<Tree>(command_index, character);
       if (!match.matched()) {
-        result.error_ = option_error{.kind_        = option_error_kind::unknown_short_option,
-                                     .token_index_ = token_index,
-                                     .token_       = token,
-                                     .short_name_  = character};
+        result.error_ = option_error{.kind_             = option_error_kind::unknown_short_option,
+                                     .token_index_      = token_index,
+                                     .token_            = token,
+                                     .short_name_       = character,
+                                     .suggestion_short_ = detail::nearest_short_option<Tree>(command_index, character)};
         stop          = true;
         break;
       }

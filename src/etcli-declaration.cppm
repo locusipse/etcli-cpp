@@ -251,6 +251,41 @@ struct completion {
 };
 
 /**
+ * @brief What a deprecated command or option says about its replacement.
+ *
+ * Both fields are optional text. Help shows them as
+ * `(deprecated[; use <replacement>][; <message>])` and the runner's warning
+ * repeats them (SPEC-TREE-10). Only a declaration whose visibility is
+ * `visibility::deprecated` may carry text (`etcli::coherent_visibility`).
+ * `etcli::deprecation{.replacement_ = "new"}` is the default-capacity form; a
+ * tree with its own capacity profile writes `.deprecation_ = {.replacement_ =
+ * "new"}` so the text takes that profile's width.
+ *
+ * @tparam Caps Capacity profile (defaults to the simple tier).
+ */
+export template <capacities Caps = default_capacities>
+struct deprecation {
+  /** @brief What to use instead; empty when none is named. */
+  fixed_string<Caps.max_text_> replacement_{};
+  /** @brief Why or until when; empty when there is nothing to add. */
+  fixed_string<Caps.max_text_> message_{};
+
+  /**
+   * @brief Report whether the deprecation carries any text.
+   * @return True when a replacement or a message is declared.
+   */
+  [[nodiscard]] constexpr auto has_text() const -> bool {
+    return !replacement_.empty() || !message_.empty();
+  }
+
+  /**
+   * @brief Compare two deprecations by their text.
+   * @return True when replacement and message match.
+   */
+  constexpr auto operator==(deprecation const&) const -> bool = default;
+};
+
+/**
  * @brief A value-oriented option declaration.
  *
  * Authored with designated initializers through `opt`, so a call names each
@@ -273,6 +308,13 @@ struct option_node {
   option_action action_{option_action::automatic};
   /** @brief Generated-surface visibility. */
   visibility visibility_{visibility::visible};
+  /**
+   * @brief The replacement and message of a `deprecated` option.
+   *
+   * Allowed only when @ref visibility_ is `visibility::deprecated`
+   * (`etcli::coherent_visibility`). Help and the runner's warning show it.
+   */
+  deprecation<Caps> deprecation_{};
   /** @brief Whether the option must be supplied. */
   bool required_{false};
   /**
@@ -284,6 +326,15 @@ struct option_node {
   bool negatable_{false};
   /** @brief Rendered default value; empty means no declared default. */
   fixed_string<Caps.max_text_> default_value_{};
+  /**
+   * @brief The environment variable that fills the option when the arguments
+   *        leave it out; empty means none.
+   *
+   * Only `etcli.run`'s `run` and `with_environment` read it (SPEC-OPT-13).
+   * `parse` and `dispatch` never do. It may not be set on a `count` or
+   * `set_false` option (`etcli::coherent_environment`).
+   */
+  fixed_string<Caps.max_text_> environment_{};
   /** @brief Alternate long spellings for the option. */
   text_list<Caps, Caps.max_aliases_> aliases_{};
   /** @brief Value-completion metadata. */
@@ -400,6 +451,10 @@ struct command_node {
   fixed_string<Caps.max_text_> description_{};
   /** @brief Alternate command spellings. */
   text_list<Caps, Caps.max_aliases_> aliases_{};
+  /** @brief Generated-surface visibility; the root is always `visible`. */
+  visibility visibility_{visibility::visible};
+  /** @brief The replacement and message of a `deprecated` command. */
+  deprecation<Caps> deprecation_{};
   /** @brief Local option storage; only the first @ref option_count_ are valid. */
   std::array<option_node<Caps>, Caps.max_options_> options_{};
   /** @brief Number of valid local options. */
@@ -520,6 +575,10 @@ struct command_spec {
   fixed_string<Caps.max_text_> description_{};
   /** @brief Command aliases (see `command_aliases`). */
   text_list<Caps, Caps.max_aliases_> aliases_{};
+  /** @brief Generated-surface visibility of the command. */
+  visibility visibility_{visibility::visible};
+  /** @brief The replacement and message of a `deprecated` command. */
+  deprecation<Caps> deprecation_{};
   /** @brief Local options (see `options`). */
   option_set<Caps> options_{};
   /** @brief Local positionals (see `positionals`). */
@@ -855,6 +914,8 @@ consteval auto cmd(std::type_identity_t<command_spec<Caps>> spec) -> command_tre
   root.summary_                                                                 = spec.summary_;
   root.description_                                                             = spec.description_;
   root.aliases_                                                                 = spec.aliases_;
+  root.visibility_                                                              = spec.visibility_;
+  root.deprecation_                                                             = spec.deprecation_;
   root.options_                                                                 = spec.options_.items_;
   root.option_count_                                                            = spec.options_.count_;
   root.positionals_                                                             = spec.positionals_.items_;
@@ -1111,13 +1172,16 @@ consteval auto overflowed(command_tree<Caps> const& tree) -> bool {
   for (std::size_t node = 0; node < tree.count_; ++node) {
     auto const& command = tree.nodes_.at(node);
     if (command.name_.overflowed() || command.summary_.overflowed() || command.description_.overflowed() ||
-        detail::any_overflow(command.aliases_)) {
+        detail::any_overflow(command.aliases_) || command.deprecation_.replacement_.overflowed() ||
+        command.deprecation_.message_.overflowed()) {
       return true;
     }
     for (std::size_t index = 0; index < command.option_count_; ++index) {
       auto const& option = command.options_.at(index);
       if (option.long_name_.overflowed() || option.description_.overflowed() || option.default_value_.overflowed() ||
-          detail::any_overflow(option.aliases_) || detail::any_overflow(option.completion_)) {
+          option.environment_.overflowed() || option.deprecation_.replacement_.overflowed() ||
+          option.deprecation_.message_.overflowed() || detail::any_overflow(option.aliases_) ||
+          detail::any_overflow(option.completion_)) {
         return true;
       }
     }
