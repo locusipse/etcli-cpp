@@ -7,8 +7,10 @@ program that never does this links `etcli::etcli` (and perhaps `etcli::run`) and
 compiles none of it.
 
 ```cmake
-target_link_libraries(app PRIVATE etcli::etcli etcli::run etcli::generate)
+target_link_libraries(etcli_consumer PRIVATE etcli::etcli etcli::run etcli::generate)
 ```
+
+(That line is from [tests/consumer/CMakeLists.txt](../../tests/consumer/CMakeLists.txt).)
 
 `etcli::generate` links `etcli::etcli` and nothing else, and neither of the other
 modules imports it. Like the rest of the library it never allocates, and it

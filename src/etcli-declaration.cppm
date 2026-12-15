@@ -703,6 +703,12 @@ consteval auto no_completion() -> completion<Caps> {
 
 /**
  * @brief Completion metadata for a declared closed choice set.
+ *
+ * Each candidate must be non-empty and hold only ASCII letters, digits and
+ * `- _ . / @ % + , =`, because a completion script embeds it in a word the
+ * shell expands; any other character fails `etcli::valid`
+ * (@ref coherent_completion).
+ *
  * @tparam Caps Capacity profile (defaults to the simple tier).
  * @tparam Values Candidate string types.
  * @param values Choice candidates.
@@ -718,6 +724,12 @@ consteval auto choice_completion(Values... values) -> completion<Caps> {
 
 /**
  * @brief Completion metadata for a declared list of static candidates.
+ *
+ * Each candidate must be non-empty and hold only ASCII letters, digits and
+ * `- _ . / @ % + , =`, because a completion script embeds it in a word the
+ * shell expands; any other character fails `etcli::valid`
+ * (@ref coherent_completion).
+ *
  * @tparam Caps Capacity profile (defaults to the simple tier).
  * @tparam Values Candidate string types.
  * @param values Static candidates.
