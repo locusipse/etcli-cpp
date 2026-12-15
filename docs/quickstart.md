@@ -11,8 +11,10 @@ this page is copied from a file the test suite builds and runs.
   module dependencies.
 - C++26 with `import std;`.
 
-etcli is two C++ modules: the core, `etcli` (target `etcli::etcli`), and `etcli.run`
-(target `etcli::run`), which runs a program; this page uses the core.
+etcli is three C++ modules: the core, `etcli` (target `etcli::etcli`), `etcli.run`
+(target `etcli::run`), which runs a program, and `etcli.generate` (target
+`etcli::generate`), which writes completion scripts, man pages and a schema; this
+page uses the core.
 There are no headers to include.
 
 ## Add etcli to a project
@@ -164,7 +166,9 @@ An option with the action `append` and a variadic positional are a
 `std::span` over storage you own, which is what the `result_storage` is for;
 `greet` has none. To have handlers called, help and errors written and an exit
 code returned for you, use the second module, `etcli.run`
-([running a program](guides/running-a-program.md)).
+([running a program](guides/running-a-program.md)). To write completion scripts,
+man pages and a schema from the same tree, use the third, `etcli.generate`
+([generating outputs](guides/generating-outputs.md)).
 
 ## Next
 
@@ -178,4 +182,7 @@ code returned for you, use the second module, `etcli.run`
   option filled from the environment (`NOTES_TAG`), a "did you mean" for a
   mistyped command, a `duration` option, a `path` option with a value name
   (`--attach <FILE>`) and a validator on a positional.
+- [examples/pack.cpp](../examples/pack.cpp): completion scripts, man pages and a
+  schema as constants, a hidden command that writes them, and a dynamic
+  completion provider through `etcli.generate`.
 - [The guides](guides/README.md), one topic each.

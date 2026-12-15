@@ -69,8 +69,8 @@ are not durations. A value beyond what `std::chrono::nanoseconds` holds
 with `invalid`. A `path` is text kept as it is, the empty text included, and
 never checked against the file system; it differs from `text` in its help
 placeholder and its completion, which is `file_completion()` unless the option
-declares another. Nothing reads completion until the generators of
-[parity.md](../parity.md) step 5. From
+declares another. The completion scripts and the schema read it
+([generating outputs](generating-outputs.md)). From
 [examples/notes.cpp](../../examples/notes.cpp):
 
 ```cpp
@@ -354,5 +354,6 @@ Positionals are local to their command; they are not inherited.
 `choice_completion`, `static_completion`, `file_completion`,
 `directory_completion` or `dynamic_completion("provider")`. etcli stores and
 validates it, and help uses the choices. A `path` argument that declares none
-carries `file_completion()`. Nothing generates completion
-scripts from it yet ([parity.md](../parity.md), step 5).
+carries `file_completion()`. The completion scripts, man pages and schema of
+`etcli.generate` read it, and a `dynamic` provider is answered by the program
+([generating outputs](generating-outputs.md)).

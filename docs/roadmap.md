@@ -6,11 +6,12 @@
 > pull request (change P-151), and the parse behaviour step 2 found closed in
 > its second. Step 3, running a program, closed in change P-164 (M2.6). Step 4a,
 > commands and environment, closed in change P-167 (M2.7), and step 4b, values and
-> validators, in change P-170 (M2.8); step 4, declaration parity, is done. M3
-> below is superseded (Planar's CLI is Zig).
+> validators, in change P-170 (M2.8); step 4, declaration parity, is done. Step 5,
+> the generators, closed in change P-173 (M2.9). M3 below is superseded
+> (Planar's CLI is Zig).
 
-Current state: **the declaration, parse, result and run halves are in place, with
-parity step 4, declaration parity.** The
+Current state: **the declaration, parse, result, run and generate halves are in
+place, with parity step 5, the generators.** The
 library declares command trees — by hand or derived from a plain struct —
 validates them at compile time, parses argv, enforces required options and
 constraint groups, converts option and positional values, applies option and
@@ -26,13 +27,15 @@ environment variable (`with_environment`, used by `run`); an unknown command or
 option gets a "did you mean" within edit distance 2; and the runner stops at the
 first failed write and returns `write_error_`. An option can name its value for
 help (`<FILE>`), carry a validator that the parse runs on each value, and read a
-`duration` into `std::chrono::nanoseconds` or a `path`. Green on debug and asan,
-with lint clean; the release preset has not been run since step 3, and waits for
-the owner's go-ahead.
+`duration` into `std::chrono::nanoseconds` or a `path`. A third module,
+`etcli.generate`, writes completion scripts for bash, zsh and fish, man pages, the
+command schema and packaging artifacts, as constants or into caller storage, and
+`etcli.run` answers the scripts' `__complete` through providers. Green on debug
+and asan, with lint clean; the release preset has not been run since step 3, and
+waits for the owner's go-ahead.
 
-Not yet here: the generators, man-page content included
-([parity.md](parity.md) step 5),
-reflection itself, and integration into a real consumer. Read M2.5 before
+Not yet here: reflection itself, and integration into a real consumer
+([parity.md](parity.md) step 6). Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
 not everything a consumer needs.
 
@@ -281,6 +284,50 @@ Parity step 4b, change P-170.
       positional, a duration and a path, with ten new seeds; help asserted whole
       in `render.t.cpp`; the derived duration option equals the hand-written one
       in `derive.t.cpp`.
+
+## M2.9 — Generators (complete)
+
+Parity step 5, change P-173.
+
+- [x] **A third module.** `etcli.generate`, target `etcli::generate`
+      (`etcli_generate_library()`), installed and exported with the others and
+      imported by the consumer check. It imports `etcli` only; neither `etcli` nor
+      `etcli.run` imports it (ADR 0009).
+- [x] **Generators into a sink, and as constants.** Every generator is
+      `constexpr` and writes into a `text_sink`, reporting truncation and
+      measuring into an empty span; `etcli::generated<N>` holds the same output as
+      a constant sized at compile time. `include_hidden_` and
+      `include_deprecated_` choose what is listed.
+- [x] **Completion scripts.** `completion_script<shell>` for bash, zsh and
+      fish: commands, options with short forms, `--help`/`-h`, choice and static
+      candidates, files and directories, values after an option,
+      `--name=<prefix>` and, in bash and zsh, `-x<prefix>`. A candidate a shell
+      would expand is a compile error for the constant and writes nothing for the
+      runtime form.
+- [x] **Man pages.** `man_page`, `man_pages`, `man_page_count`,
+      `man_page_command` and `man_page_name`; the documentation only they read is a
+      table beside the tree (`docs<tree>(document<"copy">({...}))`) with
+      compile-time checks and eight fixtures.
+- [x] **The schema.** `schema_json`, flat and with `commandTree`, with every C0
+      control character escaped.
+- [x] **Artifacts.** `man_page_artifact`, `man_page_artifacts`,
+      `completion_artifact`, `schema_artifact`, with file names and destination
+      hints; the data is the generators' output.
+- [x] **Dynamic completion.** `providers<tree>(provide<"name">(fn))` checked
+      against the tree's declared names (fixtures for an unknown, a duplicate and
+      an ill-fitting provider), `complete`, `run_options::providers_`, and `run`
+      answers `__complete` first.
+- [x] **Parity with etcli-zig.** `tests/golden/` holds etcli-zig's snapshot files
+      and the files the same commit writes for a second tree; the generators'
+      output equals them but for the differences in
+      [parity.md](parity.md#differences-in-what-is-generated).
+- [x] **Coverage.** `tests/generate.t.cpp`, `tests/generate_golden.t.cpp` and
+      `tests/complete.t.cpp`; whole outputs asserted in `static_assert`; the
+      allocation guard covers the generators and `complete`; the fuzz walk renders
+      every generator into a large and a tiny sink and drives `__complete` with
+      hostile words, with eight new seeds; fourteen compile-fail fixtures; the
+      example `examples/pack.cpp`.
+- The `release` preset has not been run since step 3.
 
 ## M3 — Planar integration (superseded)
 

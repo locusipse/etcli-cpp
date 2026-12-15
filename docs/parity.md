@@ -31,7 +31,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Hidden and deprecated flags | have | have (`visibility`; help marks `(deprecated)`) |
 | Value kinds: bool, string, int, float, choice | have | have (`boolean`, `text`, `signed_integer`, `floating`, `choice`); also `unsigned_integer` |
 | `duration` kind (`10m`, `500ms`) | have | have (`value_kind::duration`, `convert_duration`; the same syntax, into `std::chrono::nanoseconds`; a default is checked at compile time) |
-| `path` kind (string that completes files) | have | have (`value_kind::path`, `convert_path`; help shows `<path>`; an argument with no declared completion carries `file_completion()`, which nothing reads until step 5) |
+| `path` kind (string that completes files) | have | have (`value_kind::path`, `convert_path`; help shows `<path>`; an argument with no declared completion carries `file_completion()`, which the completion scripts and the schema read) |
 | List flags (repeatable) | `.list` | have (`append`) |
 | Count flags (`-vvv`) | `.count` | have (`count`) |
 | `--no-<name>` negation | have | have (`negatable_`) |
@@ -41,12 +41,12 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Positional defaults | have | have (`default_value_` on an optional, single-valued positional) |
 | Positional value conversion | have | have (`apply_positional`, `result_from`) |
 | Custom value validators | `validator` | have (`validator_`, a pointer to a constant function of the text; the parse runs it on each value, after the choice check and before conversion; a rejection is `rejected_value`; a default it rejects is a compile error) |
-| `value_name` placeholder in help and man pages | have | have (`value_name_`; help shows it, and the man pages of step 5 will; see the note below) |
+| `value_name` placeholder in help and man pages | have | have (`value_name_`; help, the man pages and the schema show it; see the note below) |
 | Environment fallback (`Flag.env`) | have, runner only | have (`environment_`; `run` and `with_environment`; `parse` and `dispatch` never read it) |
-| Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap**: lands with the man pages, in step 5 |
-| Static and file/directory value completion | have | partial: declared (`completion`), nothing generates from it |
-| Dynamic value completion | `Completion.dynamic` | partial: a reserved provider name only |
-| Compile-time validation of the tree, with compile-fail tests | have | have (42 fixtures; the handler table is checked against the tree at compile time) |
+| Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have, in the command | have, in a table beside the tree (`docs<tree>(document<"copy">({...}))`, bounds of its own, checked against the tree at compile time); a different shape on purpose, see below |
+| Static and file/directory value completion | have | have (`choice_completion`, `static_completion`, `file_completion` and `directory_completion` are read by the three scripts and the schema) |
+| Dynamic value completion | `Completion.dynamic` | have (`dynamic_completion("name")` reserves the name; `providers<tree>(provide<"name">(fn))` gives it a function, checked against the tree) |
+| Compile-time validation of the tree, with compile-fail tests | have | have (56 fixtures; the handler, documentation and provider tables are checked against the tree at compile time) |
 
 A deliberate difference in help: etcli-zig's help ignores `value_name` and
 only its man pages and schema show it (SPEC-HELP-6); etcli-cpp's help already
@@ -90,11 +90,48 @@ change the other's help.
 |---|---|---|
 | Help and usage | have | have, rendered into caller storage |
 | Parse-error messages | have | have |
-| bash, zsh and fish completion scripts | have | **gap** |
-| `__complete` builtin for dynamic completion | have | **gap** |
-| Man pages | have | **gap** |
-| Command schema JSON | have | **gap** |
-| Packaging artifacts (name, category, destination hint) | `cli.artifacts` | **gap** |
+| bash, zsh and fish completion scripts | have | have (`etcli.generate`: `completion_script<shell>(tree, sink)` and the constant `completion_script<shell, tree>()`; byte for byte etcli-zig's for the same tree) |
+| `__complete` builtin for dynamic completion | have | have (`complete` and `run`, which answers `__complete` first through `run_options::providers_`) |
+| Man pages | have | have (`man_page`, `man_pages`, `man_page_name`; byte for byte etcli-zig's but for the ENVIRONMENT sentence and a constraint group's description) |
+| Command schema JSON | have | have (`schema_json`, flat and with `commandTree`; byte for byte etcli-zig's but for the differences below) |
+| Packaging artifacts (name, category, destination hint) | `cli.artifacts` | have (`man_page_artifact`, `man_page_artifacts`, `completion_artifact`, `schema_artifact`; constants only, since an artifact holds views) |
+
+### Differences in what is generated
+
+Where a tree can be declared in both libraries, the generators write what
+etcli-zig writes, and `tests/generate_golden.t.cpp` checks it against etcli-zig's
+own output (the snapshot files at commit `7944eca`, and the files that
+commit writes for a second tree with hidden and deprecated entries, nesting,
+environment variables and every documentation field). These are the
+differences, each there because the two declarations cannot say the same thing:
+
+- **Documentation lives in a table** beside the tree, keyed by command path,
+  not in the command as `Cmd.doc` (decision D5). A man page's text for the
+  same content is the same.
+- **A boolean flag has no default.** etcli-zig's `default false` on a flag is
+  the absence of a default in `set_true`, so a man page has no `, default: false`
+  and the schema's `default` is `null`.
+- **A constraint group has no description.** etcli-zig's `FLAG GROUPS` entry and
+  schema `description` carry the group's text; etcli-cpp's group is a kind, a
+  name and members, so the line is absent and the schema's `description` is
+  `""`. An unnamed group is labelled `constraint`.
+- **The schema's `completion`** reports what the tree declares (decision D6): a
+  `choice` option shows its candidates as `values`, and a `path` option or
+  positional shows `files`, where etcli-zig says `none`.
+- **The ENVIRONMENT section** names etcli-cpp's entry points: `run` or
+  `with_environment` where etcli-zig says `cli.run`.
+- **`uint`.** `unsigned_integer` is a kind etcli-zig lacks; the schema and a man
+  page name it `uint` and show the placeholder `N`. A boolean option that takes a
+  value (`set`, not `set_true`) shows `BOOL`.
+- **A variadic positional** is written `name...` in a man page's synopsis.
+- **A candidate with a character a shell would expand** (anything but letters,
+  digits and `- _ . / @ % + , =`) is a compile error for a constant and writes
+  nothing for the runtime form, and `complete` skips such a candidate; etcli-zig
+  writes it and leaves the shell to expand it.
+- **A hidden or excluded command's whole subtree** is left out of every output,
+  and so is a constraint group with a member that is left out.
+- **`[OPTIONS]`** in a synopsis is written when the page lists any option, not
+  when the command declares one.
 
 ### What etcli-cpp has that etcli-zig does not
 
@@ -116,7 +153,8 @@ Keep these; none is a reason to diverge from etcli-zig's behaviour.
 
 etcli-zig's own "Not supported" list (SPEC-NOT-1 to SPEC-NOT-15) applies here
 too: no prefix or case-insensitive matching, no config files, no other
-shells, no line wrapping, no writing files. Zig-specific decisions
+shells, no line wrapping, no writing files (the artifacts carry a name, the data and
+a destination hint; a program writes them itself). Zig-specific decisions
 (one module under two names, the pinned Zig compiler) have no C++ meaning.
 
 ## Order of work
@@ -167,11 +205,16 @@ order follows what the first consumer needs.
    parse error `rejected_value`; the `duration` kind into
    `std::chrono::nanoseconds`; and the `path` kind, completing file names unless
    declared otherwise.
-5. **Generators:** completion scripts for bash, zsh and fish with static
-   value completion; the `__complete` builtin; man pages, with the `doc`
-   content only they read (examples, exit statuses, see also); schema JSON;
-   packaging artifacts. Their output should match etcli-zig's for the same
-   tree wherever the formats allow, so one set of golden files can check both.
+5. **Generators** (done 2026-12-15, change P-173): a third module,
+   `etcli.generate` (target `etcli::generate`), with completion scripts for
+   bash, zsh and fish with static value completion; man pages, with the `doc`
+   content only they read (examples, exit statuses, see also) in a table beside
+   the tree; schema JSON; and packaging artifacts. Each writes into a sink you
+   own or is a constant sized at compile time. In `etcli.run`, the providers
+   table, `complete` and the `__complete` builtin `run` answers. Their output
+   matches etcli-zig's for the same tree except for the differences listed
+   under "Differences in what is generated", and the golden files of both are
+   compared in `tests/generate_golden.t.cpp`.
 6. **First consumers:** the first-party C++ command-line programs, which
    today parse their arguments through a thin wrapper over CLI11. Each moves
    in its own change and pins an etcli-cpp release.
