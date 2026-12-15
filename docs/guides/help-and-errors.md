@@ -62,8 +62,8 @@ ends with a help outcome, `state.help_requested()`, and
 `state.command_index()` names the command selected up to that token, so
 `files list --help` and `files --help list` ask for different pages. The
 program renders the page and chooses the exit code
-([parsing and results](parsing-and-results.md)). A runner that does this for
-you is planned ([parity.md](../parity.md), step 3).
+([parsing and results](parsing-and-results.md)), or hands the parse to the
+runner, which does both ([running a program](running-a-program.md)).
 
 ## Measuring first
 
@@ -124,10 +124,23 @@ to the token within edit distance 2 (the first declared on a tie), or
 render its own messages from it; `parse_error_text(category)` gives the
 standard wording.
 
+## Colour
+
+`render_help` takes a fourth argument, `etcli::render_options`. With
+`{.color_ = true}` each section header is bold and each command and option
+name cyan (`ESC[1m` and `ESC[36m`, closed by `ESC[0m`). The value placeholder,
+descriptions, the usage line and positional names stay plain, and the padding is
+computed from the uncoloured text, so with the escape sequences removed the
+page is byte for byte the plain one. The default is plain, and
+`render_usage` and `render_parse_error` never colour. The runner decides when
+to colour help ([running a program](running-a-program.md#colour)).
+
 ## Exit codes
 
-etcli does not choose exit codes. The examples use 0 for help, 2 for a usage
-error and 1 for other failures, the convention etcli-zig's runner follows.
+The core does not choose exit codes. The parse examples use 0 for help, 2 for a
+usage error and 1 for other failures, the convention etcli-zig's runner
+follows, and `etcli.run` applies it for you, with codes you can change
+([running a program](running-a-program.md)).
 
 ## Your own help format
 

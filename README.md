@@ -13,8 +13,11 @@ converted, and `result_from` fills in a typed result. The parse reads a line as
 etcli-zig does: command words and options stand anywhere before `--`, a
 boolean option is a flag, `--help` and `-h` end the parse with a help outcome,
 and a choice outside its candidates fails with the nearest candidate as a
-suggestion. Handlers, a runner, completion scripts, man pages and schemas are
-still missing.
+suggestion. A second module, `etcli.run`, attaches handlers to commands and runs
+a program: it writes help, errors and deprecation warnings through the
+writers you give it, colours help for a terminal and returns the exit code.
+Hidden and deprecated commands, the environment fallback, completion scripts,
+man pages and schemas are still missing.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.
@@ -135,6 +138,21 @@ find_package(etcli REQUIRED)
 target_link_libraries(app PRIVATE etcli::etcli)
 ```
 
+That is the core: `import etcli;` declares, parses and renders, and writes
+nothing. To have handlers called, help and errors written and an exit code
+returned, link the second module too and write `import etcli.run;`:
+
+```cmake
+target_link_libraries(app PRIVATE etcli::etcli etcli::run)
+```
+
+`etcli::run` links `etcli::etcli`, and the package installs both. The runner
+writes only through the writers you pass it, learns whether stdout is a
+terminal and what `NO_COLOR` holds from you, and never exits; see
+[running a program](docs/guides/running-a-program.md) and
+[examples/notes.cpp](examples/notes.cpp). A program that renders its own
+output links `etcli::etcli` alone and keeps a library with no I/O.
+
 The installed package ships module interface units, which your build
 recompiles. BMIs are not portable across compiler versions or flags and are
 never installed. The `consumer_check` test installs into a throwaway prefix,
@@ -157,16 +175,17 @@ the source tree.
 | | |
 |---|---|
 | **Modules only** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
-| **Allocation-free** | Parsing, conversion, results, errors, and help rendering allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
+| **Allocation-free** | Parsing, conversion, results, errors, help rendering, `dispatch` and `run` allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
 | **One introspection seam** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
 
 ## Layout
 
 | Path | Role |
 |---|---|
-| `src/` | The one `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
+| `src/` | The core `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
+| `src/run/` | The second module, `etcli.run` (`etcli-run-<partition>.cppm`): handlers, `dispatch`, `run` and the writers |
 | `tests/` | Catch2 suites; `foreign_renderer.t.cpp` proves a consumer can render its own help format from the declaration; `allocation_guard.cpp` backs ADR 0002; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
-| `cmake/module.cmake` | `etcli_library()` / `etcli_test()` — the only two target factories |
+| `cmake/module.cmake` | `etcli_library()`, `etcli_run_library()`, `etcli_test()` and `etcli_example()` — the target factories |
 | `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |
 | `examples/` | Complete programs, built and run by `ctest` (label `examples`) |

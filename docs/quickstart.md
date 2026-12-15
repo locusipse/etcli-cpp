@@ -158,8 +158,9 @@ fills in the declared defaults, so `--name` is `"world"` when it was not given:
 
 An option with the action `append` and a variadic positional are a
 `std::span` over storage you own, which is what the `result_storage` is for;
-`greet` has none. Handlers and dispatch are not there yet; see
-[parity.md](parity.md).
+`greet` has none. To have handlers called, help and errors written and an exit
+code returned for you, use the second module, `etcli.run`
+([running a program](guides/running-a-program.md)).
 
 ## Next
 
@@ -167,4 +168,6 @@ An option with the action `append` and a variadic positional are a
   inherited options and the rest of the option vocabulary.
 - [examples/derived.cpp](../examples/derived.cpp): a tree derived from a
   struct.
+- [examples/notes.cpp](../examples/notes.cpp): handlers, exit codes,
+  `--version`, colour and deprecation warnings through `etcli.run`.
 - [The guides](guides/README.md), one topic each.

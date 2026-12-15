@@ -4,9 +4,10 @@
 > ahead is ordered in [parity.md](parity.md): parity with etcli-zig, then the
 > engine as first consumer. M2.5's inert vocabulary closed in step 2's first
 > pull request (change P-151), and the parse behaviour step 2 found closed in
-> its second. M3 below is superseded (Planar's CLI is Zig).
+> its second. Step 3, running a program, closed in change P-164 (M2.6). M3
+> below is superseded (Planar's CLI is Zig).
 
-Current state: **the declaration, parse and result halves are in place.** The
+Current state: **the declaration, parse, result and run halves are in place.** The
 library declares command trees — by hand or derived from a plain struct —
 validates them at compile time, parses argv, enforces required options and
 constraint groups, converts option and positional values, applies option and
@@ -14,10 +15,12 @@ positional actions and declared defaults, builds the typed result of the matched
 command (`result_from`), and renders help and diagnostics into caller-owned
 storage. The parse reads a line as etcli-zig does: command words and options
 anywhere before `--`, a boolean option as a flag, `--help` and `-h` as a help
-outcome, and a choice checked during the parse. Green on debug, asan and
-release; lint clean.
+outcome, and a choice checked during the parse. A second module, `etcli.run`,
+attaches handlers to commands, dispatches, and runs a program with etcli-zig's
+exit-code policy. Green on debug, asan and release; lint clean.
 
-Not yet here: handlers and a runner, generators ([parity.md](parity.md)),
+Not yet here: hidden and deprecated commands, the environment fallback,
+generators ([parity.md](parity.md)),
 reflection itself, and integration into a real consumer. Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
 not everything a consumer needs.
@@ -174,6 +177,43 @@ between milestones rather than being dropped deliberately.
 The pinned libc++ cannot convert a floating value in a constant expression, so a
 floating default is checked at declaration by its spelling, and a result with a
 floating field is built at run time.
+
+## M2.6 — Run a program (complete)
+
+Parity step 3, change P-164. The core module still never runs a handler, writes
+to a stream, reads the environment or exits; a second module does, and reaches
+the process only through its caller.
+
+- [x] **`etcli.run`, a second module with its own target `etcli::run`.** It
+      imports `etcli`; it is not a partition, so the one-target rule for the
+      core's partitions is unchanged. Installed and exported with the core, and
+      `consumer_check` imports it from the installed package.
+- [x] **Handlers by path, checked at compile time.**
+      `handlers<tree>(on<"copy">(copy), ...)`; a handler takes
+      `invocation<Tree, Command>` (its own result, an ancestor's, the parse) and
+      returns `handler_result`. A path naming no command, a path named twice and
+      a handler that does not fit are compile errors, each with a fixture
+      (`handlers_unknown_path`, `handlers_duplicate_path`,
+      `handlers_wrong_signature`).
+- [x] **`dispatch` and `run`.** Exit codes 0, 2 and 1 and etcli-zig's streams;
+      `--version` and `--about` (and the words) as the only argument; coloured
+      help for `always`, or `automatic` on a terminal without `NO_COLOR`; a
+      deprecation warning per deprecated option used, in declaration order,
+      before the handler; a handler failure as `error: <name>[: <message>]` or
+      through a hook. Writers, the terminal flag and the environment lookup come
+      from the caller, so a whole run is checked in a `static_assert`
+      (`tests/run.t.cpp`).
+- [x] **Coloured help in the core.** `render_options{.color_ = true}` wraps
+      headers in bold and names in cyan with the plain page's padding;
+      `render_parse_error` accepts any `character_sink`, which is how the runner
+      writes an error line of any length whole.
+- [x] **No allocation.** The allocation guard covers `run` and `dispatch`; help
+      is rendered into a buffer sized at compile time to the largest page of the
+      tree. The fuzz walk runs both over hostile tokens into a roomy writer and
+      one that refuses.
+
+Left open: what `run` should do when a writer returns `false`. The spec leaves
+it out, so a failed write changes neither the run nor its exit code.
 
 ## M3 — Planar integration (superseded)
 

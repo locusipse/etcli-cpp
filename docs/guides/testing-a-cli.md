@@ -80,6 +80,13 @@ etcli_example_run(greet.unknown greet "greet: error: unrecognized option '--nmae
 decides the result by output alone. That lets one helper check both
 successful runs and usage errors.
 
+## Run a whole program
+
+With `etcli.run` the writers are yours, so a test passes ones that keep what
+they are given and checks the exit code and both streams. With `constexpr`
+handlers and writers over arrays, that check runs inside the compiler
+([running a program](running-a-program.md#testing-a-run)).
+
 ## In this repository
 
 `ctest --preset debug -L examples` runs the example programs.
