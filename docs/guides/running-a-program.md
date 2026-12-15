@@ -211,9 +211,14 @@ A program that wants the augmented line for its own parse calls
 It returns `std::expected<borrowed_arguments, parse_error>`. When the storage
 cannot hold the arguments and the insertions the result is `capacity_exceeded`,
 never a silent skip; `environment_argument_capacity<Tree>` is what `run` uses
-and always fits what the parse itself accepts. A `set_true` value is inserted
-as one `--name=value` token, kept in the storage, so a value longer than 8 bytes
-is quoted shortened in the error line; it is invalid either way.
+and always fits what the parse itself accepts. A `set_true` option takes `true`
+or `false`: `with_environment` inserts `--name=true` or `--name=false` as one
+token, in a buffer of the storage sized from the tree's longest such name. Any
+other value is an `unexpected_option_value` error returned for that option, with
+the whole value from the lookup as its token (`from_environment()` is true) and
+the line `error: option takes no value '--color=definitely-not-a-bool'`, however
+long the value is; nothing is shortened. The views the lookup returns must
+outlive the parse and the handler.
 
 ## dispatch
 

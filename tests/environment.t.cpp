@@ -423,10 +423,53 @@ TEST_CASE("a set_true option takes true or false from the environment, and nothi
   REQUIRE(run_copy(tokens_of<1>{"copy"}, environment_of(variable{"TOOL_COLOR", ""})).code_ == 2);
   REQUIRE(run_copy(tokens_of<1>{"copy"}, environment_of(variable{"TOOL_COLOR", "tru"})).code_ == 2);
   REQUIRE(run_copy(tokens_of<1>{"copy"}, environment_of(variable{"TOOL_COLOR", "TRUE"})).code_ == 2);
-  // A long bad value cannot pass for a good one, and the line quotes the part that was kept.
-  auto const long_value = run_copy(tokens_of<1>{"copy"}, environment_of(variable{"TOOL_COLOR", "true-but-much-longer"}));
+  // A long bad value is quoted whole: nothing is cut short.
+  auto const long_value = run_copy(tokens_of<1>{"copy"}, environment_of(variable{"TOOL_COLOR", "definitely-not-a-bool"}));
   REQUIRE(long_value.code_ == 2);
-  REQUIRE(long_value.err_.view().starts_with("error: option takes no value '--color=true-but"));
+  REQUIRE(long_value.seen_.calls_ == 0);
+  REQUIRE(long_value.err_.view() == "error: option takes no value '--color=definitely-not-a-bool'\n");
+}
+
+TEST_CASE("with_environment reports a bad set_true value whole, as the option it was for", "[environment][flag]") {
+  constexpr std::string_view bad    = "definitely-not-a-bool-and-longer-than-any-buffer-the-storage-could-hold-for-a-flag";
+  auto const                 env    = environment_of(variable{"TOOL_COLOR", bad});
+  auto const                 result = fill<tree>(tokens_of<2>{"copy", "a.txt"}, env);
+  REQUIRE(result.error_ == etcli::parse_error_category::unexpected_option_value);
+  REQUIRE(result.tokens_.empty());
+  // The token is the lookup's own view of the whole value.
+  REQUIRE(result.failure_.token() == bad);
+  REQUIRE(result.failure_.token().data() == bad.data());
+  REQUIRE(result.failure_.from_environment());
+  REQUIRE(result.failure_.command_index() == root_index);
+  REQUIRE(result.failure_.option_index() == 2);
+
+  std::array<char, 256> buffer{};
+  etcli::text_sink      sink{buffer};
+  auto const            rendered = etcli::render_parse_error(tree, result.failure_, sink);
+  REQUIRE_FALSE(rendered.truncated_);
+  REQUIRE(sink.view() == "error: option takes no value '--color=definitely-not-a-bool-and-longer-than-any-buffer-the-storage-"
+                         "could-hold-for-a-flag'");
+
+  // The same through run, which writes that line and returns the usage code.
+  auto const run = run_copy(tokens_of<2>{"copy", "a.txt"}, env);
+  REQUIRE(run.code_ == 2);
+  REQUIRE(run.err_.view() == std::string{sink.view()} + "\n");
+  REQUIRE(run.seen_.calls_ == 0);
+
+  // A command-line error is not from the environment, and renders as typed.
+  auto const typed = etcli::parse<tree>(etcli::borrowed_arguments::from_arguments(tokens_of<1>{"--color=yes"}));
+  REQUIRE_FALSE(typed.error().from_environment());
+
+  // A variable that is not read (the option is named) is never checked.
+  REQUIRE(fill<tree>(tokens_of<2>{"copy", "--color"}, env).error_ == etcli::parse_error_category::none);
+}
+
+TEST_CASE("the buffer for set_true text is sized from the longest such name", "[environment][flag]") {
+  // `--color` is the one set_true option that names a variable, and `--color=false` is its longest text.
+  using flag_buffer = std::remove_cvref_t<decltype(std::declval<etcli::environment_storage<tree, 1>>().flags_[0])>;
+  static_assert(std::tuple_size_v<flag_buffer> == std::string_view{"--color=false"}.size());
+  static_assert(std::tuple_size_v<decltype(etcli::environment_storage<tree, 1>{}.flags_)> == 2);
+  SUCCEED("compile-time only");
 }
 
 TEST_CASE("an append option receives the whole value as one item", "[environment][append]") {

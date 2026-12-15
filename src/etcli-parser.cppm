@@ -111,6 +111,35 @@ template <auto Tree>
   return npos;
 }
 
+// The nearest of the canonical names and aliases of the children of @p parent
+// (visible children only, in declaration order, each name before its aliases) to
+// @p word, or an empty view when none is within edit distance 2. The first in
+// that order wins a tie. A hidden command is never offered, for the reason a
+// hidden option is not (SPEC-ERR-3). The view points into the tree.
+template <auto Tree>
+[[nodiscard]] constexpr auto nearest_command(std::size_t parent, std::string_view word) -> std::string_view {
+  std::string_view best{};
+  std::size_t      best_distance = suggestion_bound + 1;
+  auto const       consider      = [&](std::string_view candidate) {
+    auto const distance = bounded_edit_distance<suggestion_capacity<Tree>>(word, candidate, suggestion_bound);
+    if (distance < best_distance) {
+      best_distance = distance;
+      best          = candidate;
+    }
+  };
+  for (std::size_t index = 0; index < Tree.size(); ++index) {
+    auto const& child = Tree.nodes_[index];
+    if (child.parent_ != parent || child.visibility_ == visibility::hidden) {
+      continue;
+    }
+    consider(child.name_.view());
+    for (std::size_t alias = 0; alias < child.aliases_.size(); ++alias) {
+      consider(child.aliases_[alias].view());
+    }
+  }
+  return best;
+}
+
 // Derive a node's canonical, root-first path from the compile-time tree at
 // runtime. Because @ref derive_path is `constexpr` (not `consteval`), the runtime
 // selector reuses that single parent-walk directly instead of maintaining a
@@ -219,6 +248,17 @@ struct command_selection {
   selection_stop stop_{selection_stop::exhausted};
   /** @brief The selected command's canonical, root-first path. */
   command_path<Capacity, MaxDepth> path_{};
+  /**
+   * @brief The nearest visible name or alias of a child of the selected command to the token it stopped at.
+   *
+   * Set only when @ref stop_ is `selection_stop::non_command_token` and a
+   * spelling lies within edit distance 2 of that token (SPEC-ERR-3): the
+   * canonical names and aliases of the selected command's children, in
+   * declaration order, never a hidden one. A view into the declaration tree,
+   * which outlives the selection; empty otherwise. `unknown_command_error`
+   * carries it into the error.
+   */
+  std::string_view suggestion_{};
 
   /**
    * @brief The pre-order index of the selected command.
@@ -262,8 +302,16 @@ struct command_selection {
   }
 
   /**
+   * @brief The suggestion for the token selection stopped at.
+   * @return The nearest visible child spelling within edit distance 2, or an empty view.
+   */
+  [[nodiscard]] constexpr auto suggestion() const -> std::string_view {
+    return suggestion_;
+  }
+
+  /**
    * @brief Compare two selections by their contents.
-   * @return True when index, depth, stop reason, and path all match.
+   * @return True when index, depth, stop reason, suggestion, and path all match.
    */
   constexpr auto operator==(command_selection const&) const -> bool = default;
 };
@@ -328,7 +376,10 @@ export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<
   result.index_ = current;
   result.depth_ = depth;
   result.stop_  = stop;
-  result.path_  = detail::canonical_path<Tree, MaxDepth>(current);
+  if (stop == selection_stop::non_command_token) {
+    result.suggestion_ = detail::nearest_command<Tree>(current, cursor.peek());
+  }
+  result.path_ = detail::canonical_path<Tree, MaxDepth>(current);
   return result;
 }
 

@@ -101,7 +101,8 @@ aliases. Hidden commands and options are never suggested. The suggestion is a
 view into the tree, or into the error itself for a short option, so it needs no
 buffer; it is empty when nothing is near. Unknown options are described in
 [help and errors](help-and-errors.md#parse-errors). The staged
-`unknown_command_error` of `select_command` carries no suggestion yet.
+`select_command` finds the same suggestion (`command_selection::suggestion()`)
+and `unknown_command_error` carries it into the error.
 
 ## Validation
 

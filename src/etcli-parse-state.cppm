@@ -141,35 +141,6 @@ template <auto Tree>
   return Tree.nodes_[command_index].positional_count_;
 }
 
-// The nearest of the canonical names and aliases of the children of @p parent
-// (visible children only, in declaration order, each name before its aliases) to
-// @p word, or an empty view when none is within edit distance 2. The first in
-// that order wins a tie. A hidden command is never offered, for the reason a
-// hidden option is not (SPEC-ERR-3). The view points into the tree.
-template <auto Tree>
-[[nodiscard]] constexpr auto nearest_command(std::size_t parent, std::string_view word) -> std::string_view {
-  std::string_view best{};
-  std::size_t      best_distance = suggestion_bound + 1;
-  auto const       consider      = [&](std::string_view candidate) {
-    auto const distance = bounded_edit_distance<suggestion_capacity<Tree>>(word, candidate, suggestion_bound);
-    if (distance < best_distance) {
-      best_distance = distance;
-      best          = candidate;
-    }
-  };
-  for (std::size_t index = 0; index < Tree.size(); ++index) {
-    auto const& child = Tree.nodes_[index];
-    if (child.parent_ != parent || child.visibility_ == visibility::hidden) {
-      continue;
-    }
-    consider(child.name_.view());
-    for (std::size_t alias = 0; alias < child.aliases_.size(); ++alias) {
-      consider(child.aliases_[alias].view());
-    }
-  }
-  return best;
-}
-
 // Whether the option declared at (@p command_index, @p option_index) occurred at
 // least once in @p occurrences. Occurrences record their *declaring* command, so
 // an inherited option is found under the ancestor that declares it — the same

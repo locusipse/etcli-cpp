@@ -169,6 +169,25 @@ export struct parse_error {
    * a single character), so the error carries the two characters itself.
    */
   std::array<char, 2> suggestion_short_{};
+  /**
+   * @brief Whether @ref token_ is the value of an environment variable, not a command-line token.
+   *
+   * Set by `etcli::with_environment` for a `set_true` option whose variable holds
+   * something other than `true` or `false`: the error is
+   * `parse_error_category::unexpected_option_value`, @ref token_ is the whole
+   * value as the lookup returned it (never shortened), and @ref command_index_ and
+   * @ref option_index_ name the option. `render_parse_error` then quotes
+   * `'--name=<value>'`, the line the same value typed would give.
+   */
+  bool environment_{false};
+
+  /**
+   * @brief Whether the offending token is an environment variable's value.
+   * @return True when @ref environment_ is set.
+   */
+  [[nodiscard]] constexpr auto from_environment() const -> bool {
+    return environment_;
+  }
 
   /**
    * @brief The failure category.
@@ -295,7 +314,9 @@ export struct parse_error {
  * result is a `parse_error_category::none` value; otherwise it is a
  * `parse_error_category::unknown_command` naming the residual token (read from
  * @p cursor, which selection left positioned at it), its index, and the command
- * whose children were searched. Formats nothing; throws nothing.
+ * whose children were searched, and the suggestion the selection found for it
+ * (@ref command_selection::suggestion), as `parse` gives one. Formats nothing;
+ * throws nothing.
  *
  * @tparam Capacity Character capacity of the selection's stored path segments.
  * @tparam MaxDepth Maximum representable path depth of the selection.
@@ -315,7 +336,8 @@ export template <std::size_t Capacity, std::size_t MaxDepth>
     return parse_error{.category_      = parse_error_category::unknown_command,
                        .token_index_   = cursor.index(),
                        .token_         = cursor.exhausted() ? std::string_view{} : cursor.peek(),
-                       .command_index_ = selection.index()};
+                       .command_index_ = selection.index(),
+                       .suggestion_    = selection.suggestion()};
   }
   std::unreachable();
 }

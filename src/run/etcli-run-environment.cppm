@@ -12,8 +12,11 @@
 ///
 /// Running out of storage is an error, never a silent skip: a program that
 /// quietly lost a variable's value would behave differently with no diagnostic.
-/// A `set_true` option is inserted as one token, `--name=value`, which the
-/// storage has to hold as text, so it carries a small buffer per such option.
+/// A `set_true` option is inserted as one token, `--name=true` or `--name=false`,
+/// which the storage has to hold as text, so it carries a small buffer per such
+/// option, sized from the tree. Any other value never reaches the parse: it is an
+/// `unexpected_option_value` error that carries the whole value from the lookup,
+/// so no text is ever shortened.
 
 export module etcli.run:environment;
 
@@ -30,13 +33,8 @@ namespace detail {
 template <auto Tree>
 inline constexpr std::size_t environment_text_capacity = std::remove_cvref_t<decltype(Tree.nodes_[0].name_)>::capacity();
 
-/// @brief How many bytes of an environment value a `--name=value` token keeps.
-///
-/// A `set_true` option takes exactly `true` or `false`, so five bytes are enough
-/// to insert a good value; the rest only quote a bad one in the error line. Eight
-/// is more than either good value, so a longer value is cut where it can no longer
-/// pass for one.
-inline constexpr std::size_t environment_flag_value_capacity = 8;
+/// @brief The longest value a `set_true` option takes: `false`.
+inline constexpr std::size_t environment_flag_value_capacity = 5;
 
 /// @brief How many options of a tree name an environment variable.
 /// @tparam Tree The declaration tree.
@@ -65,10 +63,27 @@ inline constexpr std::size_t environment_flag_count = [] {
   return total;
 }();
 
-/// @brief The bytes of one `--name=value` buffer: the name, `=`, and a bounded value.
+/// @brief The longest long name among the `set_true` options that name a variable.
 /// @tparam Tree The declaration tree.
 template <auto Tree>
-inline constexpr std::size_t environment_flag_capacity = environment_text_capacity<Tree> + 1 + environment_flag_value_capacity;
+inline constexpr std::size_t environment_flag_name_capacity = [] {
+  std::size_t longest = 0;
+  for (std::size_t command = 0; command < Tree.size(); ++command) {
+    for (std::size_t option = 0; option < Tree.nodes_[command].option_count_; ++option) {
+      auto const& declared = Tree.nodes_[command].options_[option];
+      if (!declared.environment_.empty() && effective_action(declared) == option_action::set_true) {
+        longest = std::max(longest, declared.long_name_.view().size());
+      }
+    }
+  }
+  return longest;
+}();
+
+/// @brief The bytes of one `--name=true` or `--name=false` buffer: the longest name, `=`, and `false`.
+/// @tparam Tree The declaration tree.
+template <auto Tree>
+inline constexpr std::size_t environment_flag_capacity =
+    environment_flag_name_capacity<Tree> + 1 + environment_flag_value_capacity;
 
 } // namespace detail
 
@@ -96,7 +111,7 @@ export template <auto Tree, std::size_t MaxArguments>
 struct environment_storage {
   /// @brief The augmented argument tokens; only the first ones `with_environment` reports are valid.
   std::array<std::string_view, MaxArguments> tokens_{};
-  /// @brief One `--name=value` buffer per `set_true` option that names a variable.
+  /// @brief One `--name=true` or `--name=false` buffer per `set_true` option that names a variable.
   std::array<std::array<char, detail::environment_flag_capacity<Tree>>, detail::environment_flag_count<Tree>> flags_{};
 };
 
@@ -143,9 +158,10 @@ constexpr auto partner_named(argument_scan<Tree> const& scan, std::size_t comman
 /// first, in declaration order) that names a variable and that the arguments do
 /// not name under any spelling, it asks @p lookup. When the variable has a value,
 /// the option is inserted just after the last command word: `--name` and the
-/// value as two tokens, or `--name=value` as one for a `set_true` option, which
-/// takes exactly `true` or `false` (anything else is the parse's
-/// `unexpected_option_value`). An `append` option receives the whole value as one
+/// value as two tokens, or `--name=true` or `--name=false` as one for a
+/// `set_true` option, which takes exactly those two values: anything else is an
+/// `unexpected_option_value` error returned here, for that option, with the whole
+/// value from the lookup as its token (`from_environment()` is true). An `append` option receives the whole value as one
 /// item. An option is left alone when another member of a mutual-exclusion or
 /// exactly-one group that holds it is named by the arguments. When the arguments
 /// select a command with subcommands and hold only command words, nothing is
@@ -155,8 +171,9 @@ constexpr auto partner_named(argument_scan<Tree> const& scan, std::size_t comman
 /// `parse`. Arguments and insertions that do not fit `MaxArguments` are a
 /// `capacity_exceeded` error and nothing is written back; nothing is skipped
 /// (SPEC-ENV-7). Neither the arguments nor the values @p lookup returns are
-/// copied, except a `set_true` value, whose first bytes are kept in the storage:
-/// the views must outlive the parse and the handler (SPEC-ENV-8).
+/// copied, except the text `--name=true` or `--name=false` of a `set_true`
+/// option, which the storage holds: the views must outlive the parse and the
+/// handler (SPEC-ENV-8).
 ///
 /// @tparam Caps The tree's capacity profile.
 /// @tparam Tree The declaration tree, the same value as @p tree; it is deduced from @p storage.
@@ -219,14 +236,21 @@ export template <capacities Caps, auto Tree, std::size_t MaxArguments>
           continue;
         }
         if (effective_action(declared) == option_action::set_true) {
+          if (*value != "true" && *value != "false") {
+            return std::unexpected(parse_error{.category_      = parse_error_category::unexpected_option_value,
+                                               .token_index_   = insert,
+                                               .token_         = *value,
+                                               .command_index_ = command,
+                                               .option_index_  = option,
+                                               .environment_   = true});
+          }
           auto&       text = storage.flags_[flags++];
           std::size_t used = 0;
           for (auto const character : declared.long_name_.view()) {
             text[used++] = character;
           }
-          text[used++]    = '=';
-          auto const kept = value->substr(0, detail::environment_flag_value_capacity);
-          for (auto const character : kept) {
+          text[used++] = '=';
+          for (auto const character : *value) {
             text[used++] = character;
           }
           if (!push(std::string_view{text.data(), used})) {

@@ -31,8 +31,9 @@ the first tag will be `v0.1.0`.
     `; did you mean '<x>'?` on `render_parse_error` for an unknown command, long
     option (also with `=value`) and short option: the nearest visible name or
     alias within edit distance 2, the first declared on a tie, never a hidden
-    one. It allocates nothing. The staged `unknown_command_error` carries no
-    suggestion yet.
+    one. It allocates nothing. The staged `select_command` finds the same
+    suggestion (`command_selection::suggestion()`), which `unknown_command_error`
+    carries into its error.
   - `etcli.run`: `with_environment(tree, arguments, lookup, storage)` inserts
     `--name value` after the last command word, for each option with
     `environment_` that the arguments leave out, into
@@ -41,8 +42,11 @@ the first tag will be `v0.1.0`.
     `capacity_exceeded`. `environment_argument_capacity<Tree>` is the size `run`
     uses. `run` fills the environment before the parse when the lookup is set;
     `parse` and `dispatch` never read it. The arguments win under every
-    spelling; `set_true` takes `true` or `false` only; `append` receives one
-    item; a partner in a mutual-exclusion or exactly-one group already named
+    spelling; `set_true` takes `true` or `false` only, and any other value is an
+    `unexpected_option_value` error returned by `with_environment` with the
+    whole value as its token (`parse_error::from_environment()`), rendered as
+    `error: option takes no value '--color=<value>'` and never shortened;
+    `append` receives one item; a partner in a mutual-exclusion or exactly-one group already named
     stops the fill; a root with subcommands and no command word gets nothing.
   - `run` warns for a deprecated selected command, before the option warnings
     (no warning for a deprecated ancestor), and a deprecated option filled from
@@ -133,7 +137,7 @@ the first tag will be `v0.1.0`.
 ### Changed
 
 - **Compatibility** (change P-167): `command_node`, `command_spec`,
-  `option_node`, `option_error` and `parse_error` gain fields, `exit_codes` gains
+  `option_node`, `option_error`, `parse_error` and `command_selection` gain fields, `exit_codes` gains
   `write_error_`, and `dispatch_result` gains `write_failed_`. An aggregate
   initialised positionally needs the new fields in declaration order; designated
   initialisers are unaffected.

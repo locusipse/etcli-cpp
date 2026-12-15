@@ -924,6 +924,14 @@ constexpr auto render_parse_error(command_tree<Caps> const& tree, parse_error co
         sink.write(group->members_[member].view());
       }
     }
+  } else if (error.environment_ && error.category_ == parse_error_category::unexpected_option_value) {
+    // A value from the environment is quoted whole, as the option it would have
+    // been typed to: `'--color=yes'`, however long the value is.
+    sink.write(" '");
+    sink.write(detail::failing_option_name(tree, error));
+    sink.write('=');
+    sink.write(error.token_);
+    sink.write('\'');
   } else if (!error.token_.empty()) {
     sink.write(" '");
     sink.write(error.token_);

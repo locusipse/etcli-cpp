@@ -106,6 +106,22 @@ consteval auto suggestion_is(std::array<std::string_view, Count> const& tokens, 
 template <std::size_t Count>
 using tokens_of = std::array<std::string_view, Count>;
 
+// The staged path: `select_command` over the tokens, then the unknown-command
+// error built from where it stopped.
+template <auto Tree, std::size_t Count>
+constexpr auto staged_error(std::array<std::string_view, Count> const& tokens) -> etcli::parse_error {
+  auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
+  etcli::argument_cursor cursor{arguments};
+  auto const             selection = etcli::select_command<Tree>(cursor);
+  return etcli::unknown_command_error(selection, cursor);
+}
+
+template <auto Tree, std::size_t Count>
+consteval auto staged_suggestion_is(std::array<std::string_view, Count> const& tokens, std::string_view expected) -> bool {
+  auto const error = staged_error<Tree>(tokens);
+  return error.category() == etcli::parse_error_category::unknown_command && error.suggestion() == expected;
+}
+
 } // namespace
 
 // --- hidden commands ---------------------------------------------------------------
@@ -430,6 +446,45 @@ TEST_CASE("a deprecated command is still suggested", "[lifecycle][suggestion]") 
   SUCCEED("compile-time only");
 }
 
+TEST_CASE("the staged select_command gives the same suggestion as parse", "[lifecycle][suggestion]") {
+  static_assert(staged_suggestion_is<tree>(tokens_of<1>{"cpoy"}, "copy"));
+  static_assert(staged_suggestion_is<tree>(tokens_of<1>{"c"}, "cp"));
+  static_assert(staged_suggestion_is<tree>(tokens_of<1>{"legcy"}, "legacy"));
+  // Beyond distance 2, and a hidden name: none.
+  static_assert(staged_suggestion_is<tree>(tokens_of<1>{"xyzzy"}, ""));
+  static_assert(staged_suggestion_is<tree>(tokens_of<1>{"secrt"}, ""));
+  // The children searched are those of the command the word was read at.
+  static_assert(staged_suggestion_is<tree>(tokens_of<2>{"group", "inne"}, ""));
+  static_assert(staged_suggestion_is<tree>(tokens_of<2>{"group", "inn"}, ""));
+  constexpr auto nested = etcli::cmd({
+      .name_        = "tool",
+      .subcommands_ = etcli::subcommands(etcli::cmd(
+          {.name_        = "remote",
+           .subcommands_ = etcli::subcommands(etcli::cmd({.name_ = "add", .aliases_ = etcli::command_aliases("new")}))})),
+  });
+  static_assert(staged_suggestion_is<nested>(tokens_of<2>{"remote", "ad"}, "add"));
+  static_assert(staged_suggestion_is<nested>(tokens_of<2>{"remote", "nw"}, "new"));
+  static_assert(staged_suggestion_is<nested>(tokens_of<1>{"remot"}, "remote"));
+
+  // The staged and the whole parse agree, token for token.
+  static_assert(staged_error<tree>(tokens_of<1>{"cpoy"}).suggestion() ==
+                etcli::parse<tree>(etcli::borrowed_arguments::from_arguments(tokens_of<1>{"cpoy"})).error().suggestion());
+
+  // The line the staged error renders.
+  constexpr auto line = [] {
+    std::array<char, 128> buffer{};
+    etcli::text_sink      sink{buffer};
+    etcli::render_parse_error(tree, staged_error<tree>(tokens_of<1>{"cpoy"}), sink);
+    return sink.view() == "error: unrecognized command 'cpoy'; did you mean 'copy'?";
+  }();
+  static_assert(line);
+
+  // Selection that consumed every token has nothing to suggest.
+  static_assert(staged_error<tree>(tokens_of<1>{"copy"}).category() == etcli::parse_error_category::none);
+  static_assert(staged_error<tree>(tokens_of<1>{"copy"}).suggestion().empty());
+  SUCCEED("compile-time only");
+}
+
 // --- suggestions: unknown option ---------------------------------------------------
 
 TEST_CASE("an unknown long option within distance 2 is suggested, with or without =value", "[lifecycle][suggestion]") {
@@ -531,10 +586,22 @@ TEST_CASE("suggesting does not allocate", "[lifecycle][allocation]") {
   constexpr tokens_of<1> unknown_command{"cpoy"};
   constexpr tokens_of<1> unknown_long{"--forse=1"};
   constexpr tokens_of<1> unknown_short{"-q"};
-  std::array<char, 256>  buffer{};
+  std::array<char, 512>  buffer{};
   etcli::text_sink       sink{buffer};
 
+  constexpr tokens_of<2> staged_typo{"group", "inn"};
+  constexpr tokens_of<1> staged_near{"cpoy"};
+  std::string_view       staged_suggestion;
   etcli_test::allocation_forbidden = true;
+  {
+    // The staged path, near and far.
+    auto const near_error = staged_error<tree>(staged_near);
+    staged_suggestion     = near_error.suggestion();
+    etcli::render_parse_error(tree, near_error, sink);
+    sink.write('\n');
+    etcli::render_parse_error(tree, staged_error<tree>(staged_typo), sink);
+    sink.write('\n');
+  }
   for (auto const* tokens : {&unknown_command, &unknown_long, &unknown_short}) {
     auto const state = etcli::parse<tree>(etcli::borrowed_arguments::from_arguments(*tokens));
     etcli::render_parse_error(tree, state.error(), sink);
@@ -542,7 +609,10 @@ TEST_CASE("suggesting does not allocate", "[lifecycle][allocation]") {
   }
   etcli_test::allocation_forbidden = false;
 
+  REQUIRE(staged_suggestion == "copy");
   REQUIRE(sink.view() == "error: unrecognized command 'cpoy'; did you mean 'copy'?\n"
+                         "error: unrecognized command 'inn'\n"
+                         "error: unrecognized command 'cpoy'; did you mean 'copy'?\n"
                          "error: unrecognized option '--forse=1'; did you mean '--force'?\n"
                          "error: unrecognized short option '-q'; did you mean '-f'?\n");
 }
