@@ -11,15 +11,20 @@
 /// terminal and supplies a lookup for `NO_COLOR`, and `run` returns the code
 /// (ADR 0004). That is what makes a whole run checkable in a `static_assert`.
 ///
-/// A write that fails does not change what `run` returns in this step: the
-/// outcome decides the code. What a failed write should do is not specified yet,
-/// and `run_options` has no field for it until it is.
+/// A write that fails ends the run (SPEC-RUN-11): from the first writer that
+/// returns `false` the runner writes nothing more, calls no handler it has not
+/// called, and returns `exit_codes::write_error_`.
+///
+/// With an environment lookup it first fills the options the arguments leave out
+/// (SPEC-ENV-1 to -8, ADR 0007) and parses the result; the value then meets the
+/// same checks as one typed.
 
 export module etcli.run:runner;
 
 import etcli;
 import :writer;
 import :handlers;
+import :environment;
 import :dispatch;
 import std;
 
@@ -40,6 +45,8 @@ export struct exit_codes {
   int parse_error_{2};
   /// @brief A handler failure the hook did not give a code for.
   int handler_error_{1};
+  /// @brief A write or a flush that failed, whatever the run would have returned otherwise.
+  int write_error_{1};
 
   /// @brief Compare two sets of codes.
   /// @return True when each code is equal.
@@ -63,7 +70,7 @@ export struct run_options {
   exit_codes exit_codes_{};
   /// @brief Reports a handler failure itself; empty writes `error: <name>[: <message>]`.
   failure_hook on_handler_failure_{};
-  /// @brief Looks an environment variable up; empty means none is seen. Read only for `NO_COLOR`.
+  /// @brief Looks an environment variable up; empty means none is seen. Read for `NO_COLOR` and for the environment fallback.
   environment_lookup environment_{};
   /// @brief Whether help is coloured.
   color_mode color_{color_mode::automatic};
@@ -124,23 +131,25 @@ constexpr auto answer_builtin(borrowed_arguments const& arguments, run_options c
   if (arguments.size() != 1) {
     return std::nullopt;
   }
-  auto const token         = arguments[0];
+  auto const token  = arguments[0];
+  bool       failed = false;
+  auto const finish = [&] {
+    flush_unless_failed(options.stdout_, failed);
+    return failed ? options.exit_codes_.write_error_ : options.exit_codes_.success_;
+  };
   auto const wants_version = token == "--version" || (token == "version" && !root_has_command<Tree>("version"));
   if (wants_version && !options.version_.empty()) {
-    write_line(options.stdout_, options.version_);
-    (void)options.stdout_.flush();
-    return options.exit_codes_.success_;
+    write_line(options.stdout_, failed, options.version_);
+    return finish();
   }
   auto const wants_about = token == "--about" || (token == "about" && !root_has_command<Tree>("about"));
   if (wants_about && !options.about_.empty()) {
-    write_line(options.stdout_, options.about_);
-    (void)options.stdout_.flush();
-    return options.exit_codes_.success_;
+    write_line(options.stdout_, failed, options.about_);
+    return finish();
   }
   if (wants_about && !options.version_.empty()) {
-    write_line(options.stdout_, Tree.nodes_[0].name_.view(), " ", options.version_);
-    (void)options.stdout_.flush();
-    return options.exit_codes_.success_;
+    write_line(options.stdout_, failed, Tree.nodes_[0].name_.view(), " ", options.version_);
+    return finish();
   }
   return std::nullopt;
 }
@@ -149,17 +158,21 @@ constexpr auto answer_builtin(borrowed_arguments const& arguments, run_options c
 
 /// @brief Run a program: parse, warn, call the handler, report, and return the exit code.
 ///
-/// In order (SPEC-RUN-1 to -9): a sole `--version` or `--about` (or the word
+/// In order (SPEC-RUN-1 to -12): a sole `--version` or `--about` (or the word
 /// `version` or `about` when the root declares no command of that name) is
-/// answered when its text is set. Otherwise the arguments are parsed: a parse
-/// error is one line on stderr and `parse_error_`; a help outcome writes the
-/// selected command's help to stdout, coloured as `color_` decides, and returns
-/// `success_`. On a match, one warning line per deprecated option used goes to
-/// stderr, then the handler is called, or a command without one has its help
-/// written. A handler that succeeds returns `success_`; one that fails goes to
-/// `on_handler_failure_` when set, or is written as `error: <name>[: <message>]`,
+/// answered when its text is set. Otherwise, with `environment_` set, the options
+/// the arguments leave out are filled from the environment, and the arguments are
+/// parsed: a parse error is one line on stderr and `parse_error_`; a help outcome
+/// writes the selected command's help to stdout, coloured as `color_` decides,
+/// and returns `success_`. On a match, a warning line goes to stderr for the
+/// command if it is deprecated and then for each deprecated option used, then the
+/// handler is called, or a command without one has its help written. A value that
+/// does not convert is `error: invalid value for '<--name>'`, no handler, and
+/// `parse_error_`. A handler that succeeds returns `success_`; one that fails goes
+/// to `on_handler_failure_` when set, or is written as `error: <name>[: <message>]`,
 /// and returns the hook's code or `handler_error_`. Stdout and stderr are
-/// flushed at the points the outcome names.
+/// flushed at the points the outcome names. The first write or flush that fails
+/// ends the run with `write_error_`.
 ///
 /// It never exits the process and allocates nothing. Help is rendered into a
 /// buffer sized from the tree at compile time, so a page is never truncated, and
@@ -183,15 +196,36 @@ export template <capacities Caps, auto Tree, typename... Entries>
     return *answered;
   }
 
-  auto const session =
-      detail::session{.out_ = &options.stdout_, .err_ = &options.stderr_, .color_ = detail::colour_help(options), .warn_ = true};
-  auto const result = detail::process(handlers, arguments, session);
+  bool       failed  = false;
+  auto const session = detail::session{.out_    = &options.stdout_,
+                                       .err_    = &options.stderr_,
+                                       .color_  = detail::colour_help(options),
+                                       .warn_   = true,
+                                       .failed_ = &failed};
+
+  // The environment fallback works on the arguments, before the parse, so the
+  // value it adds meets every check a typed one does (ADR 0007).
+  environment_storage<Tree, environment_argument_capacity<Tree>> storage{};
+  auto                                                           effective = arguments;
+  if (options.environment_) {
+    auto const filled = with_environment(tree, arguments, options.environment_, storage);
+    if (!filled) {
+      detail::write_parse_error<Tree>(session, filled.error());
+      return failed ? options.exit_codes_.write_error_ : options.exit_codes_.parse_error_;
+    }
+    effective = *filled;
+  }
+
+  auto const result = detail::process(handlers, effective, session);
+  if (failed) {
+    return options.exit_codes_.write_error_;
+  }
 
   switch (result.outcome_) {
   case dispatch_outcome::help:
   case dispatch_outcome::no_handler:
-    (void)options.stdout_.flush();
-    return options.exit_codes_.success_;
+    detail::flush_unless_failed(options.stdout_, failed);
+    return failed ? options.exit_codes_.write_error_ : options.exit_codes_.success_;
   case dispatch_outcome::parse_error:
   case dispatch_outcome::invalid_value:
     return options.exit_codes_.parse_error_;
@@ -199,19 +233,19 @@ export template <capacities Caps, auto Tree, typename... Entries>
     break;
   }
   if (!result.failure_) {
-    (void)options.stdout_.flush();
-    return options.exit_codes_.success_;
+    detail::flush_unless_failed(options.stdout_, failed);
+    return failed ? options.exit_codes_.write_error_ : options.exit_codes_.success_;
   }
   auto code = std::optional<int>{};
   if (options.on_handler_failure_) {
     code = options.on_handler_failure_(*result.failure_, options.stderr_);
   } else if (result.failure_->message_) {
-    detail::write_line(options.stderr_, "error: ", result.failure_->name_, ": ", *result.failure_->message_);
+    detail::write_line(options.stderr_, failed, "error: ", result.failure_->name_, ": ", *result.failure_->message_);
   } else {
-    detail::write_line(options.stderr_, "error: ", result.failure_->name_);
+    detail::write_line(options.stderr_, failed, "error: ", result.failure_->name_);
   }
-  (void)options.stderr_.flush();
-  return code.value_or(options.exit_codes_.handler_error_);
+  detail::flush_unless_failed(options.stderr_, failed);
+  return failed ? options.exit_codes_.write_error_ : code.value_or(options.exit_codes_.handler_error_);
 }
 
 } // namespace etcli

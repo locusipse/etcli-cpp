@@ -37,7 +37,9 @@ etcli_test(unit
     results.t.cpp
     parse_placement.t.cpp
     run.t.cpp
-    command_lifecycle.t.cpp)
+    command_lifecycle.t.cpp
+    environment.t.cpp
+    run_policy.t.cpp)
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------
 #
