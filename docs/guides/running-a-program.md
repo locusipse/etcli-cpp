@@ -151,6 +151,20 @@ They apply only when they are the only argument, so `notes -v --version` is
 parsed normally, and a root command named `version` (or `about`) wins over the
 word. With neither text set, the tokens are parsed as any others.
 
+## Completion requests
+
+The completion scripts that [`etcli.generate`](generating-outputs.md) writes ask
+the program for dynamic candidates with `<program> __complete <--option>
+<prefix>`. `run` answers that request first, before `--version` and before
+parsing, through `run_options::providers_`, a table declared beside the tree with
+`etcli::providers<tree>(etcli::provide<"branches">(fn))`. Candidates go to stdout
+one per line and the code is `success_` (`write_error_` when a write failed);
+with no providers, or no option of that name, nothing is written. No handler runs
+and the environment is not read. A program that parses by itself calls
+`etcli::complete(tree, providers, words, writer)` with the tokens after
+`__complete`. A first argument `__complete` is always taken as the completion
+request; `__complete` after another argument is an ordinary word.
+
 ## Colour
 
 Help is coloured when `color_` is `color_mode::always`, never when it is

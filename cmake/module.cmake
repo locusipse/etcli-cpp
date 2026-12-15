@@ -17,6 +17,10 @@
 # separate named module with its own target, `etcli_run` (`etcli::run`), which
 # links `etcli::etcli` and imports `etcli` (etcli_run_library() below, ADR 0004).
 # Its partitions all belong to that target, by the same rule.
+#
+# `etcli.generate` is a third such module, with `etcli_generate` (`etcli::generate`);
+# it links `etcli::etcli` and nothing else, and neither other module imports it
+# (etcli_generate_library() below, ADR 0009).
 
 # etcli_library([INTERFACE <*.cppm>...] [SOURCES <*.cpp>...])
 #
@@ -111,6 +115,50 @@ function(etcli_run_library)
   set_property(GLOBAL PROPERTY ETCLI_RUN_INTERFACE_UNITS ${_run_units})
 endfunction()
 
+# etcli_generate_library(INTERFACE <*.cppm>...)
+#
+# Creates the `etcli_generate` STATIC library and `etcli::generate` alias: the third
+# module, `etcli.generate`. It links `etcli::etcli` PUBLIC, and not `etcli::run`:
+# the generators write into sinks and know nothing of handlers or writers. INTERFACE
+# files are the primary interface and its partitions, relative to the current source
+# directory, recorded for cmake/invariants.cmake and the install rules.
+function(etcli_generate_library)
+  set(options)
+  set(one_value_args)
+  set(multi_value_args INTERFACE)
+  cmake_parse_arguments(ARG "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
+
+  if(NOT ARG_INTERFACE)
+    message(FATAL_ERROR "etcli_generate_library(): no INTERFACE units given.")
+  endif()
+
+  add_library(etcli_generate STATIC)
+  add_library(etcli::generate ALIAS etcli_generate)
+
+  target_sources(etcli_generate
+    PUBLIC
+      FILE_SET CXX_MODULES
+      BASE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+      FILES ${ARG_INTERFACE})
+  target_link_libraries(etcli_generate PUBLIC etcli::etcli)
+
+  set_target_properties(etcli_generate PROPERTIES
+    CXX_STANDARD 26
+    CXX_STANDARD_REQUIRED ON
+    CXX_MODULE_STD ON
+    EXPORT_NAME generate)
+
+  etcli_apply_warnings(etcli_generate)
+
+  set_property(GLOBAL PROPERTY ETCLI_GENERATE_LIBRARY_TARGET etcli_generate)
+  file(RELATIVE_PATH _generate_dir "${PROJECT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
+  set(_generate_units "")
+  foreach(_unit IN LISTS ARG_INTERFACE)
+    list(APPEND _generate_units "${_generate_dir}/${_unit}")
+  endforeach()
+  set_property(GLOBAL PROPERTY ETCLI_GENERATE_INTERFACE_UNITS ${_generate_units})
+endfunction()
+
 # etcli_apply_warnings(<target>)
 #
 # The warning set every first-party target gets. Kept in one place so the
@@ -197,7 +245,7 @@ function(etcli_test name)
   # carve-out for `#embed`.
   target_compile_options(${_target} PRIVATE
     $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Wno-c2y-extensions>)
-  target_link_libraries(${_target} PRIVATE Catch2::Catch2WithMain etcli::etcli etcli::run)
+  target_link_libraries(${_target} PRIVATE Catch2::Catch2WithMain etcli::etcli etcli::run etcli::generate)
 
   if(COMMAND catch_discover_tests)
     catch_discover_tests(${_target}
@@ -232,5 +280,5 @@ function(etcli_example name)
     CXX_STANDARD_REQUIRED ON
     CXX_MODULE_STD ON)
   etcli_apply_warnings(${name})
-  target_link_libraries(${name} PRIVATE etcli::etcli etcli::run)
+  target_link_libraries(${name} PRIVATE etcli::etcli etcli::run etcli::generate)
 endfunction()

@@ -10,6 +10,48 @@ the first tag will be `v0.1.0`.
 
 ### Added
 
+- Generators (change P-173, parity step 5): a third module, `etcli.generate`.
+  - `import etcli.generate;` and the target `etcli::generate`
+    (`etcli_generate_library()`). It imports `etcli` only; `etcli` and `etcli.run`
+    do not import it, so a program that never writes these files does not compile
+    them. The install and the export set now carry three targets.
+  - Every generator is `constexpr`, writes into a caller's `text_sink` and
+    returns a `render_result`, so truncation is reported and an empty span
+    measures. `etcli::generated<N>` holds the output as a constant sized at
+    compile time: `etcli::completion_script<etcli::shell::bash, tree>()`,
+    `etcli::man_page<tree, "copy">()`, `etcli::schema_json<tree>()`. Options carry
+    `include_hidden_` and `include_deprecated_`.
+  - Completion scripts for bash, zsh and fish (`completion_script`,
+    `completion_options`); man pages (`man_page`,
+    `man_pages`, `man_page_count`, `man_page_command`, `man_page_name`,
+    `man_options`); the command schema (`schema_json`, `schema_options`); and
+    packaging artifacts (`artifact`, `artifact_category`, `destination_hint`,
+    `man_page_artifact`, `man_page_artifacts`, `completion_artifact`,
+    `schema_artifact`). The library writes no file.
+  - A documentation table beside the tree for what only man pages and the
+    schema read: `etcli::docs<tree>(etcli::document<"copy">({...}))`, with
+    `etcli::example`, `etcli::exit_status`, `etcli::lines` and `etcli::no_docs`,
+    and bounds of its own (`doc_capacities`). A path that names no command, a
+    path named twice, an example with no command or a repeated title, an exit
+    status with no description or documented twice, an empty list entry and a text
+    over the bound are compile errors (eight fixtures, `docs_*`).
+  - `etcli.run`: `etcli::providers<tree>(etcli::provide<"hosts">(fn))`, checked
+    against the names the tree's `dynamic_completion`s declare (fixtures
+    `providers_unknown_name`, `providers_duplicate_name`,
+    `providers_does_not_fit`); `etcli::candidate_writer`; `etcli::complete`;
+    `run_options::providers_`; and `run` answers `<program> __complete <--option>
+    <prefix>` first, before `--version`, to stdout with `success_`.
+  - Output follows etcli-zig's byte for byte for a tree both declare;
+    `tests/golden/` holds etcli-zig's files (commit `7944eca`) and
+    `tests/generate_golden.t.cpp` compares them. The differences are listed in
+    [docs/parity.md](docs/parity.md#differences-in-what-is-generated).
+  - The example `examples/pack.cpp` (a hidden `generate` command that writes the
+    artifacts, and a provider) and the guide
+    [generating outputs](docs/guides/generating-outputs.md). Eight fuzz seeds,
+    and the fuzz walk renders every generator into a large and a tiny sink and
+    drives `__complete` with hostile words. The allocation guard covers the
+    generators and `complete`.
+
 - Values, validators, durations and paths (change P-170, parity step 4b).
   - `option_node::value_name_`: `.value_name_ = "FILE"` makes help show
     `--output <FILE>` in place of the kind's placeholder (`<text>`). Parsing is
@@ -185,6 +227,26 @@ the first tag will be `v0.1.0`.
   checklist.
 
 ### Changed
+
+- Compatibility (P-173). `run` now treats a first argument `__complete` as the
+  request the generated scripts make and answers it itself; a program whose first
+  argument is the literal `__complete`, for example a root-level text argument
+  given that value, no longer parses it (no command can be named `__complete`,
+  so a command is not affected; `dispatch` and `parse` are unchanged). `run_options` gains a last member, `providers_`, so a
+  designated initializer written in declaration order still compiles. The
+  package installs and exports a third target, `etcli::generate`, and
+  `find_package(etcli)` defines it with the others; a build that lists the
+  installed module files by count (the consumer check does) sees more of them.
+  `completion` declarations that nothing read before (static, file, directory
+  and dynamic) now change what the generators write. No rendered help text,
+  parse error or default capacity changed.
+- Compatibility (P-173). A `choice` or static completion candidate may hold
+  only ASCII letters, digits and `- _ . / @ % + , =`, because a completion script
+  embeds it in a word the shell expands. `coherent_completion` (and so `valid`)
+  now rejects any other candidate, so a choice value with a space, a quote or a
+  `$`, which compiled before, no longer compiles. etcli-zig has the same rule.
+  A provider's candidates are known only at run time, so `complete` skips one
+  holding any other character and writes the rest.
 
 - **Compatibility** (change P-170): `parse_error_category` gains
   `rejected_value`, between `unknown_choice` and `missing_required_positional`.

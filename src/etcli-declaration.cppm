@@ -159,7 +159,7 @@ export enum class visibility {
  * @brief The source used to complete a value-bearing argument.
  *
  * The static sources are declared inline; `dynamic` reserves a named provider
- * identity for the future dynamic-completion protocol.
+ * name that the program's provider table resolves at run time.
  */
 export enum class completion_kind {
   none,          ///< No value completion is offered.
@@ -167,7 +167,7 @@ export enum class completion_kind {
   static_values, ///< A declared list of static candidates.
   files,         ///< File-name hints supplied by the shell.
   directories,   ///< Directory-name hints supplied by the shell.
-  dynamic        ///< A reserved, named dynamic provider identity.
+  dynamic        ///< A named dynamic provider, supplied by the program at run time.
 };
 
 /**
@@ -240,8 +240,8 @@ struct text_list {
  * @brief Completion metadata stored as a structural value.
  *
  * The declaration side of completion: it records the completion source and any
- * static candidates or reserved dynamic-provider identity. The completion engine
- * that consumes this metadata is a later milestone.
+ * static candidates or a dynamic provider's name. The generators in
+ * `etcli.generate` and `etcli::complete` in `etcli.run` consume it.
  *
  * @tparam Caps Capacity profile (defaults to the simple tier).
  */
@@ -250,10 +250,10 @@ struct completion {
   /** @brief The completion source category. */
   completion_kind kind_{completion_kind::none};
   /**
-   * @brief Reserved, stable provider identity for `completion_kind::dynamic`.
+   * @brief Provider name for `completion_kind::dynamic`.
    *
-   * Populated only for the reserved dynamic kind and empty otherwise. It names a
-   * future dynamic provider without implementing one; well-formedness is a
+   * Populated only for the dynamic kind and empty otherwise. It names a provider
+   * that the program's provider table supplies; well-formedness is a
    * `etcli::valid_completion_providers` concern.
    */
   fixed_string<Caps.max_text_> provider_{};
@@ -703,6 +703,12 @@ consteval auto no_completion() -> completion<Caps> {
 
 /**
  * @brief Completion metadata for a declared closed choice set.
+ *
+ * Each candidate must be non-empty and hold only ASCII letters, digits and
+ * `- _ . / @ % + , =`, because a completion script embeds it in a word the
+ * shell expands; any other character fails `etcli::valid`
+ * (@ref coherent_completion).
+ *
  * @tparam Caps Capacity profile (defaults to the simple tier).
  * @tparam Values Candidate string types.
  * @param values Choice candidates.
@@ -718,6 +724,12 @@ consteval auto choice_completion(Values... values) -> completion<Caps> {
 
 /**
  * @brief Completion metadata for a declared list of static candidates.
+ *
+ * Each candidate must be non-empty and hold only ASCII letters, digits and
+ * `- _ . / @ % + , =`, because a completion script embeds it in a word the
+ * shell expands; any other character fails `etcli::valid`
+ * (@ref coherent_completion).
+ *
  * @tparam Caps Capacity profile (defaults to the simple tier).
  * @tparam Values Candidate string types.
  * @param values Static candidates.
@@ -752,19 +764,18 @@ consteval auto directory_completion() -> completion<Caps> {
 }
 
 /**
- * @brief Reserved metadata for a future dynamic completion provider.
+ * @brief Metadata for a dynamic completion provider.
  *
- * The declaration reserves a stable identity for a dynamic completion provider
- * but implements no provider and no request/response protocol: both are
- * milestone-6 work (roadmap slug `dynamic-completion-design`, open question
- * 806). Only the identity is stored, as declaration data. The reserved identity
- * must be a well-formed provider name (@ref etcli::is_completion_provider);
- * the `etcli::valid_completion_providers` validator rejects a malformed one
- * at declaration time. This helper performs no I/O and resolves no provider.
+ * The declaration stores the provider's name as data. The program supplies the
+ * provider in a provider table (`etcli::providers`), and `etcli::complete`
+ * calls it when a shell asks for candidates. The name must be well formed
+ * (@ref etcli::is_completion_provider); the `etcli::valid_completion_providers`
+ * validator rejects a malformed one at declaration time. This helper performs no
+ * I/O and resolves no provider.
  *
  * @tparam Caps Capacity profile (defaults to the simple tier).
- * @param provider Stable, reserved provider identity.
- * @return A `dynamic`-kind descriptor naming the reserved provider.
+ * @param provider Provider name.
+ * @return A `dynamic`-kind descriptor naming the provider.
  */
 export template <capacities Caps = default_capacities>
 consteval auto dynamic_completion(std::string_view provider) -> completion<Caps> {

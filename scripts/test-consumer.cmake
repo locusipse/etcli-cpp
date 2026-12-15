@@ -64,13 +64,14 @@ run_step("install" "${CMAKE_COMMAND}" --install "${BUILD_DIR}" --prefix "${_pref
 # that the PACKAGE does not actually contain.
 file(GLOB _installed_units "${_prefix}/lib/etcli/modules/*.cppm")
 list(LENGTH _installed_units _installed_count)
-# Both modules ship: the core's partitions in src/ and `etcli.run` in src/run/.
-file(GLOB _source_units "${SOURCE_DIR}/src/*.cppm" "${SOURCE_DIR}/src/run/*.cppm")
+# All three modules ship: the core's partitions in src/, `etcli.run` in src/run/
+# and `etcli.generate` in src/generate/.
+file(GLOB _source_units "${SOURCE_DIR}/src/*.cppm" "${SOURCE_DIR}/src/run/*.cppm" "${SOURCE_DIR}/src/generate/*.cppm")
 list(LENGTH _source_units _source_count)
 if(NOT _installed_count EQUAL _source_count)
   message(FATAL_ERROR
     "consumer_check: the install shipped ${_installed_count} module interface "
-    "unit(s) but src/ and src/run/ declare ${_source_count}. The package is incomplete — "
+    "unit(s) but src/, src/run/ and src/generate/ declare ${_source_count}. The package is incomplete — "
     "check the FILE_SET CXX_MODULES install rule in cmake/install.cmake.")
 endif()
 
@@ -80,13 +81,13 @@ endif()
 # so an installed package broke when this checkout moved. CMake 4.5 records
 # them under ${_IMPORT_PREFIX} (docs/toolchain-parity.md). Fail if that ever
 # regresses: an installed package that depends on the source tree is broken.
-# One property file per exported target, named for its export name: `etcli`
-# and `run` (`etcli::etcli` and `etcli::run`).
+# One property file per exported target, named for its export name: `etcli`,
+# `run` and `generate` (`etcli::etcli`, `etcli::run` and `etcli::generate`).
 file(GLOB _module_props "${_prefix}/lib/cmake/etcli/modules/target-*.cmake")
 list(LENGTH _module_props _module_prop_count)
-if(NOT _module_prop_count EQUAL 2)
+if(NOT _module_prop_count EQUAL 3)
   message(FATAL_ERROR
-    "consumer_check: expected a module property file for each of etcli::etcli and etcli::run "
+    "consumer_check: expected a module property file for each of etcli::etcli, etcli::run and etcli::generate "
     "under ${_prefix}/lib/cmake/etcli/modules/, found ${_module_prop_count}.")
 endif()
 foreach(_module_prop IN LISTS _module_props)
@@ -113,7 +114,7 @@ run_step("run" "${_build}/etcli_consumer")
 # The consumer prints a line proving it actually parsed, not merely linked.
 # Assert on it: a consumer that silently returned 0 without doing the work
 # would otherwise pass this gate.
-if(NOT _last_output MATCHES "installed package parses" OR NOT _last_output MATCHES "etcli.run answered")
+if(NOT _last_output MATCHES "installed package parses" OR NOT _last_output MATCHES "etcli.run answered" OR NOT _last_output MATCHES "etcli.generate wrote")
   message(FATAL_ERROR
     "consumer_check: the consumer ran but did not report a successful parse and run.\n"
     "--- output ---\n${_last_output}")

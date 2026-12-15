@@ -11,6 +11,7 @@ etcli_run_library(
   INTERFACE
     etcli-run-writer.cppm
     etcli-run-handlers.cppm
+    etcli-run-providers.cppm
     etcli-run-environment.cppm
     etcli-run-dispatch.cppm
     etcli-run-runner.cppm

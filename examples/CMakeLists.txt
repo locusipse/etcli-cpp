@@ -6,6 +6,7 @@ etcli_example(greet SOURCES greet.cpp)
 etcli_example(files SOURCES files.cpp)
 etcli_example(derived SOURCES derived.cpp)
 etcli_example(notes SOURCES notes.cpp)
+etcli_example(pack SOURCES pack.cpp)
 
 # etcli_example_run(<test-name> <target> <expected-regex> [args...])
 #
@@ -61,3 +62,12 @@ etcli_example_run(notes.hidden_command notes "Usage: notes debug \\[OPTIONS\\]" 
 etcli_example_run(notes.suggestion notes "error: unrecognized command 'lst'; did you mean 'list'\\?" lst)
 etcli_example_run(notes.environment notes "added: send report #work" add "send report")
 set_tests_properties(example.notes.environment PROPERTIES ENVIRONMENT "NOTES_TAG=work")
+
+etcli_example_run(pack.complete pack "^main\nmaster\nfeature/completion\nrelease/1\\.0\n$" __complete --branch ma)
+etcli_example_run(pack.complete_unknown pack "^$" __complete --nope x)
+etcli_example_run(pack.checkout pack "on branch main" checkout --branch main)
+# The hidden command writes the artifacts into a directory under the build tree.
+etcli_example_run(pack.generate pack "wrote share/man/man1/pack\\.1\nwrote share/man/man1/pack-checkout\\.1\nwrote share/bash-completion/completions/pack\\.bash\nwrote share/zsh/site-functions/_pack\nwrote share/fish/vendor_completions\\.d/pack\\.fish\nwrote share/doc/schemas/pack\\.schema\\.json\n$" generate --to pack-out)
+set_tests_properties(example.pack.generate PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+# A hidden command is left out of help.
+etcli_example_run(pack.help pack "Usage: pack \\[OPTIONS\\] <command>" --help)

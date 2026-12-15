@@ -79,8 +79,8 @@ Deliberate, narrow, and recorded so they are not mistaken for oversights:
 On CMake 4.4.2 the module property files that `install(EXPORT ...
 CXX_MODULES_DIRECTORY)` generates recorded absolute **source-tree** paths, so
 an installed package broke when the checkout moved. CMake 4.5.1 records them
-under the install prefix. The package exports two targets, `etcli::etcli` and
-`etcli::run`, and so has one property file for each. For the core:
+under the install prefix. The package exports three targets, `etcli::etcli`,
+`etcli::run` and `etcli::generate`, and so has one property file for each. For the core:
 
 ```
 $ grep -o '"etcli:version=[^"]*"' <prefix>/lib/cmake/etcli/modules/target-etcli-Debug.cmake
@@ -88,7 +88,7 @@ $ grep -o '"etcli:version=[^"]*"' <prefix>/lib/cmake/etcli/modules/target-etcli-
 ```
 
 `consumer_check` installs into a throwaway prefix on every test run, fails
-unless there is exactly one module property file for each of the two targets,
+unless there is exactly one module property file for each of the three targets,
 and fails if any of them points at the source tree again. Both consumption
 paths, from source and from an installed package, are supported.
 

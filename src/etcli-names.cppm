@@ -272,11 +272,9 @@ export constexpr auto is_short_option_name(char name) -> bool {
 /**
  * @brief Decide whether a string is a well-formed completion-provider identity.
  *
- * The declaration reserves a stable identity for a future dynamic completion
- * provider (tech-spec "Dynamic completion": a reserved named/typed provider
- * identity) without defining the runtime provider or its request/response wire
- * protocol, both of which are milestone-6 work. To keep that reserved identity
- * stable across the eventual protocol, a provider name shares the identifier
+ * A dynamic completion names its provider, and the program supplies it in a
+ * provider table. To keep that name stable between the declaration, the
+ * generated scripts and the table, a provider name shares the identifier
  * grammar: a leading ASCII letter followed by letters, digits, hyphens, or
  * underscores. This predicate is grammar only; it neither resolves nor invokes a
  * provider.

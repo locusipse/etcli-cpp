@@ -47,9 +47,18 @@ constexpr auto short_name_ok(char short_name) -> bool {
   return short_name == no_short_name || is_short_option_name(short_name);
 }
 
+// True for the characters a completion candidate may hold so that a shell script
+// can carry it unquoted: ASCII letters and digits and `- _ . / @ % + , =`.
+constexpr auto is_safe_candidate_character(char character) -> bool {
+  return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z') ||
+         (character >= '0' && character <= '9') || character == '-' || character == '_' || character == '.' || character == '/' ||
+         character == '@' || character == '%' || character == '+' || character == ',' || character == '=';
+}
+
 // Decide whether a completion descriptor is internally consistent for its kind,
 // independent of the argument it annotates. `choices`/`static_values` require a
-// non-empty, unique, individually non-empty candidate set and no provider;
+// non-empty, unique, individually non-empty candidate set of shell-safe
+// characters and no provider;
 // `dynamic` requires a provider and no candidates; the remaining kinds carry
 // neither candidates nor a provider.
 template <capacities Caps>
@@ -66,6 +75,11 @@ consteval auto completion_kind_coherent(completion<Caps> const& metadata) -> boo
     for (std::size_t left = 0; left < candidates.size(); ++left) {
       if (candidates[left].empty()) {
         return false;
+      }
+      for (char const character : candidates[left].view()) {
+        if (!is_safe_candidate_character(character)) {
+          return false;
+        }
       }
       for (std::size_t right = left + 1; right < candidates.size(); ++right) {
         if (candidates[left] == candidates[right]) {
@@ -662,8 +676,9 @@ consteval auto coherent_validators(command_tree<Caps> const& tree) -> bool {
  * @brief Verify that option and positional completion metadata is coherent.
  *
  * Every completion descriptor must be internally consistent for its kind
- * (`choices`/`static_values` carry a non-empty, unique, individually non-empty
- * candidate set and no provider; `dynamic` carries a provider and no candidates;
+ * (`choices`/`static_values` carry a non-empty, unique candidate set, each
+ * candidate non-empty and made only of ASCII letters, digits and `- _ . / @ % + , =`
+ * so that a completion script can carry it safely, and no provider; `dynamic` carries a provider and no candidates;
  * `none`/`files`/`directories` carry neither). In addition, an argument is a
  * @ref value_kind::choice value if and only if its completion is
  * @ref completion_kind::choices, so a choice argument must offer its closed
@@ -701,15 +716,14 @@ consteval auto coherent_completion(command_tree<Caps> const& tree) -> bool {
 }
 
 /**
- * @brief Verify that every reserved dynamic-completion provider identity is
+ * @brief Verify that every dynamic-completion provider name is
  *        well formed.
  *
- * The declaration reserves a stable identity for a future dynamic completion
- * provider (tech-spec "Dynamic completion") without implementing the provider or
- * its request/response protocol, both deferred to milestone 6 (roadmap slug
- * `dynamic-completion-design`, open question 806). For that reserved identity to
- * remain stable across the eventual protocol, every @ref completion_kind::dynamic
- * descriptor's provider must satisfy the reserved-identity grammar
+ * A dynamic completion names its provider; the program supplies the provider
+ * in a provider table and `etcli::complete` calls it when a shell asks for
+ * candidates. So that the name stays stable between the declaration, the
+ * generated scripts and the table, every @ref completion_kind::dynamic
+ * descriptor's provider must satisfy the provider-name grammar
  * (@ref is_completion_provider). A completion of any other kind carries no
  * provider and is unaffected.
  *
@@ -718,13 +732,12 @@ consteval auto coherent_completion(command_tree<Caps> const& tree) -> bool {
  * predicate additionally constrains the provider's spelling, so a non-empty but
  * malformed provider is rejected here with its own marker.
  *
- * @note The provider's runtime behavior, typing, and versioned wire protocol are
- *       intentionally out of scope for the v1 declaration; only the reserved
- *       identity is validated.
+ * @note Only the name is validated here. That the program's provider table has a
+ *       provider of that name is a separate check (`etcli::providers`).
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
- * @return True when every reserved dynamic-provider identity is well formed.
+ * @return True when every dynamic-provider name is well formed.
  */
 export template <capacities Caps>
 consteval auto valid_completion_providers(command_tree<Caps> const& tree) -> bool {
@@ -830,8 +843,8 @@ consteval auto unreserved_names(command_tree<Caps> const& tree) -> bool {
  * command-name uniqueness, cross-level visible-option-spelling uniqueness along
  * each invocation path, visibility and deprecation text, environment fallback,
  * value names, validators, positional ordering, action and default
- * coherence, constraint references, completion coherence, reserved
- * dynamic-provider identity, generated-name distinctness, and the reserved help
+ * coherence, constraint references, completion coherence, dynamic-provider
+ * names, generated-name distinctness, and the reserved help
  * names. A representative
  * declaration asserts this once; a malformed one asserts the specific violated
  * predicate to pin its rule-specific marker.

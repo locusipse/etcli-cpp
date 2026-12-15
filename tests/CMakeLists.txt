@@ -40,7 +40,13 @@ etcli_test(unit
     command_lifecycle.t.cpp
     environment.t.cpp
     run_policy.t.cpp
-    validators.t.cpp)
+    validators.t.cpp
+    generate_golden.t.cpp
+    generate.t.cpp
+    complete.t.cpp)
+
+# The directory of the golden files (etcli-zig's output) the generators are compared with.
+target_compile_definitions(etcli_unit_tests PRIVATE ETCLI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden")
 
 # --- installed-package consumer gate (docs/roadmap.md M2) -------------------
 #
@@ -83,7 +89,7 @@ function(etcli_compile_fail name source marker)
     CXX_STANDARD 26
     CXX_STANDARD_REQUIRED ON
     CXX_MODULE_STD ON)
-  target_link_libraries(${_target} PRIVATE etcli::etcli etcli::run)
+  target_link_libraries(${_target} PRIVATE etcli::etcli etcli::run etcli::generate)
   add_test(NAME "compile_fail.${name}"
     COMMAND "${CMAKE_COMMAND}"
       "-DBINARY_DIR=${CMAKE_BINARY_DIR}"
@@ -133,6 +139,7 @@ etcli_compile_fail(default_positional_variadic "${_cf}/declaration_default_posit
 etcli_compile_fail(constraint_reference "${_cf}/declaration_constraint_reference.cpp"
   "etcli declaration: invalid constraint reference")
 etcli_compile_fail(completion "${_cf}/declaration_completion.cpp" "etcli declaration: incoherent completion metadata")
+etcli_compile_fail(completion_unsafe "${_cf}/declaration_completion_unsafe.cpp" "etcli declaration: incoherent completion metadata")
 etcli_compile_fail(completion_provider "${_cf}/declaration_completion_provider.cpp"
   "etcli declaration: malformed completion provider")
 etcli_compile_fail(generated_name "${_cf}/declaration_generated_name.cpp" "etcli declaration: generated name collision")
@@ -172,6 +179,22 @@ etcli_compile_fail(typed_result_positional_index "${_cf}/typed_result_positional
   "etcli typed result: positional index out of range")
 
 
+# The generators (P-173): the documentation table, the providers table and the
+# constant forms, each rejected with its own marker.
+etcli_compile_fail(docs_unknown_path "${_cf}/docs_unknown_path.cpp" "etcli docs: the path names no command of the tree")
+etcli_compile_fail(docs_duplicate_path "${_cf}/docs_duplicate_path.cpp" "etcli docs: a command is named by two entries")
+etcli_compile_fail(docs_example_empty_command "${_cf}/docs_example_empty_command.cpp" "etcli docs: an example has an empty command")
+etcli_compile_fail(docs_example_duplicate_title "${_cf}/docs_example_duplicate_title.cpp" "etcli docs: two examples share a title")
+etcli_compile_fail(docs_exit_code_undescribed "${_cf}/docs_exit_code_undescribed.cpp" "etcli docs: an exit code has an empty description")
+etcli_compile_fail(docs_exit_code_repeated "${_cf}/docs_exit_code_repeated.cpp" "etcli docs: an exit code is documented twice")
+etcli_compile_fail(docs_empty_entry "${_cf}/docs_empty_entry.cpp" "etcli docs: a list entry is empty")
+etcli_compile_fail(docs_text_overflow "${_cf}/docs_text_overflow.cpp" "etcli docs: text exceeds max_text")
+etcli_compile_fail(providers_unknown_name "${_cf}/providers_unknown_name.cpp" "etcli providers: the name is declared by no completion of the tree")
+etcli_compile_fail(providers_duplicate_name "${_cf}/providers_duplicate_name.cpp" "etcli providers: a provider is named by two entries")
+etcli_compile_fail(providers_does_not_fit "${_cf}/providers_does_not_fit.cpp" "etcli providers: a provider does not fit")
+etcli_compile_fail(generate_man_section "${_cf}/generate_man_section.cpp" "etcli generate: the man section must be 1 to 9")
+etcli_compile_fail(generate_unknown_path "${_cf}/generate_unknown_path.cpp" "etcli generate: the path names no command of the tree")
+
 # --- fuzz lane -------------------------------------------------------------
 #
 # The parser is the only part of etcli that consumes untrusted input, and
@@ -202,7 +225,7 @@ if(ETCLI_ENABLE_FUZZERS)
     CXX_STANDARD_REQUIRED ON
     CXX_MODULE_STD ON)
   etcli_apply_warnings(etcli_token_fuzzer)
-  target_link_libraries(etcli_token_fuzzer PRIVATE etcli::etcli etcli::run)
+  target_link_libraries(etcli_token_fuzzer PRIVATE etcli::etcli etcli::run etcli::generate)
   target_compile_options(etcli_token_fuzzer PRIVATE ${_fuzz_flags})
   target_link_options(etcli_token_fuzzer PRIVATE ${_fuzz_flags})
 

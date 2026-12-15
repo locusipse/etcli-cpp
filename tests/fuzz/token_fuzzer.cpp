@@ -32,6 +32,7 @@
 import std;
 import etcli;
 import etcli.run;
+import etcli.generate;
 
 namespace {
 
@@ -253,6 +254,95 @@ constexpr auto result_tree = etcli::cmd({
 });
 
 static_assert(etcli::valid(result_tree));
+
+// A fifth tree for the generators and `__complete` (P-173): every shape the
+// generators write something for — aliases, a hidden and a deprecated command and
+// option, an environment variable, choice and static candidates, a dynamic
+// provider and positionals — and a documentation table with every field. The
+// generators read the tree and the table, which are constants, so the hostile
+// input reaches them through the options (the man page's header fields, the
+// section, what is listed) and through `complete`, whose words and whose
+// candidates are tokens.
+constexpr etcli::capacities generate_caps{.max_text_ = 64, .max_options_ = 8, .max_nodes_ = 8};
+using generate_cli = etcli::declaration_profile<generate_caps>;
+
+constexpr auto generate_tree = generate_cli::cmd({
+    .name_    = "gen",
+    .summary_ = "Generator fuzz tree",
+    .options_ = generate_cli::options(
+        generate_cli::opt({.long_name_   = "--host",
+                           .short_name_  = 'H',
+                           .description_ = "A \\ host \"name\"\t",
+                           .value_       = etcli::value_kind::text,
+                           .action_      = etcli::option_action::set,
+                           .environment_ = "GEN_HOST",
+                           .completion_  = etcli::dynamic_completion<generate_caps>("hosts")}),
+        generate_cli::opt({.long_name_  = "--mode",
+                           .value_      = etcli::value_kind::choice,
+                           .action_     = etcli::option_action::set,
+                           .completion_ = etcli::choice_completion<generate_caps>("fast", "slow")}),
+        generate_cli::opt({.long_name_     = "--wait",
+                           .value_         = etcli::value_kind::duration,
+                           .action_        = etcli::option_action::set,
+                           .default_value_ = "90s"}),
+        generate_cli::opt({.long_name_  = "--dir",
+                           .value_      = etcli::value_kind::path,
+                           .action_     = etcli::option_action::set,
+                           .completion_ = etcli::directory_completion<generate_caps>()}),
+        generate_cli::opt({.long_name_   = "--old",
+                           .visibility_  = etcli::visibility::deprecated,
+                           .deprecation_ = etcli::deprecation<generate_caps>{.replacement_ = "--mode", .message_ = "gone"}}),
+        generate_cli::opt({.long_name_ = "--secret", .visibility_ = etcli::visibility::hidden})),
+    .constraints_ = generate_cli::constraints(generate_cli::constraint({.kind_    = etcli::constraint_kind::at_least_one,
+                                                                        .name_    = "target",
+                                                                        .members_ = generate_cli::members("--host", "--dir")})),
+    .subcommands_ = generate_cli::subcommands(
+        generate_cli::cmd({
+            .name_        = "copy",
+            .summary_     = "Copy .files",
+            .description_ = "'Longer \\ text",
+            .aliases_     = generate_cli::command_aliases("cp"),
+            .options_ =
+                generate_cli::options(generate_cli::opt({.long_name_  = "--tag",
+                                                         .value_      = etcli::value_kind::text,
+                                                         .action_     = etcli::option_action::append,
+                                                         .completion_ = etcli::static_completion<generate_caps>("a", "b")})),
+            .positionals_ =
+                generate_cli::positionals(generate_cli::pos({.name_ = "source", .value_ = etcli::value_kind::path}),
+                                          generate_cli::pos({.name_          = "rest",
+                                                             .value_         = etcli::value_kind::text,
+                                                             .required_      = false,
+                                                             .maximum_count_ = 3,
+                                                             .completion_ = etcli::static_completion<generate_caps>("x", "y")})),
+        }),
+        generate_cli::cmd({.name_ = "hidden", .summary_ = "Hidden", .visibility_ = etcli::visibility::hidden}),
+        generate_cli::cmd({.name_        = "old",
+                           .summary_     = "Deprecated",
+                           .visibility_  = etcli::visibility::deprecated,
+                           .deprecation_ = etcli::deprecation<generate_caps>{.replacement_ = "copy"}})),
+});
+
+static_assert(etcli::valid(generate_tree));
+
+inline constexpr auto generate_docs = etcli::docs<generate_tree>(
+    etcli::document<"">({.notes_ = etcli::lines(".dot", "'tick \\ and \x01"), .license_ = "MIT", .version_ = "1"}),
+    etcli::document<"copy">(
+        {.examples_   = etcli::examples(etcli::example({.title_ = "T", .command_ = "gen copy a b", .description_ = "d"})),
+         .exit_codes_ = etcli::exit_statuses(etcli::exit_status({.code_ = 2, .description_ = "Usage."})),
+         .see_also_   = etcli::lines("gen(1)")}));
+
+// The hosts provider offers every token the input holds, so the candidate filter
+// reads hostile text, and the prefix it is given.
+struct token_provider {
+  std::span<std::string_view const> tokens_;
+
+  void operator()(std::string_view prefix, etcli::candidate_writer& out) const {
+    out.add(prefix);
+    for (auto const token : tokens_) {
+      out.add(token);
+    }
+  }
+};
 
 // A sink the optimizer cannot elide, so every touched accessor is a real read.
 volatile std::size_t fuzz_sink = 0;
@@ -480,6 +570,91 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
                                          etcli::run_options{.stdout_ = env_tight, .stderr_ = env_tight, .environment_ = lookup});
   sink += static_cast<std::size_t>(env_code) + static_cast<std::size_t>(env_tight_code) + env_out.size_ + env_err.size_ +
           env_tight.refused_;
+
+  // The generators over the hostile input (P-173): each one into a large sink and
+  // into one of eight bytes, so the truncation path runs on every input. The
+  // man page's header fields, its section and what is listed come from the
+  // tokens, so hostile text is escaped into roff, and every combination of the
+  // listing switches is reached by the first token's bits.
+  static std::array<char, 1U << 17U> generated_page;
+  std::array<char, 8>                generated_cramped{};
+  auto const bits = count == 0 ? std::size_t{0} : storage.at(0).size() + static_cast<std::size_t>(storage.at(0)[0]);
+  auto const word = [&](std::size_t index) { return index < count ? storage.at(index) : std::string_view{}; };
+  etcli::completion_options const listed{.include_hidden_ = (bits & 1U) != 0, .include_deprecated_ = (bits & 2U) != 0};
+  {
+    etcli::text_sink big{generated_page};
+    sink += etcli::completion_script<etcli::shell::bash>(generate_tree, big, listed).required_;
+    etcli::text_sink tight{generated_cramped};
+    sink += etcli::completion_script<etcli::shell::bash>(generate_tree, tight, listed).required_;
+    etcli::text_sink big_zsh{generated_page};
+    sink += etcli::completion_script<etcli::shell::zsh>(generate_tree, big_zsh, listed).required_;
+    etcli::text_sink tight_zsh{generated_cramped};
+    sink += etcli::completion_script<etcli::shell::zsh>(generate_tree, tight_zsh, listed).required_;
+    etcli::text_sink big_fish{generated_page};
+    sink += etcli::completion_script<etcli::shell::fish>(generate_tree, big_fish, listed).required_;
+    etcli::text_sink tight_fish{generated_cramped};
+    sink += etcli::completion_script<etcli::shell::fish>(generate_tree, tight_fish, listed).required_;
+  }
+  {
+    etcli::man_options const options{.section_                   = static_cast<std::uint8_t>(bits % 11U),
+                                     .title_                     = word(0),
+                                     .date_                      = word(1),
+                                     .source_                    = word(2),
+                                     .manual_                    = word(3),
+                                     .include_inherited_options_ = (bits & 4U) != 0,
+                                     .include_hidden_            = (bits & 1U) != 0,
+                                     .include_deprecated_        = (bits & 2U) != 0};
+    etcli::text_sink         big{generated_page};
+    sink += etcli::man_pages(generate_tree, generate_docs, big, options).required_;
+    etcli::text_sink tight{generated_cramped};
+    sink += etcli::man_pages(generate_tree, generate_docs, tight, options).required_;
+    etcli::text_sink none{generated_cramped};
+    sink += etcli::man_pages(generate_tree, etcli::no_docs, none, options).required_;
+    for (std::size_t command = 0; command < generate_tree.count_; ++command) {
+      etcli::text_sink name{generated_cramped};
+      sink += etcli::man_page_name(generate_tree, command, name).required_;
+    }
+  }
+  {
+    etcli::schema_options const options{.include_inherited_options_ = (bits & 4U) != 0,
+                                        .include_docs_              = (bits & 8U) != 0,
+                                        .include_environment_       = (bits & 16U) != 0,
+                                        .include_command_tree_      = (bits & 32U) != 0,
+                                        .include_hidden_            = (bits & 1U) != 0,
+                                        .include_deprecated_        = (bits & 2U) != 0};
+    etcli::text_sink            big{generated_page};
+    sink += etcli::schema_json(generate_tree, generate_docs, big, options).required_;
+    etcli::text_sink tight{generated_cramped};
+    sink += etcli::schema_json(generate_tree, generate_docs, tight, options).required_;
+  }
+
+  // `__complete` with the tokens as the request, through `complete` and through
+  // `run`, into a writer that fits and into one that refuses. The provider offers
+  // the tokens too, so the filter that keeps a shell's expansions out reads them.
+  token_provider const providers_function{std::span<std::string_view const>{storage}.first(count)};
+  auto const           fuzz_providers = etcli::providers<generate_tree>(etcli::provide<"hosts">(providers_function));
+  bounded_writer<4096> completed{};
+  bounded_writer<8>    completed_tight{};
+  sink += static_cast<std::size_t>(etcli::complete(generate_tree, fuzz_providers, arguments, completed));
+  sink += static_cast<std::size_t>(etcli::complete(generate_tree, fuzz_providers, arguments, completed_tight));
+  std::array<std::string_view, max_tokens + 2> request{};
+  request.at(0) = "__complete";
+  request.at(1) = "--host";
+  for (std::size_t index = 0; index < count; ++index) {
+    request.at(index + 2) = storage.at(index);
+  }
+  auto const           request_arguments = etcli::borrowed_arguments::from_arguments(std::span{request}.first(count + 2));
+  auto const           no_handlers       = etcli::handlers<generate_tree>();
+  bounded_writer<4096> answered{};
+  bounded_writer<8>    answered_tight{};
+  bounded_writer<4096> answered_err{};
+  sink += static_cast<std::size_t>(
+      etcli::run(generate_tree, no_handlers, request_arguments,
+                 etcli::run_options{.stdout_ = answered, .stderr_ = answered_err, .providers_ = fuzz_providers}));
+  sink += static_cast<std::size_t>(
+      etcli::run(generate_tree, no_handlers, request_arguments,
+                 etcli::run_options{.stdout_ = answered_tight, .stderr_ = answered_err, .providers_ = fuzz_providers}));
+  sink += completed.size_ + completed_tight.refused_ + answered.size_ + answered_tight.refused_ + answered_err.size_;
 
   fuzz_sink = sink;
   return 0;

@@ -2,7 +2,7 @@
 
 `etcli`, a C++26 library for command-line programs: modules only,
 allocation-free, with command trees validated at compile time, argv parsing,
-typed results and help rendering. It is being brought to parity with
+typed results, help rendering, and the completion scripts, man pages and schema generated from a tree. It is being brought to parity with
 [etcli-zig](https://github.com/locusipse/etcli-zig) so that every
 first-party locusipse C++ CLI parses its arguments with it
 ([docs/parity.md](docs/parity.md)). The repository moved to the locusipse
@@ -28,8 +28,9 @@ what is specific to this repository.
 | What has been built, milestone by milestone, and what is still missing | [docs/roadmap.md](docs/roadmap.md) |
 | The compiler and CMake pin, how it was verified, the reflection probes, warning carve-outs | [docs/toolchain-parity.md](docs/toolchain-parity.md) |
 | The core library: the `etcli` module and its partitions; `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge | [src/](src/), entry point [etcli.cppm](src/etcli.cppm) |
-| The second module, `etcli.run`: handlers, `dispatch`, `run` and the writers; it imports `etcli` and reaches the process only through its caller | [src/run/](src/run/), entry point [etcli-run.cppm](src/run/etcli-run.cppm), [the guide](docs/guides/running-a-program.md) |
-| Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target | [tests/](tests/) |
+| The second module, `etcli.run`: handlers, `dispatch`, `run`, the writers and the providers of dynamic completion; it imports `etcli` and reaches the process only through its caller | [src/run/](src/run/), entry point [etcli-run.cppm](src/run/etcli-run.cppm), [the guide](docs/guides/running-a-program.md) |
+| The third module, `etcli.generate`: completion scripts, man pages, the schema and packaging artifacts; it imports `etcli` only and writes no file | [src/generate/](src/generate/), entry point [etcli-generate.cppm](src/generate/etcli-generate.cppm), [the guide](docs/guides/generating-outputs.md), [examples/pack.cpp](examples/pack.cpp) |
+| Unit suites, the allocation guard, compile-fail fixtures, the installed-package consumer, the fuzz target, and etcli-zig's generated files the generators are compared with (`tests/golden/`) | [tests/](tests/), [tests/golden/README.md](tests/golden/README.md) |
 | Target factories, configure-time invariants, install rules | [cmake/](cmake/) |
 | C++ style, layout and tests | [C++ standards](https://github.com/locusipse/project-standards/tree/main/cpp) |
 | Branches, commits and pull requests | [Git rules](https://github.com/locusipse/project-standards/blob/main/general/git.md) |
@@ -89,7 +90,8 @@ before a `release` build on the shared Mac.
   buffer, so the truncation path runs on every input. A new surface that reads
   untrusted input or does bounds arithmetic over caller storage should be
   touched there in the same change. `run` and `dispatch` are in it, into a
-  writer that fits and one that refuses.
+  writer that fits and one that refuses; so are every generator (into a large
+  and a tiny sink) and `complete` (with hostile words).
 - **Declaration vocabulary that nothing enforces is a bug, not a TODO.** A
   field a caller can set that the parser reads and ignores is a silent wrong
   answer: the declaration says one thing and the runtime does another, with no
@@ -117,13 +119,28 @@ before a `release` build on the shared Mac.
 - **One library target per module.** The partitions of the core `etcli` module
   all belong to the `etcli` target (`cmake/module.cmake`); splitting them
   across targets produces duplicate BMI ownership that Ninja reports as a
-  dependency cycle. `etcli.run` is a separate named module, not a partition:
-  its partitions all belong to its own target, `etcli_run` (`etcli::run`,
-  `etcli_run_library()`), which links `etcli::etcli`. The core never imports
-  it, and `etcli.run` reaches the process only through what its caller passes:
-  writers, whether stdout is a terminal and an environment lookup. It calls no
-  `isatty` or `getenv`, owns no stream (the one exception is `stdio_writer`'s
-  `std::fwrite` and `std::fflush`) and never exits.
+  dependency cycle. `etcli.run` and `etcli.generate` are separate named
+  modules, not partitions: the partitions of each belong to its own target,
+  `etcli_run` (`etcli::run`, `etcli_run_library()`) and `etcli_generate`
+  (`etcli::generate`, `etcli_generate_library()`), and each links `etcli::etcli`
+  and nothing of the other. The core never imports either, and neither imports
+  the other. `etcli.run` reaches the process only through what its caller
+  passes: writers, whether stdout is a terminal and an environment lookup. It
+  calls no `isatty` or `getenv`, owns no stream (the one exception is
+  `stdio_writer`'s `std::fwrite` and `std::fflush`) and never exits.
+  `etcli.generate` writes into a caller's sink and into nothing else: it writes
+  no file, reads nothing of the process and allocates nothing; its constant
+  forms are `generated<N>` values made at compile time.
+- **Generated outputs match etcli-zig's.** `tests/golden/` holds etcli-zig's
+  own files for two trees (`tests/generate_golden.t.cpp` compares them byte for
+  byte), and every difference is a listed substitution there and in
+  [docs/parity.md](docs/parity.md). Change a generator and the golden test, the
+  whole-output `static_assert`s in `tests/generate.t.cpp` and the parity list
+  together; never edit a golden file to match the code.
+- **A candidate a shell reads must be shell-safe.** The scripts embed static
+  candidates in a word list the shell expands, and `complete` writes what a
+  script's shell reads, so both allow only letters, digits and `- _ . / @ % + , =`
+  (`coherent_completion`, `candidate_writer`). Do not widen that set.
 - **Pinned tools.** Use `/opt/homebrew/opt/llvm/bin/clang-format` and
   `clang-tidy`, not whatever `PATH` finds. These are versioned dialects.
 
@@ -167,7 +184,8 @@ fails the gate.
   `etcli:<partition>`. Only `etcli.cppm` re-exports; a consumer writes
   `import etcli;` and never names a partition. The same holds for `etcli.run`:
   `src/run/etcli-run-<partition>.cppm` is the partition `etcli.run:<partition>`,
-  and only `etcli-run.cppm` re-exports.
+  and only `etcli-run.cppm` re-exports; the same for `etcli.generate` in
+  `src/generate/etcli-generate-<partition>.cppm`.
 - Comments explain why, not what. The existing files are the reference for
   density: a decision that took thought gets a paragraph, a mechanical line
   gets nothing.

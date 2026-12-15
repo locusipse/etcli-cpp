@@ -69,8 +69,8 @@ are not durations. A value beyond what `std::chrono::nanoseconds` holds
 with `invalid`. A `path` is text kept as it is, the empty text included, and
 never checked against the file system; it differs from `text` in its help
 placeholder and its completion, which is `file_completion()` unless the option
-declares another. Nothing reads completion until the generators of
-[parity.md](../parity.md) step 5. From
+declares another. The completion scripts and the schema read it
+([generating outputs](generating-outputs.md)). From
 [examples/notes.cpp](../../examples/notes.cpp):
 
 ```cpp
@@ -256,7 +256,10 @@ beside it is an ordinary option.
 ### Choices
 
 A `choice` option takes its candidates from `etcli::choice_completion`, which
-also renders them in help:
+also renders them in help. A candidate may hold only ASCII letters, digits and
+`- _ . / @ % + , =`, because a completion script embeds it in a word the shell
+expands; a value outside that set, such as one with a space, fails
+`etcli::valid` (the same rule holds for `static_completion`):
 
 ```cpp
                                            etcli::opt({.long_name_   = "--sort",
@@ -353,6 +356,10 @@ Positionals are local to their command; they are not inherited.
 `completion_` records how a shell could complete a value:
 `choice_completion`, `static_completion`, `file_completion`,
 `directory_completion` or `dynamic_completion("provider")`. etcli stores and
-validates it, and help uses the choices. A `path` argument that declares none
-carries `file_completion()`. Nothing generates completion
-scripts from it yet ([parity.md](../parity.md), step 5).
+validates it, and help uses the choices. The candidates of `choice_completion`
+and `static_completion` may hold only ASCII letters, digits and
+`- _ . / @ % + , =`; any other character fails `etcli::valid`, so that a
+completion script can carry them. A `path` argument that declares none
+carries `file_completion()`. The completion scripts, man pages and schema of
+`etcli.generate` read it, and a `dynamic` provider is answered by the program
+([generating outputs](generating-outputs.md)).

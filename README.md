@@ -21,8 +21,13 @@ Commands can be hidden or deprecated, an option can fall back to an environment
 variable, and an unknown command or option gets a "did you mean" within edit
 distance 2. An option can name its value for help (`<FILE>`), carry a validator
 that the parse runs on each value, and read a `duration` (`500ms`, `10m`) into
-`std::chrono::nanoseconds` or a `path`. Completion scripts, man pages and
-schemas are still missing.
+`std::chrono::nanoseconds` or a `path`. A third module, `etcli.generate`, writes
+what the tree can say about the program: completion scripts for bash, zsh and
+fish, man pages, a JSON schema of the commands and the files a packager installs,
+each as a constant made at compile time or into a buffer you own, and `etcli.run`
+answers the scripts' dynamic completion requests (`__complete`) through providers
+you declare beside the tree. The first consumers (step 6 of the plan) and a
+release are still to come.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.
@@ -151,13 +156,27 @@ returned, link the second module too and write `import etcli.run;`:
 target_link_libraries(app PRIVATE etcli::etcli etcli::run)
 ```
 
-`etcli::run` links `etcli::etcli`, and the package installs both. The runner
+`etcli::run` links `etcli::etcli`, and the package installs all three modules. The runner
 writes only through the writers you pass it, learns whether stdout is a
 terminal, what `NO_COLOR` holds and what the variables behind the environment
 fallback hold from you, and never exits; see
 [running a program](docs/guides/running-a-program.md) and
 [examples/notes.cpp](examples/notes.cpp). A program that renders its own
 output links `etcli::etcli` alone and keeps a library with no I/O.
+
+The third module writes the files a program ships beside its binary, and a
+program that never does keeps them out of its build:
+
+```cmake
+target_link_libraries(app PRIVATE etcli::etcli etcli::generate)
+```
+
+`import etcli.generate;` gives the completion scripts, man pages, schema and
+packaging artifacts as `constexpr` functions that write into a sink you own and
+as constants (`etcli::completion_script<etcli::shell::bash, tree>()`) that cost
+nothing at run time. It imports `etcli` only, writes no file and reads nothing of
+the process; see [generating outputs](docs/guides/generating-outputs.md) and
+[examples/pack.cpp](examples/pack.cpp).
 
 The installed package ships module interface units, which your build
 recompiles. BMIs are not portable across compiler versions or flags and are
@@ -181,7 +200,7 @@ the source tree.
 | | |
 |---|---|
 | **Modules only** | No first-party headers, `import std;` only. Enforced at configure time, not at review time. |
-| **Allocation-free** | Parsing, conversion, results, errors, help rendering, `dispatch` and `run` allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
+| **Allocation-free** | Parsing, conversion, results, errors, help rendering, `dispatch`, `run`, the generators and `complete` allocate nothing — rendering writes into a caller's `span<char>`, and measuring is just rendering into an empty one. Backed by an instrumented allocator that aborts at the offending call. |
 | **One introspection seam** | Exactly one partition consumes a caller's type; everything below it sees declaration values. Enforced at configure time. |
 
 ## Layout
@@ -189,9 +208,10 @@ the source tree.
 | Path | Role |
 |---|---|
 | `src/` | The core `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
-| `src/run/` | The second module, `etcli.run` (`etcli-run-<partition>.cppm`): handlers, `dispatch`, `run` and the writers |
-| `tests/` | Catch2 suites; `foreign_renderer.t.cpp` proves a consumer can render its own help format from the declaration; `allocation_guard.cpp` backs ADR 0002; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
-| `cmake/module.cmake` | `etcli_library()`, `etcli_run_library()`, `etcli_test()` and `etcli_example()` — the target factories |
+| `src/run/` | The second module, `etcli.run` (`etcli-run-<partition>.cppm`): handlers, `dispatch`, `run`, the writers and the providers of dynamic completion |
+| `src/generate/` | The third module, `etcli.generate` (`etcli-generate-<partition>.cppm`): completion scripts, man pages, the schema and packaging artifacts |
+| `tests/` | Catch2 suites; `foreign_renderer.t.cpp` proves a consumer can render its own help format from the declaration; `allocation_guard.cpp` backs ADR 0002; `golden/` holds etcli-zig's generated files, which the generators are compared with; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
+| `cmake/module.cmake` | `etcli_library()`, `etcli_run_library()`, `etcli_generate_library()`, `etcli_test()` and `etcli_example()` — the target factories |
 | `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |
 | `examples/` | Complete programs, built and run by `ctest` (label `examples`) |

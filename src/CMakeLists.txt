@@ -35,3 +35,6 @@ etcli_library(
 
 # The second module, `etcli.run` (src/run/).
 add_subdirectory(run)
+
+# The third module, `etcli.generate` (src/generate/).
+add_subdirectory(generate)
