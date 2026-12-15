@@ -46,7 +46,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Man-page-only content (`Cmd.doc`: examples, exit statuses, see also) | have | **gap** |
 | Static and file/directory value completion | have | partial: declared (`completion`), nothing generates from it |
 | Dynamic value completion | `Completion.dynamic` | partial: a reserved provider name only |
-| Compile-time validation of the tree, with compile-fail tests | have | have (31 fixtures) |
+| Compile-time validation of the tree, with compile-fail tests | have | have (34 fixtures; the handler table is checked against the tree at compile time) |
 
 ### Parsing
 

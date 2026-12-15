@@ -38,8 +38,10 @@ the first tag will be `v0.1.0`.
     `stdio_writer`, a writer's backing object over a `std::FILE*`;
     `environment_lookup` and `failure_hook`, non-owning references too
     (`callable_ref`).
-  - A value that does not convert is reported as `error: invalid value for
-    '--name'` (or `<name>` for a positional) with the parse error code.
+  - When `run` builds a command's typed result, a value that does not convert
+    is reported as `error: invalid value for '--name'` (or `<name>` for a
+    positional) with the parse error code. What it should do is not specified
+    yet.
   - `run` and `dispatch` allocate nothing and are `constexpr`, so a whole run
     over array writers is checked in a `static_assert`. A failed write changes
     neither the run nor the exit code; what it should do is not specified yet.

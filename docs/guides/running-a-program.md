@@ -125,7 +125,8 @@ compile time to the largest page of the tree.
 
 A value that does not convert (`remove many` where a number is expected) is
 reported as `error: invalid value for <number>`, naming the option or
-positional, and exits with the parse error code.
+positional, and exits with the parse error code. That is what the code does
+today; the specification does not cover this case yet.
 
 ## Version and about
 

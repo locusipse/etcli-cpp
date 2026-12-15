@@ -11,7 +11,9 @@ this page is copied from a file the test suite builds and runs.
   module dependencies.
 - C++26 with `import std;`.
 
-etcli is one C++ module, `etcli`. There are no headers to include.
+etcli is two C++ modules: the core, `etcli` (target `etcli::etcli`), and `etcli.run`
+(target `etcli::run`), which runs a program; this page uses the core.
+There are no headers to include.
 
 ## Add etcli to a project
 
