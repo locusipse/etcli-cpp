@@ -193,7 +193,7 @@ TEST_CASE("rendering into nothing measures the exact requirement", "[render][mea
 }
 
 TEST_CASE("truncation is reported, never silent", "[render][measure]") {
-  // ADR 0002: capacity exhaustion is a structured outcome. Help text that
+  // Capacity exhaustion is a structured outcome. Help text that
   // quietly loses its last three options is worse than none, because it looks
   // correct.
   constexpr auto full = [] {
@@ -274,7 +274,7 @@ TEST_CASE("every parse-error category has diagnostic text", "[render][diagnostic
 }
 
 TEST_CASE("rendering allocates nothing", "[render][allocation]") {
-  // ADR 0002 names help and diagnostic rendering explicitly, because this is
+  // The allocation-free promise names help and diagnostic rendering, because this is
   // the stage where a std::string return would be the natural thing to reach
   // for. Armed across a full help render and a diagnostic render, into caller
   // storage, with the results captured before disarming so Catch2's own
@@ -510,7 +510,7 @@ consteval auto without_escapes(std::string_view page) -> std::array<char, Capaci
 }
 
 // Whether the coloured page, stripped of its escapes, is byte for byte the plain
-// page, for one command of one tree (SPEC-RENDER-10).
+// page, for one command of one tree.
 template <auto Tree, std::size_t Command>
 consteval auto colour_strips_to_plain() -> bool {
   std::array<char, 4096> plain_buffer{};
@@ -608,7 +608,7 @@ TEST_CASE("coloured help reports truncation like plain help", "[render][help][co
   REQUIRE(etcli::render_help(tree, root_index, short_of, etcli::render_options{.color_ = true}).truncated_);
 }
 
-// --- value names, durations and paths (parity step 4b, P-170) -------------------
+// --- value names, durations and paths (parity step 4b) --------------------------
 
 namespace {
 

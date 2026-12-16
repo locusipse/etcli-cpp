@@ -18,7 +18,7 @@ namespace {
 //                    1 dest   (required, max 1)
 //                    2 extra  (optional, max 3 — variadic tail)
 //
-// ADR 0006 forbids cross-level collision of visible option spellings along an
+// A visible option spelling may not collide across levels along an
 // invocation path, so `--verbose` is declared once on `tool` and genuinely
 // inherited by `copy`; a colliding redeclaration lives in the compile-fail
 // fixture `compile_fail/declaration_path_option_collision.cpp` instead.

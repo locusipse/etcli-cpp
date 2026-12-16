@@ -283,7 +283,7 @@ static_assert(run_path[1].view() == "run");
 static_assert(run_path.leaf().view() == "run");
 
 // ---------------------------------------------------------------------------
-// Two capacity tiers (Q804). The default tier above uses no capacity argument;
+// Two capacity tiers. The default tier above uses no capacity argument;
 // the advanced tier binds an explicit profile once through declaration_profile
 // so nested helpers need no per-call `<caps>`. The advanced tree is a distinct
 // type, yet the same node vocabulary and integrity query apply.

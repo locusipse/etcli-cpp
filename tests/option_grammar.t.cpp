@@ -343,7 +343,7 @@ TEST_CASE("an unknown option surfaces a structured error without formatting", "[
 
 TEST_CASE("both entry points agree on the same option token stream", "[parser][options][input]") {
   // The same tokens through argc/argv and through a string-view span parse
-  // identically, matching the test-spec happy-path scenario.
+  // identically.
   char const*            raw[]        = {"tool", "-o", "file", "--force"};
   auto const             process_args = etcli::borrowed_arguments::from_process(4, raw);
   etcli::argument_cursor process_cursor{process_args};

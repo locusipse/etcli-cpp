@@ -21,7 +21,7 @@ static_assert(etcli::coherent_defaults(invalid_tree),
               "etcli declaration: incoherent default value");
 
 // A default that the option's own validator rejects is incoherent too: it
-// converts, but would be refused the moment it were typed (SPEC-OPT-15). The
+// converts, but would be refused the moment it were typed. The
 // fixture `declaration_default_validator` pins this case on its own.
 constexpr auto rejects_everything(std::string_view) noexcept -> std::optional<std::string_view> {
   return "never";

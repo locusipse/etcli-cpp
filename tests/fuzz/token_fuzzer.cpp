@@ -19,7 +19,7 @@
 // defect rather than harness noise.
 //
 // The harness itself is deliberately allocation-free too — a fixed token array
-// rather than a `std::vector`. Not because ADR 0002 requires it (an
+// rather than a `std::vector`. Not because the library requires it (an
 // application may allocate freely), but because a harness that allocates on
 // every input puts its own allocations in front of the library's behavior in
 // every ASan report, and the first question about any finding here should
@@ -121,7 +121,7 @@ constexpr auto fuzz_tree = etcli::cmd({
                             .completion_ = etcli::choice_completion("keep", "move")}),
                 etcli::pos({.name_ = "extra", .value_ = etcli::value_kind::text, .required_ = false, .maximum_count_ = 3})),
         }),
-        // Validators, a duration and a path (P-170): a validated value from the command
+        // Validators, a duration and a path: a validated value from the command
         // line and from the environment, an appended one, a duration that may not
         // convert, a path with a value name and a variadic validated positional, so
         // the rejection line, the conversion failure and the operand rendering all
@@ -255,7 +255,7 @@ constexpr auto result_tree = etcli::cmd({
 
 static_assert(etcli::valid(result_tree));
 
-// A fifth tree for the generators and `__complete` (P-173): every shape the
+// A fifth tree for the generators and `__complete`: every shape the
 // generators write something for — aliases, a hidden and a deprecated command and
 // option, an environment variable, choice and static candidates, a dynamic
 // provider and positionals — and a documentation table with every field. The
@@ -571,7 +571,7 @@ extern "C" auto LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t siz
   sink += static_cast<std::size_t>(env_code) + static_cast<std::size_t>(env_tight_code) + env_out.size_ + env_err.size_ +
           env_tight.refused_;
 
-  // The generators over the hostile input (P-173): each one into a large sink and
+  // The generators over the hostile input: each one into a large sink and
   // into one of eight bytes, so the truncation path runs on every input. The
   // man page's header fields, its section and what is listed come from the
   // tokens, so hostile text is escaped into roff, and every combination of the

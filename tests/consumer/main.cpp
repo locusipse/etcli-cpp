@@ -25,7 +25,7 @@ struct tool_options {
   bool             dry_run_{};
 };
 
-// --- the ADR 0003 seam, specialized from a consumer TU --------------------
+// --- the introspection seam, specialized from a consumer TU --------------
 //
 // This is the part that disappears when reflection lands: `describe` will have
 // a default definition derived from std::meta::members_of, and a consumer will

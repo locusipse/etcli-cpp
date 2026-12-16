@@ -6,8 +6,8 @@ import etcli;
 // ---------------------------------------------------------------------------
 // Parser robustness — adversarial and boundary inputs.
 //
-// This suite realizes the test-spec scenario "Edge path — parser remains safe
-// and allocation-free" (slug: parser-robustness). It feeds the whole Milestone-2
+// This suite checks that the parser remains safe and allocation-free on
+// hostile input. It feeds the whole
 // parser (`etcli::parse<Tree>(cursor)` over a fixed representative tree) the
 // nasty inputs a fuzzer would generate — empty argv, lone/repeated `--`, bare and
 // over-long dashes, `=`-only bundles, huge tokens, over-capacity option and

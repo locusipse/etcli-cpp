@@ -6,7 +6,7 @@ import etcli;
 namespace {
 
 // ---------------------------------------------------------------------------
-// A representative nested tree covering the whole Milestone-2 grammar surface,
+// A representative nested tree covering the whole parser grammar surface,
 // authored root-to-leaf so the pre-order indices the parse_state reports are
 // fixed here:
 //
@@ -205,7 +205,7 @@ TEST_CASE("occurrence overflow maps to capacity_exceeded", "[parse-state][capaci
   REQUIRE(state.error().category() == etcli::parse_error_category::capacity_exceeded);
 }
 
-TEST_CASE("both Q804 capacity tiers parse identically", "[parse-state][capacity][tiers]") {
+TEST_CASE("both capacity tiers parse identically", "[parse-state][capacity][tiers]") {
   std::array<std::string_view, 5> tokens{"copy", "--config", "cfg.ini", "src.txt", "e1"};
   auto const                      arguments = etcli::borrowed_arguments::from_arguments(tokens);
 

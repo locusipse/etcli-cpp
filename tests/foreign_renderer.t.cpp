@@ -29,13 +29,13 @@ import etcli;
 
 namespace {
 
-// Finding 1: planar's real help strings do not fit etcli's DEFAULT capacity
+// planar's real help strings do not fit etcli's DEFAULT capacity
 // profile. Its `task done` summary is 60 characters and one flag description is
 // 51, against a default `max_text_` of 32. That is not a defect in either
-// project — it is what the advanced tier exists for (ADR 0005's two-tier
+// project — it is what the advanced tier exists for (the
 // `capacities` NTTP) — but it is a concrete thing a consumer must do on day
 // one, and it fails loudly at compile time rather than truncating, which is the
-// behavior ADR 0002 requires.
+// behavior an allocation-free runtime requires.
 constexpr etcli::capacities planar_caps{
     .max_text_    = 96,
     .max_options_ = 16,
@@ -50,7 +50,7 @@ constexpr auto task_tree = planar_cli::cmd({
     .subcommands_ = planar_cli::subcommands(planar_cli::cmd({
         .name_    = "done",
         .summary_ = "Mark a task as done (single-arg form; Go supports variadic).",
-        // Finding 2: etcli REFUSES a declared `default_value_` on a set_true /
+        // etcli REFUSES a declared `default_value_` on a set_true /
         // set_false / count option — the action already determines the default,
         // so declaring one is redundant at best and contradictory at worst
         // (`coherent_defaults`). planar's help nonetheless PRINTS
@@ -152,7 +152,7 @@ auto render_planar_help(etcli::command_tree<Caps> const& tree, std::size_t comma
       out += '(';
       out += planar_type_name(option.value_);
       out += ')';
-      // The default annotation, derived rather than declared — see finding 2.
+      // The default annotation, derived rather than declared, as the tree explains.
       if (option.action_ == etcli::option_action::set_true) {
         out += " default=false";
       } else if (option.action_ == etcli::option_action::set_false) {

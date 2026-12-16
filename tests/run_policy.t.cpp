@@ -1,7 +1,7 @@
 // @file run_policy.t.cpp
 // @brief Unit tests for what `run` and `dispatch` do when a write fails, when a
 // value does not convert, and when deprecated commands and options are used
-// (parity step 4a, P-167: SPEC-RUN-8, SPEC-RUN-11, SPEC-DISPATCH-3).
+// (parity step 4a).
 //
 // run.t.cpp covers the happy paths on its own tree; this file's tree adds a
 // deprecated command with text, a deprecated group and options that carry a

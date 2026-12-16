@@ -1,7 +1,7 @@
 // @file environment.t.cpp
 // @brief Unit tests for the environment fallback: `with_environment`,
-// `environment_storage` and `run`'s use of them (SPEC-OPT-13, SPEC-ENV-1 to -8,
-// ADR 0007).
+// `environment_storage` and `run`'s use of them. The fallback inserts
+// arguments before the parse.
 //
 // The fallback works on the arguments, so most cases compare the tokens it
 // writes; the rest run a whole program and observe what a handler saw and what
@@ -525,7 +525,7 @@ TEST_CASE("a deprecated option filled from the environment warns as if it had be
 TEST_CASE("a required option is satisfied by a variable under run, but not under parse or dispatch", "[environment][required]") {
   constexpr auto env = environment_of(variable{"FLAT_TOKEN", "t0k3n"});
 
-  // `parse` and `dispatch` never read the environment (SPEC-ENV-1).
+  // `parse` and `dispatch` never read the environment.
   constexpr tokens_of<0> none{};
   auto const             state = etcli::parse<flat>(etcli::borrowed_arguments::from_arguments(none));
   REQUIRE(state.error().category() == etcli::parse_error_category::missing_required_option);

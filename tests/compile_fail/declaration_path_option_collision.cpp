@@ -3,7 +3,7 @@ import etcli;
 // A subcommand `copy` redeclares the visible long spelling `--verbose` (and the
 // short name `-v`) already declared by its ancestor `tool`. Each command's own
 // options are individually unique, so `unique_long_option_names` accepts the
-// tree, but ADR 0006 forbids a visible option spelling from colliding across
+// tree, but a visible option spelling may not collide from colliding across
 // levels along an invocation path. The tree builds, but asserting the
 // path-scoped option-collision rule must fail compilation with a rule-specific
 // marker.

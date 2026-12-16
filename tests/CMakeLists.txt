@@ -114,7 +114,7 @@ etcli_compile_fail(name_grammar "${_cf}/name_grammar.cpp" "etcli name-path: malf
 etcli_compile_fail(name_capacity "${_cf}/name_capacity.cpp" "etcli name-path: name exceeds fixed_string capacity")
 
 # Declaration capacities — the bounds that make the allocation-free promise
-# possible, and which must be hard errors rather than truncation (ADR 0002).
+# possible, and which must be hard errors rather than truncation.
 etcli_compile_fail(option_overflow "${_cf}/declaration_option_overflow.cpp" "etcli declaration: too many options")
 etcli_compile_fail(text_overflow "${_cf}/declaration_text_overflow.cpp" "etcli declaration: text exceeds max_text")
 etcli_compile_fail(node_overflow "${_cf}/declaration_node_overflow.cpp" "etcli declaration: too many nodes")
@@ -159,10 +159,10 @@ etcli_compile_fail(value_name_action "${_cf}/declaration_value_name_action.cpp" 
 etcli_compile_fail(validator_action "${_cf}/declaration_validator_action.cpp" "etcli declaration: incoherent validator")
 etcli_compile_fail(default_validator "${_cf}/declaration_default_validator.cpp" "etcli declaration: incoherent default value")
 
-# `parse` requires a valid tree (SPEC-VAL-20).
+# `parse` requires a valid tree.
 etcli_compile_fail(parse_invalid_tree "${_cf}/parse_invalid_tree.cpp" "etcli parse: the declaration tree is not valid")
 
-# The handler table is checked against its tree (SPEC-HANDLER-3).
+# The handler table is checked against its tree.
 etcli_compile_fail(handlers_unknown_path "${_cf}/handlers_unknown_path.cpp"
   "etcli handlers: the path names no command of the tree")
 etcli_compile_fail(handlers_duplicate_path "${_cf}/handlers_duplicate_path.cpp"
@@ -179,7 +179,7 @@ etcli_compile_fail(typed_result_positional_index "${_cf}/typed_result_positional
   "etcli typed result: positional index out of range")
 
 
-# The generators (P-173): the documentation table, the providers table and the
+# The generators: the documentation table, the providers table and the
 # constant forms, each rejected with its own marker.
 etcli_compile_fail(docs_unknown_path "${_cf}/docs_unknown_path.cpp" "etcli docs: the path names no command of the tree")
 etcli_compile_fail(docs_duplicate_path "${_cf}/docs_duplicate_path.cpp" "etcli docs: a command is named by two entries")

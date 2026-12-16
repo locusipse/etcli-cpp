@@ -1,5 +1,5 @@
 // @file introspect.t.cpp
-// @brief Unit tests for `etcli:introspect` — the ADR 0003 seam.
+// @brief Unit tests for `etcli:introspect` — the one seam through which all spec introspection goes.
 //
 // Everything here is a `static_assert`. That is not stylistic: the seam is
 // `consteval`, so a test that compiles at all has already proven the property
