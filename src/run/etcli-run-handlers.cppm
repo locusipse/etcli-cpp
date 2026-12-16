@@ -3,7 +3,7 @@
 /// handler receives.
 ///
 /// A handler is attached to a command by path, in a table beside the tree
-/// (SPEC-HANDLER-1) and not inside it. The tree stays a constant value that the
+/// and not inside it. The tree stays a constant value that the
 /// parser, the renderer and a foreign renderer all read; a function pointer in a
 /// node would have to be type-erased to fit one declaration type, and cast back
 /// by the handler, and a cast to the wrong command reads the wrong type without
@@ -23,8 +23,7 @@ namespace etcli {
 
 /// @brief Why a handler failed: a name, and optionally a message.
 ///
-/// The runner writes `error: <name>` or `error: <name>: <message>`
-/// (SPEC-RUN-9). Both views must outlive the run: a string literal does, and a
+/// The runner writes `error: <name>` or `error: <name>: <message>`. Both views must outlive the run: a string literal does, and a
 /// view into a handler's local storage does not.
 export struct handler_failure {
   /// @brief A short, stable name for the failure, such as `no_such_file`.
@@ -179,11 +178,11 @@ using chain_storage =
 
 /// @brief What a handler is called with: one command's typed results and the parse.
 ///
-/// `result()` is the command's own `command_result` (SPEC-RES-3);
+/// `result()` is the command's own `command_result`;
 /// `result<Ancestor>()` is an ancestor's, which holds the options the command
 /// inherits from it; `state()` is the parse. Text fields and the spans of
 /// repeated fields point into the runner's storage and into the arguments, and
-/// are valid only during the call (SPEC-HANDLER-5).
+/// are valid only during the call.
 ///
 /// @tparam Tree The declaration tree.
 /// @tparam Command The pre-order index of the command the handler serves.
@@ -359,7 +358,7 @@ consteval auto distinct_commands() -> bool {
 ///
 /// Every path must name a command of the tree, no path may appear twice, and
 /// every handler must be callable, as a const object, with its command's
-/// `invocation` and return `handler_result` (SPEC-HANDLER-3). A command without
+/// `invocation` and return `handler_result`. A command without
 /// an entry has no handler. Built by `handlers`.
 ///
 /// @tparam Tree The declaration tree.

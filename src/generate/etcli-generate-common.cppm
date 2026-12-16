@@ -4,7 +4,7 @@
 /// lists, and the small writers the formats are built from.
 ///
 /// Every generator writes into a caller's `text_sink` and is `constexpr`, as
-/// `render_help` is (SPEC-GEN-1). A sink that is too small keeps counting, so the
+/// `render_help` is. A sink that is too small keeps counting, so the
 /// same call into an empty span measures the output; `generated<N>` is that
 /// measurement turned into a constant. Nothing here allocates.
 
@@ -22,7 +22,7 @@ export enum class shell {
   fish  ///< A script for fish, with one `complete` line per candidate.
 };
 
-/// @brief Which commands and options a completion script lists (SPEC-GEN-2).
+/// @brief Which commands and options a completion script lists.
 export struct completion_options {
   /// @brief List hidden commands and options too.
   bool include_hidden_{false};
@@ -40,7 +40,7 @@ export inline constexpr completion_options default_completion_options{};
 /// @brief A generator's output as a constant, sized when it is made.
 ///
 /// `constexpr auto page = etcli::man_page<tree, "copy">();` holds the page in
-/// exactly as many characters as it has (SPEC-GEN-1). The text is not null
+/// exactly as many characters as it has. The text is not null
 /// terminated.
 ///
 /// @tparam Size The number of characters.
@@ -158,7 +158,7 @@ constexpr auto is_listed(visibility where, listing what) -> bool {
   return false;
 }
 
-/// @brief Whether a command is listed: it and every ancestor (SPEC-GEN-2).
+/// @brief Whether a command is listed: it and every ancestor.
 ///
 /// A hidden or excluded command takes its whole subtree with it.
 ///
@@ -302,7 +302,7 @@ constexpr auto takes_value(option_node<Caps> const& option) -> bool {
 /// @tparam Caps Capacity profile of the option.
 /// @param option The option.
 /// @return The declared completion kind, or `files` for a path option that
-///         declares none (SPEC-COMP-3).
+///         declares none.
 template <capacities Caps>
 constexpr auto effective_kind(option_node<Caps> const& option) -> completion_kind {
   if (option.completion_.kind_ == completion_kind::none && option.value_ == value_kind::path) {

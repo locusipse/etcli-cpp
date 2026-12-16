@@ -4,7 +4,7 @@
 ///
 /// A third module beside `etcli` and `etcli.run`, with its own CMake target
 /// (`etcli::generate`), because most programs write these outputs at build or
-/// packaging time only and should not compile them into every parse (ADR 0009). It
+/// packaging time only and should not compile them into every parse. It
 /// imports `etcli` and nothing else of ours; `etcli` and `etcli.run` do not import
 /// it. Every generator writes into a caller's sink and none writes a file. A
 /// consumer writes `import etcli.generate;` and never names a partition; as in the

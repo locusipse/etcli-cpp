@@ -4,7 +4,7 @@
 ///
 /// A second module beside `etcli`, with its own CMake target (`etcli::run`),
 /// because the core promises never to run handlers, read the environment, write
-/// to a stream or exit (ADR 0004). It imports `etcli` and adds exactly those
+/// to a stream or exit. It imports `etcli` and adds exactly those
 /// things, each only through what its caller passes: writers, whether stdout is
 /// a terminal, and an environment lookup. A consumer writes `import etcli.run;`
 /// and never names a partition; as in the core, only this file re-exports.

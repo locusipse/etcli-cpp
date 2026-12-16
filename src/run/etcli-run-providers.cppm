@@ -3,8 +3,7 @@
 /// `complete`, which answers a generated script's `__complete` request.
 ///
 /// The tree reserves a provider's name (`dynamic_completion("hosts")`) and
-/// implements nothing; this is where a program gives the name a function
-/// (SPEC-COMP-10). As with handlers, the table sits beside the tree and is
+/// implements nothing; this is where a program gives the name a function. As with handlers, the table sits beside the tree and is
 /// checked against it when declared, so a provider that no completion names, a
 /// name given twice and a function of the wrong shape are compile errors with a
 /// fixture each in `tests/compile_fail/`.
@@ -206,8 +205,8 @@ export template <detail::path_literal Name, typename Function>
 /// @brief The providers of a program, checked against its tree.
 ///
 /// Every name must be declared by a `dynamic_completion` of the tree, no name may
-/// appear twice and every function must take a prefix and a `candidate_writer`
-/// (SPEC-COMP-11). A name the tree declares but the table leaves out simply
+/// appear twice and every function must take a prefix and a `candidate_writer`.
+/// A name the tree declares but the table leaves out simply
 /// completes nothing. Built by `providers`.
 ///
 /// @tparam Tree The declaration tree.
@@ -262,7 +261,7 @@ export template <auto Tree, typename... Entries>
   return provider_table<Tree, Entries...>{std::move(entries)...};
 }
 
-/// @brief Answer a generated script's `__complete` request (SPEC-COMP-12).
+/// @brief Answer a generated script's `__complete` request.
 ///
 /// `words` are the tokens after `__complete`: the option's canonical long name,
 /// then the prefix typed so far, which may be absent. The first option of the tree
