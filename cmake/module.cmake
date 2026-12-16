@@ -1,10 +1,9 @@
 # etcli_library() / etcli_test() — the two target factories this repo uses.
 #
-# Adapted from planar's cmake/module.cmake (rdrsss/planar, rewrite/cpp26),
-# with one structural difference worth stating plainly: planar has many
-# internal module targets and a layering rule between them (its D15
-# architecture gate), so its planar_module() mints one target per module
-# directory. etcli is a single library with one public module name
+# Adapted from the factories of an earlier C++ rewrite of planar, with one
+# structural difference worth stating plainly: that build had many internal
+# module targets and a layering rule between them, so its planar_module()
+# minted one target per module directory. etcli is a single library with one public module name
 # (`etcli`) and a set of module partitions, so there is exactly one library
 # target here — `etcli`, aliased `etcli::etcli`, the name a consumer links.
 #
@@ -15,12 +14,12 @@
 #
 # The one exception is a second MODULE, not a partition: `etcli.run` is a
 # separate named module with its own target, `etcli_run` (`etcli::run`), which
-# links `etcli::etcli` and imports `etcli` (etcli_run_library() below, ADR 0004).
+# links `etcli::etcli` and imports `etcli` (etcli_run_library() below).
 # Its partitions all belong to that target, by the same rule.
 #
 # `etcli.generate` is a third such module, with `etcli_generate` (`etcli::generate`);
 # it links `etcli::etcli` and nothing else, and neither other module imports it
-# (etcli_generate_library() below, ADR 0009).
+# (etcli_generate_library() below).
 
 # etcli_library([INTERFACE <*.cppm>...] [SOURCES <*.cpp>...])
 #

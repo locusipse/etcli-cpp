@@ -37,7 +37,7 @@ CheckOptions:
     value: lower_case
   - key: readability-identifier-naming.ParameterCase
     value: lower_case
-  # Template parameters are PascalCase (D16) — deliberately the one
+  # Template parameters are PascalCase — deliberately the one
   # un-lower_case identifier kind, so it stays the sole signal that
   # distinguishes a template parameter from a concrete type at point of use.
   - key: readability-identifier-naming.TemplateParameterCase
