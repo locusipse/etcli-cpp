@@ -63,8 +63,9 @@ function(etcli_library)
 
   etcli_apply_warnings(etcli)
 
-  # Recorded for cmake/invariants.cmake's ADR-0001 walk, and for
-  # cmake/install.cmake's export set.
+  # Recorded for cmake/invariants.cmake, which walks these units to check
+  # that the library stays modules-only (no first-party header, no textual
+  # standard-library include), and for cmake/install.cmake's export set.
   set_property(GLOBAL PROPERTY ETCLI_LIBRARY_TARGET etcli)
   set_property(GLOBAL PROPERTY ETCLI_INTERFACE_UNITS ${ARG_INTERFACE})
   set_property(GLOBAL PROPERTY ETCLI_IMPLEMENTATION_UNITS ${ARG_SOURCES})
