@@ -18,7 +18,7 @@ was verified on 2026-12-09.
 
 ## Reflection: not available on this pin
 
-ADR 0003 rests on this, so it is recorded as a measurement rather than a
+The introspection seam's design rests on this, so it is recorded as a measurement rather than a
 recollection. Against `/opt/homebrew/opt/llvm/bin/clang++` 23.1.7:
 
 ```
@@ -39,7 +39,7 @@ the complete implementation is still Bloomberg's `clang-p2996` fork.
 **These probes are automated.** `scripts/toolchain-probe.sh` (also
 `make toolchain-check`, run locally before a change is done, and a step of the
 manually triggered CI workflow) runs both, and
-announces loudly when they start passing — that day is when ADR 0003's swap
+announces loudly when they start passing — that day is when the seam's swap
 becomes a one-file change worth making. Reflection *becoming available* is
 deliberately not a build failure: failing on good news trains people to ignore
 the check.

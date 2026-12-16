@@ -43,7 +43,8 @@ Reflection is not available on the pinned toolchain yet (clang 23.1.7 has no
 P2996 — [measured, not assumed](docs/toolchain-parity.md#reflection-not-available-on-this-pin)),
 so introspection currently enters through one explicit seam that becomes
 reflection-backed in a single-file change later. That seam is the load-bearing
-design decision in the repository: ADR 0003, kept with the owning product's documents, outside this repository.
+design decision in the repository: nothing but `etcli:introspect` inspects a
+spec type, so the swap touches one file.
 
 ```cpp
 import etcli;
@@ -106,7 +107,7 @@ change.
 
 macOS on Apple Silicon, Homebrew LLVM 23 with libc++, CMake 4.5 or newer, Ninja.
 `make toolchain-check` verifies your toolchain matches the pin (and tells you
-the day P2996 reflection becomes available, which is what ADR 0003 is waiting
+the day P2996 reflection becomes available, which is what the seam is waiting
 for).
 The presets own the compiler, standard-library, module-manifest, and linker
 configuration — see [docs/toolchain-parity.md](docs/toolchain-parity.md) for
@@ -210,9 +211,9 @@ the source tree.
 | `src/` | The core `etcli` module and its partitions (`etcli-<partition>.cppm`); `etcli-introspect.cppm` is the seam, `etcli-derive.cppm` the bridge |
 | `src/run/` | The second module, `etcli.run` (`etcli-run-<partition>.cppm`): handlers, `dispatch`, `run`, the writers and the providers of dynamic completion |
 | `src/generate/` | The third module, `etcli.generate` (`etcli-generate-<partition>.cppm`): completion scripts, man pages, the schema and packaging artifacts |
-| `tests/` | Catch2 suites; `foreign_renderer.t.cpp` proves a consumer can render its own help format from the declaration; `allocation_guard.cpp` backs ADR 0002; `golden/` holds etcli-zig's generated files, which the generators are compared with; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
+| `tests/` | Catch2 suites; `foreign_renderer.t.cpp` proves a consumer can render its own help format from the declaration; `allocation_guard.cpp` backs the allocation-free claim; `golden/` holds etcli-zig's generated files, which the generators are compared with; `compile_fail/` holds fixtures that must not compile; `consumer/` is built against a real install; `fuzz/` is the libFuzzer target and its seed corpus |
 | `cmake/module.cmake` | `etcli_library()`, `etcli_run_library()`, `etcli_generate_library()`, `etcli_test()` and `etcli_example()` — the target factories |
-| `cmake/invariants.cmake` | ADR 0001 and 0003 enforcement at configure time |
+| `cmake/invariants.cmake` | Modules-only and introspection-seam enforcement at configure time |
 | `cmake/install.cmake` | Install + export rules |
 | `examples/` | Complete programs, built and run by `ctest` (label `examples`) |
 | `docs/` | Quickstart, guides, parity plan, release policy |

@@ -24,7 +24,7 @@ here.
 etcli parses `argv` — input that is untrusted in the sense that it is arbitrary,
 but that arrives from a process the user already started. It performs no I/O,
 opens no files, spawns nothing, and touches no network. It allocates no memory
-at runtime (ADR 0002), so it has no heap to corrupt of its own.
+at runtime, so it has no heap to corrupt of its own.
 
 What that leaves, and what a report should look like:
 

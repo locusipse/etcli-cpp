@@ -11,7 +11,7 @@ generated files at commit `7944eca`, the commit `tests/golden/` records.
 
 Parity means the same capabilities, not the same API. etcli-cpp keeps its
 three invariants: modules only, no allocation at runtime, and one
-introspection seam (ADR 0001 to 0003). Every gap below is closed inside
+introspection seam. Every gap below is closed inside
 them. Where etcli-zig generates at comptime, etcli-cpp generates in
 `consteval`/`constexpr` code into caller-owned storage.
 
@@ -50,7 +50,7 @@ Status: **have**, **partial** (declared but not acted on, or a subset), or
 | Compile-time validation of the tree, with compile-fail tests | have | have (56 fixtures; the handler, documentation and provider tables are checked against the tree at compile time) |
 
 A deliberate difference in help: etcli-zig's help ignores `value_name` and
-only its man pages and schema show it (SPEC-HELP-6); etcli-cpp's help already
+only its man pages and schema show it; etcli-cpp's help already
 writes a placeholder for every value (`<text>`, `<int>`), so `value_name_`
 replaces it there (`--output <FILE>`). A tool of ours that declares a value name
 therefore shows it in help in C++ and does not in Zig. Neither is a reason to
@@ -62,9 +62,9 @@ change the other's help.
 |---|---|---|
 | `--name value`, `--name=value`, `-nvalue`, bool bundles, `--` | have | have |
 | Flags inherited by subcommands | have | have |
-| Command words and options anywhere before `--`, including after positionals | have (SPEC-PARSE-2, -3) | have (`tool -v copy a.txt --force`; an option's value is not read as a command word) |
+| Command words and options anywhere before `--`, including after positionals | have | have (`tool -v copy a.txt --force`; an option's value is not read as a command word) |
 | A bool flag takes `--x`, `--x=true`, `--x=false` and, when negatable, `--no-x`; `--x true` leaves `true` as a positional | have | have (a boolean option with no action is `set_true`) |
-| `--help` and `-h` before `--` end the parse with a help outcome | have (SPEC-PARSE-8) | have (`help_requested()`; the caller renders; `--help` and `h` are reserved names) |
+| `--help` and `-h` before `--` end the parse with a help outcome | have | have (`help_requested()`; the caller renders; `--help` and `h` are reserved names) |
 | Choice membership checked during the parse, with a nearest-match suggestion | have (edit distance 2) | have (`unknown_choice`; the suggestion is the candidate's index) |
 | A validator runs on each value as it is read, and a rejection fails the parse with its message | have (`InvalidValue`) | have (`rejected_value`, `error: invalid value '<token>': <message>`; under `run`, code 2) |
 | Nearest-match suggestion for an unknown command or option | have | have (`suggestion()`, edit distance 2; hidden names never) |
@@ -146,13 +146,13 @@ Keep these; none is a reason to diverge from etcli-zig's behaviour.
 - Foreign renderers: every declaration field is exported, so a consumer can
   render its own help format (`tests/foreign_renderer.t.cpp`).
 - Variadic positionals (`maximum_count_`), which etcli-zig lists as
-  unsupported (SPEC-NOT-9).
+  unsupported.
 - `value_name_` in help (etcli-zig's help ignores it) and a typed
   `std::chrono::nanoseconds` result for a duration (etcli-zig's is a `u64`).
 
 ### Not in scope
 
-etcli-zig's own "Not supported" list (SPEC-NOT-1 to SPEC-NOT-15) applies here
+etcli-zig's own "Not supported" list applies here
 too: no prefix or case-insensitive matching, no config files, no other
 shells, no line wrapping, no writing files (the artifacts carry a name, the data and
 a destination hint; a program writes them itself). Zig-specific decisions
@@ -169,8 +169,8 @@ order follows what the first consumer needs.
    CMake 4.4 to LLVM 23 and CMake 4.5, which the C++ programs that will
    consume etcli-cpp already require. Reflection is still unavailable on
    LLVM 23.1.7 ([toolchain-parity.md](toolchain-parity.md)).
-2. **Close the inert vocabulary** (done 2026-12-14; roadmap M2.5, change
-   P-151, in two pull requests). *First pull request:* defaults applied and
+2. **Close the inert vocabulary** (done 2026-12-14; roadmap M2.5, in two pull
+   requests, [#7](https://github.com/locusipse/etcli-cpp/pull/7) and [#8](https://github.com/locusipse/etcli-cpp/pull/8)). *First pull request:* defaults applied and
    shown in help, positionals converted and given defaults, and
    `result_from` filling in `command_result`, so a consumer reads its own
    struct instead of `state.option_present(0, 0)`. *Second pull request:* the
@@ -182,7 +182,7 @@ order follows what the first consumer needs.
    in help, and the usage line shows `[OPTIONS]` for inherited options. A
    derived option still has no description because `field_info` carries none
    (recorded, not fixed).
-3. **Run a program** (done 2026-12-14; roadmap M2.6, change P-164): a second
+3. **Run a program** (done 2026-12-14; roadmap M2.6, [#9](https://github.com/locusipse/etcli-cpp/pull/9)): a second
    module, `etcli.run`, with handlers declared by path beside the tree,
    `dispatch`, and a runner with etcli-zig's policy (help and `--version` to
    stdout with 0, usage errors to stderr with 2, handler errors with 1),
@@ -192,21 +192,21 @@ order follows what the first consumer needs.
    step 4a adds, and it landed both: the warning for a deprecated command and the
    warning for a deprecated flag set by the environment fallback.
 4. **Declaration parity** (done 2026-12-15), in two pull requests.
-   *4a, commands and environment* (done 2026-12-15, change P-167): hidden and
+   *4a, commands and environment* (done 2026-12-15, [#10](https://github.com/locusipse/etcli-cpp/pull/10)): hidden and
    deprecated commands with deprecation text on commands and options,
    nearest-match suggestions for unknown commands and options, the
    environment fallback in the runner (with the deprecation warning for a
    flag it sets), the warning for a deprecated command, what the runner does
    when a writer fails (`write_error_`), and an unconvertible value reported
    as `invalid_value`.
-   *4b, values and validators* (done 2026-12-15, change P-170):
+   *4b, values and validators* (done 2026-12-15, [#11](https://github.com/locusipse/etcli-cpp/pull/11)):
    `value_name_`, shown in help in place of the kind's placeholder (a
    difference from etcli-zig's help, above); custom validators, constant
    functions of a value's text that the parse runs on each value, with the new
    parse error `rejected_value`; the `duration` kind into
    `std::chrono::nanoseconds`; and the `path` kind, completing file names unless
    declared otherwise.
-5. **Generators** (done 2026-12-15, change P-173): a third module,
+5. **Generators** (done 2026-12-15, [#12](https://github.com/locusipse/etcli-cpp/pull/12)): a third module,
    `etcli.generate` (target `etcli::generate`), with completion scripts for
    bash, zsh and fish with static value completion; man pages, with the `doc`
    content only they read (examples, exit statuses, see also) in a table beside

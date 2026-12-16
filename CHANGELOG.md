@@ -11,7 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
 
 ### Added
 
-- Generators (change P-173, parity step 5): a third module, `etcli.generate`.
+- Generators ([#12](https://github.com/locusipse/etcli-cpp/pull/12), parity step 5): a third module, `etcli.generate`.
   - `import etcli.generate;` and the target `etcli::generate`
     (`etcli_generate_library()`). It imports `etcli` only; `etcli` and `etcli.run`
     do not import it, so a program that never writes these files does not compile
@@ -53,10 +53,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
     drives `__complete` with hostile words. The allocation guard covers the
     generators and `complete`.
 
-- Values, validators, durations and paths (change P-170, parity step 4b).
+- Values, validators, durations and paths ([#11](https://github.com/locusipse/etcli-cpp/pull/11), parity step 4b).
   - `option_node::value_name_`: `.value_name_ = "FILE"` makes help show
     `--output <FILE>` in place of the kind's placeholder (`<text>`). Parsing is
-    unchanged. `coherent_value_names` (SPEC-VAL-22) rejects a name with a
+    unchanged. `coherent_value_names` rejects a name with a
     character other than an ASCII letter, digit, `_` or `-`, and a name on an
     option that takes no value or on a `choice` option; an empty name is the
     declaration of none, so it cannot be rejected. Fixtures
@@ -68,7 +68,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
     conversion: every occurrence of an `append` option, every token of a variadic
     positional, and a value inserted from the environment. `std::nullopt`
     accepts; a message rejects. A validator is a constant function of the text
-    (ADR 0008): the tree stays a constant and a template argument, a whole parse
+    so that the tree stays a constant and a template argument, a whole parse
     with validators still runs in a `static_assert`, and the parse allocates
     nothing around it. A function that is not constant is outside the contract
     and fails to compile where constant evaluation reaches it. A captureless lambda converts to the pointer and can be
@@ -78,9 +78,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
     `positional_error_kind::rejected_value` (both carry `message_`).
     `render_parse_error` writes `error: invalid value '<token>': <message>`.
     Under `run` it is a usage error: the line on stderr, no handler, code 2.
-  - `coherent_validators` (SPEC-VAL-23) rejects a validator on an option that
+  - `coherent_validators` rejects a validator on an option that
     takes no value (`count`, `set_true`, `set_false`; fixture
-    `declaration_validator_action`), and `coherent_defaults` (SPEC-VAL-8) rejects
+    `declaration_validator_action`), and `coherent_defaults` rejects
     a default that its validator rejects (fixtures `declaration_default_value`
     and `declaration_default_validator`).
   - `value_kind::duration`: `convert_duration` reads digits, optional blanks, an
@@ -103,7 +103,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
   - `examples/notes.cpp` shows `--remind` (a duration), `--attach <FILE>`, and a
     validator on the note number.
 
-- Commands and environment (change P-167, parity step 4a).
+- Commands and environment ([#10](https://github.com/locusipse/etcli-cpp/pull/10), parity step 4a).
   - `command_node` and `command_spec` gain `visibility_` and `deprecation_`
     (after `aliases_`, before `options_`). A hidden command is left out of its
     parent's `Commands:` list and of ` <command>` in usage when every child is
@@ -113,9 +113,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
     `option_node::deprecation_`; help marks a deprecated option the same way.
   - `option_node::environment_` and help's `(env: NAME)`, after the description,
     `(required)`, the deprecation and `(default: ...)`.
-  - Validation: `coherent_visibility` (SPEC-VAL-6) also rejects deprecation text
+  - Validation: `coherent_visibility` also rejects deprecation text
     on a declaration that is not deprecated and a root that is not visible;
-    `coherent_environment` (SPEC-VAL-21) rejects a variable name outside
+    `coherent_environment` rejects a variable name outside
     `[A-Za-z_][A-Za-z0-9_]*` and an environment on a `count` or `set_false`
     option. Four compile-fail fixtures: `declaration_environment_name`,
     `declaration_environment_action`, `declaration_deprecation_text`,
@@ -151,7 +151,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
   - The src partitions `etcli:argument_scan` and `etcli.run:environment`.
 
 - `etcli.run`, a second module (`import etcli.run;`, CMake target `etcli::run`,
-  change P-164), which runs a program. It imports `etcli` and is installed and
+  [#9](https://github.com/locusipse/etcli-cpp/pull/9)), which runs a program. It imports `etcli` and is installed and
   exported with it. The core module still never runs a handler, reads the
   environment, writes to a stream or exits; `etcli.run` does those only through
   what its caller passes.
@@ -188,7 +188,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
   padding; the default is the plain page, unchanged. `character_sink`, a
   concept satisfied by `text_sink`, and `render_parse_error` accepts any such
   sink.
-- Declared defaults are applied (change P-151). An absent option's result holds
+- Declared defaults are applied ([#7](https://github.com/locusipse/etcli-cpp/pull/7)). An absent option's result holds
   its `default_value_` converted by its kind, and help shows
   `(default: <text>)`. `positional_node` gains `default_value_`, and an
   optional, single-valued positional holds it when no token fills it.
@@ -200,7 +200,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
   `command_result` from a parse, in constant evaluation too, with
   `result_storage` for the repeated fields, and `option_value_type` and
   `positional_value_type`, the scalar behind a field.
-- The parse reads a line as etcli-zig does (change P-151, second pull request).
+- The parse reads a line as etcli-zig does ([#8](https://github.com/locusipse/etcli-cpp/pull/8)).
   Command words and options may stand anywhere before `--`, so
   `tool -v copy a.txt --force` selects `copy`, sets both options and leaves
   `a.txt` the only positional; after `--` every token is a positional.
@@ -229,7 +229,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
 
 ### Changed
 
-- Compatibility (P-173). `run` now treats a first argument `__complete` as the
+- Compatibility ([#12](https://github.com/locusipse/etcli-cpp/pull/12)). `run` now treats a first argument `__complete` as the
   request the generated scripts make and answers it itself; a program whose first
   argument is the literal `__complete`, for example a root-level text argument
   given that value, no longer parses it (no command can be named `__complete`,
@@ -241,7 +241,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
   `completion` declarations that nothing read before (static, file, directory
   and dynamic) now change what the generators write. No rendered help text,
   parse error or default capacity changed.
-- Compatibility (P-173). A `choice` or static completion candidate may hold
+- Compatibility ([#12](https://github.com/locusipse/etcli-cpp/pull/12)). A `choice` or static completion candidate may hold
   only ASCII letters, digits and `- _ . / @ % + , =`, because a completion script
   embeds it in a word the shell expands. `coherent_completion` (and so `valid`)
   now rejects any other candidate, so a choice value with a space, a quote or a
@@ -249,44 +249,44 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
   A provider's candidates are known only at run time, so `complete` skips one
   holding any other character and writes the rest.
 
-- **Compatibility** (change P-170): `parse_error_category` gains
+- **Compatibility** ([#11](https://github.com/locusipse/etcli-cpp/pull/11)): `parse_error_category` gains
   `rejected_value`, between `unknown_choice` and `missing_required_positional`.
   A `switch` over the categories with no `default` stops compiling until it
   handles it, and the numeric values of the categories after `unknown_choice`
   move by one. `option_error_kind` and `positional_error_kind` gain
   `rejected_value` the same way.
-- **Compatibility** (change P-170): `value_kind` gains `duration` (after
+- **Compatibility** ([#11](https://github.com/locusipse/etcli-cpp/pull/11)): `value_kind` gains `duration` (after
   `floating`) and `path` (after `text`). A `switch` over it with no `default`
   stops compiling until it handles them, and the numeric values of `text` and
   `choice` move. `value_result_type` gives `std::chrono::nanoseconds` for
   `duration` and `std::string_view` for `path`.
-- **Compatibility** (change P-170): `option_node` gains `value_name_` and
+- **Compatibility** ([#11](https://github.com/locusipse/etcli-cpp/pull/11)): `option_node` gains `value_name_` and
   `validator_` (after `environment_`, before `aliases_`), `positional_node`
   gains `validator_` (after `default_value_`, before `completion_`), and
   `option_error`, `positional_error` and `parse_error` gain `message_`. An
   aggregate initialised positionally needs the new fields in declaration order;
   designated initialisers are unaffected.
-- **Compatibility** (change P-170): help shows `<duration>` and `<path>` for the
+- **Compatibility** ([#11](https://github.com/locusipse/etcli-cpp/pull/11)): help shows `<duration>` and `<path>` for the
   new kinds and a declared `value_name_` in place of any placeholder. Help for an
   option that declares no value name is unchanged. etcli-zig's help ignores
   `value_name`; etcli-cpp's shows it ([parity.md](docs/parity.md)).
-- **Compatibility** (change P-170): `valid` also checks `coherent_value_names`
+- **Compatibility** ([#11](https://github.com/locusipse/etcli-cpp/pull/11)): `valid` also checks `coherent_value_names`
   and `coherent_validators`, so a tree that names a value on a flag or puts a
   validator on one no longer compiles; `coherent_defaults` rejects a default its
   validator rejects. `overflowed` covers `value_name_`.
-- **Compatibility** (change P-170): `opt`, `options`, `pos` and `positionals`
+- **Compatibility** ([#11](https://github.com/locusipse/etcli-cpp/pull/11)): `opt`, `options`, `pos` and `positionals`
   give a `path` argument with no completion `file_completion()`. A `path` is a
   new kind, so no existing tree changes.
-- **Compatibility** (change P-167): `command_node`, `command_spec`,
+- **Compatibility** ([#10](https://github.com/locusipse/etcli-cpp/pull/10)): `command_node`, `command_spec`,
   `option_node`, `option_error`, `parse_error` and `command_selection` gain fields, `exit_codes` gains
   `write_error_`, and `dispatch_result` gains `write_failed_`. An aggregate
   initialised positionally needs the new fields in declaration order; designated
   initialisers are unaffected.
-- **Compatibility** (change P-167): a failed write or flush now makes `run`
+- **Compatibility** ([#10](https://github.com/locusipse/etcli-cpp/pull/10)): a failed write or flush now makes `run`
   return `write_error_` where it used to change nothing.
-- **Compatibility** (change P-167): the invalid-value line for a positional is
+- **Compatibility** ([#10](https://github.com/locusipse/etcli-cpp/pull/10)): the invalid-value line for a positional is
   `error: invalid value for 'number'` where it was `<number>`.
-- **Compatibility** (change P-167): an unknown command, long option or short
+- **Compatibility** ([#10](https://github.com/locusipse/etcli-cpp/pull/10)): an unknown command, long option or short
   option may end its error line with `; did you mean '<x>'?`.
 - **Compatibility:** the installed package exports a second target,
   `etcli::run`, and installs `etcli.run`'s module interface units beside the
@@ -301,7 +301,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
   `positional_result_type` name these field types; the scalar they used to name
   is `option_value_type` and `positional_value_type`.
   `apply_option_action`'s signatures use the scalar.
-- **Compatibility:** validation (`coherent_defaults`, rule SPEC-VAL-8) rejects a
+- **Compatibility:** validation (`coherent_defaults`) rejects a
   default that does not convert as its kind says, a default on a positional
   that is required or variadic, and any default on a `set_true` option other
   than `true` on a negatable one. A negatable `set_true` option may default to
