@@ -2,7 +2,7 @@
 /// @brief `etcli:derive` — turns a described spec type into a declaration.
 ///
 /// This partition is the bridge between the two halves of the library, and the
-/// reason ADR 0003's seam is load-bearing rather than ornamental. On one side
+/// reason the single introspection seam is load-bearing rather than ornamental. On one side
 /// is `etcli:introspect`, which knows a caller's *type* as a list of
 /// `field_info`. On the other is `etcli:declaration`, which knows *values* —
 /// `command_tree`, `option_node`, `positional_node` — and which the parser,

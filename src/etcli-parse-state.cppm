@@ -17,10 +17,10 @@ import :validation;
 import std;
 
 // ---------------------------------------------------------------------------
-// Bounded parse state (the Milestone-2 compose)
+// Bounded parse state (the parser core composed)
 //
-// This partition is the culminating Milestone-2 (allocation-free parser core)
-// stage (roadmap slug `bounded-parse-state`). Where the four preceding stages
+// This partition is the culminating stage of the allocation-free parser
+// core. Where the four preceding stages
 // each parse one facet of the token stream — command selection (`:parser`),
 // option grammar (`:option_grammar`), positional grammar (`:positional_grammar`),
 // and the canonical error model (`:parse_errors`) — this partition composes the
@@ -52,21 +52,21 @@ import std;
 // Two accepted invariants are load-bearing, and this partition is where they
 // become a property of the WHOLE parse rather than of one stage:
 //
-//   * ADR 0002 (stack-only runtime): the entire @ref etcli::parse_state and the
+//   * The runtime allocates nothing: the entire @ref etcli::parse_state and the
 //     @ref etcli::parse pass are fixed-capacity. Every sub-result the state owns
 //     (@ref etcli::command_selection, @ref etcli::option_parse,
 //     @ref etcli::positional_parse, @ref etcli::parse_error) is itself a
 //     fixed-size aggregate of caller-templated capacity, so the composed value
 //     allocates nothing and grows nothing; overflow anywhere in the walk becomes a
-//     @ref etcli::parse_error_category::capacity_exceeded value, never a growth
-//     (tech-spec invariant 5). Presence and counts are read from the bounded
+//     @ref etcli::parse_error_category::capacity_exceeded value, never a growth.
+//     Presence and counts are read from the bounded
 //     occurrence stores, so they add no storage and cannot exceed the store bound.
-//   * Tech-spec invariant 7 (parse failures are values): @ref etcli::parse
+//   * Parse failures are values: @ref etcli::parse
 //     returns a @ref etcli::parse_state by value and throws nothing; a malformed
 //     input yields a state whose @ref etcli::parse_state::error is a non-`none`
 //     @ref etcli::parse_error, not an exception.
 //
-// Capacity contract (Q804 two tiers). The state is dimensioned by four bounds:
+// Capacity contract (two tiers). The state is dimensioned by four bounds:
 // the selection path's segment @p Capacity and @p MaxDepth, the option store's
 // @p MaxOptionOccurrences, and the positional store's @p MaxPositionalOccurrences.
 // The simple tier takes every bound from its default (the same defaults the
@@ -97,8 +97,8 @@ import std;
 //      that a later stage does consume (an option, or a positional the command
 //      declares) is a normal token, not a command miss; the command-versus-
 //      positional precedence for a command that declares BOTH children and
-//      positionals is a Milestone-4 concern (roadmap slug `grammar-precedence`),
-//      and until then a declared positional consumes the token.
+//      positionals is not decided yet,
+//      and until it is a declared positional consumes the token.
 //   3. Positional-grammar error. Otherwise the positional stage's first error
 //      (missing-required, too-many, or capacity) is mapped.
 //
@@ -262,7 +262,7 @@ template <auto Tree, typename Occurrences>
  * (@ref positional_parse), and the first canonical failure (@ref parse_error,
  * category `parse_error_category::none` on success). It owns no runtime storage
  * beyond the fixed-capacity sub-results and the borrowed value views inside their
- * occurrences, which alias the caller's argv storage (tech-spec invariant 4) and
+ * occurrences, which alias the caller's argv storage and
  * are valid only for that storage's lifetime. Presence and counts are read from
  * the bounded occurrence stores, so the value neither allocates nor grows.
  *
@@ -536,7 +536,7 @@ struct parse_state {
  * `parse_state::error`, never an exception.
  *
  * @tparam Tree The declaration tree value threaded as a non-type template
- *         parameter (ADR 0005); its commands, options, and positionals are matched.
+ *         parameter; its commands, options, and positionals are matched.
  *         It must satisfy `valid(Tree)`.
  * @tparam MaxDepth Maximum representable selection path depth. Defaults to the
  *         larger of the simple-tier depth and @p Tree's own deepest command path,
@@ -642,12 +642,11 @@ export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<
  *
  * A convenience entry point that builds an `argument_cursor` over @p arguments
  * and forwards to the cursor overload of `parse`. The returned
- * `parse_state` borrows the value views inside @p arguments (tech-spec
- * invariant 4), so it is valid only for that storage's lifetime; the transient
+ * `parse_state` borrows the value views inside @p arguments, so it is valid only for that storage's lifetime; the transient
  * cursor is not retained.
  *
  * @tparam Tree The declaration tree value threaded as a non-type template
- *         parameter (ADR 0005).
+ *         parameter.
  * @tparam MaxDepth Maximum representable selection path depth; defaults from
  *         @p Tree's own depth so a default caller cannot under-size the path.
  * @tparam MaxOptionOccurrences Fixed capacity of the option occurrence store.

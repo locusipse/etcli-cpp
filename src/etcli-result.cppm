@@ -13,17 +13,17 @@ import std;
 // ---------------------------------------------------------------------------
 // Command-specific typed result derivation
 //
-// ADR 0005 freezes this surface: the canonical structural tree is threaded as an
+// The hybrid declaration fixes this surface: the canonical structural tree is threaded as an
 // `auto` NTTP and each command yields a tuple containing its local options
 // followed by its local positionals. This partition derives that storage type
 // and the caller storage the repeated fields live in; `:actions` populates it
-// (`result_from`, SPEC-RES-3). The existing parse_state remains the matched-
+// (`result_from`). The existing parse_state remains the matched-
 // command representation; its pre-order command_index selects the corresponding
 // command_result<Tree, Index> without a runtime string map or dispatch coupling.
 //
-// A field is the scalar of its value kind, with two exceptions (SPEC-RES-4): the
+// A field is the scalar of its value kind, with two exceptions: the
 // field of an `append` option or a variadic positional is a `std::span` over
-// storage the caller owns (ADR 0002 allows no allocation, and a fixed array
+// storage the caller owns (the runtime allocates nothing, and a fixed array
 // sized for the largest case would copy every value), and the field of a
 // `count` option is a `std::uint64_t`, because a `bool` cannot hold a count.
 // ---------------------------------------------------------------------------
@@ -167,7 +167,7 @@ using positional_value_type = typename detail::positional_result_derivation<Tree
  *
  * The scalar of the option's value kind, except that an `append` option's field
  * is a `std::span` of that scalar over caller storage and a `count` option's
- * field is a `std::uint64_t` (SPEC-RES-4).
+ * field is a `std::uint64_t`.
  *
  * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
  * @tparam Command Pre-order index of the command declaring the option.

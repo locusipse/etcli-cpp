@@ -1,6 +1,6 @@
 /// @file etcli-introspect.cppm
 /// @brief `etcli:introspect` — the single seam through which etcli learns the
-/// shape of a caller's spec type (ADR 0003).
+/// shape of a caller's spec type.
 ///
 /// Everything etcli knows about a user's command/option struct enters through
 /// this file and nowhere else. That is the whole point: the pinned toolchain
@@ -23,8 +23,6 @@
 ///   3. Descriptions are consumed at compile time only. `std::meta::info` can
 ///      never exist at runtime, so a runtime dependency on introspection would
 ///      be exactly the coupling that makes the swap impossible later.
-///
-/// ADR 0003, the reflection seam, records the decision and its alternatives.
 
 export module etcli:introspect;
 
@@ -167,7 +165,7 @@ export template <described Spec>
 /// This is the number that will replace hand-tuned capacity constants once
 /// reflection lands: bounds derived from the spec type are exact, so
 /// "capacity exceeded" stops being a reachable outcome for anything the spec
-/// itself determines (ADR 0002).
+/// itself determines.
 export template <described Spec>
 [[nodiscard]] consteval auto field_count() noexcept -> std::size_t {
   return fields_of<Spec>().size();

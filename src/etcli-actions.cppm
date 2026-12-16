@@ -76,7 +76,7 @@ export struct option_action_error {
  * @ref values; and every action exposes its matched occurrence count. The
  * appended span and any text scalar borrow caller storage. An absent argument
  * holds its declared default, or the value type's default, with a count of zero
- * and @ref present false (SPEC-ACT-4); `result_from` turns these states into the
+ * and @ref present false; `result_from` turns these states into the
  * fields of a `command_result`.
  *
  * @tparam Value Scalar conversion destination derived from the declaration.
@@ -283,7 +283,7 @@ export template <auto Tree, std::size_t Command, std::size_t Option>
 
   // An absent option holds its declared default. It is not an occurrence: the
   // count stays zero and the option is not present, so it neither satisfies a
-  // required option nor a constraint group (SPEC-OPT-10).
+  // required option nor a constraint group.
   auto const& declared = Tree.nodes_[Command].options_[Option];
   if constexpr (action == option_action::set_true) {
     // Validation allows a default here only as `true`, on a negatable option.
@@ -393,11 +393,10 @@ using positional_action_state = option_action_state<Value>;
 /**
  * @brief Apply the recorded tokens of one declared positional without allocation.
  *
- * The positional counterpart of `apply_option_action` (SPEC-ACT-5). Tokens
+ * The positional counterpart of `apply_option_action`. Tokens
  * are filtered by the positional's local index, so @p occurrences is normally
  * `parse_state::positionals().occurrences()` of a parse that selected
- * @p Command. Each token is converted by the positional's value kind with the
- * converters of SPEC-CONV-1. A single-valued positional keeps its converted
+ * @p Command. Each token is converted by the positional's value kind. A single-valued positional keeps its converted
  * token in `value()`. A variadic positional (`maximum_count_` above one) writes
  * each converted token, in order, into @p append_storage and exposes the
  * populated prefix through `values()`; the parser never records more tokens than
@@ -562,7 +561,7 @@ constexpr auto fill_positional_field(Result& result, Storage& storage, std::span
  * Each option's field is its action applied to its recorded occurrences
  * (`apply_option_action`) and each positional's field is its positional
  * action applied to its recorded tokens (`apply_positional`), so defaults and
- * conversions hold (SPEC-RES-3). @p Command is the selected command or one of
+ * conversions hold. @p Command is the selected command or one of
  * its ancestors: an ancestor's options are the options the selected command
  * inherits, and its positionals are absent, because positionals are never
  * inherited. The first failure, options before positionals in declaration order,

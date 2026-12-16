@@ -3,9 +3,9 @@
 ///
 /// The last stage of the pipeline, and the one where an allocation-free
 /// library is most often quietly abandoned: rendering is where a `std::string`
-/// return type feels natural and costs nothing visible. ADR 0002 names
-/// "help/diagnostic rendering" explicitly in its scope for exactly that
-/// reason, so everything here writes into a caller-owned `std::span<char>`
+/// return type feels natural and costs nothing visible. The no-allocation rule
+/// names help and diagnostic rendering explicitly for exactly that reason, so
+/// everything here writes into a caller-owned `std::span<char>`
 /// through `text_sink` and returns a structured `render_result`.
 ///
 /// Two properties follow from that choice, both deliberate:
@@ -150,8 +150,8 @@ static_assert(character_sink<text_sink>);
 /// A plain value, so a caller states what it wants with a designated
 /// initializer: `render_options{.color_ = true}`.
 export struct render_options {
-  /// @brief Wrap section headers in bold and command and option names in cyan
-  /// (SPEC-RENDER-10). Padding is computed from the uncoloured text, so with the
+  /// @brief Wrap section headers in bold and command and option names in cyan.
+  /// Padding is computed from the uncoloured text, so with the
   /// escape sequences removed the page is the plain one.
   bool color_{false};
 
@@ -239,7 +239,7 @@ constexpr auto value_placeholder(value_kind value) -> std::string_view {
 /// A declared choice set is rendered as its candidates (`<json|text>`) rather
 /// than as the word "choice": the closed set is the single most useful thing
 /// help text can tell someone about that option, and it is already in the
-/// declaration. A declared `value_name_` replaces the placeholder (SPEC-OPT-14).
+/// declaration. A declared `value_name_` replaces the placeholder.
 template <capacities Caps>
 constexpr auto write_operand(option_node<Caps> const& option, text_sink& sink) -> void {
   if (!option.value_name_.empty()) {
@@ -383,7 +383,7 @@ constexpr auto shown(visibility where) -> bool {
 /// @return True when at least one direct child is not hidden.
 ///
 /// Decides ` <command>` in a usage line: a command whose children are all hidden
-/// has none a reader could type from help (SPEC-RENDER-2).
+/// has none a reader could type from help.
 template <capacities Caps>
 constexpr auto has_shown_child(command_tree<Caps> const& tree, std::size_t command) -> bool {
   for (std::size_t index = 0; index < tree.count_; ++index) {
@@ -613,7 +613,7 @@ constexpr auto render_usage(command_tree<Caps> const& tree, std::size_t command,
 /// @param sink The destination.
 /// @param options How to draw the page; plain by default. With
 ///        `render_options{.color_ = true}` section headers are bold and command and
-///        option names cyan, and the usage line stays plain (SPEC-RENDER-10).
+///        option names cyan, and the usage line stays plain.
 /// @return What was written, what was required, and whether it truncated.
 ///
 /// Sections are emitted only when they have content, so a bare command does

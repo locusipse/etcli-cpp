@@ -16,7 +16,7 @@ import std;
 // ---------------------------------------------------------------------------
 // What an argument list names, before any value is read
 //
-// The environment fallback of `etcli.run` (SPEC-ENV-1 to -8) fills an option
+// The environment fallback of `etcli.run` fills an option
 // that the arguments leave out. To do that it has to know three things about the
 // arguments that the parse only learns as it goes: which command they select,
 // where just after the last command word to put an inserted option, and which
@@ -25,13 +25,13 @@ import std;
 // option resolvers, the value-taking rule), so the answer cannot drift from what
 // `parse` will then see. It reads no environment, writes nothing and allocates
 // nothing; the environment is `etcli.run`'s business, and the core never touches
-// it (SPEC-SCOPE-2).
+// it.
 //
 // An option is *named* when any spelling of it appears before `--`: its long
 // name or an alias, with or without `=value`; `--no-<name>`; its short name
 // alone, with an attached value, or inside a cluster. The token after a
 // value-taking option is that option's value, whatever it looks like, so a value
-// such as `--token` never names an option (SPEC-ENV-3). Command words are
+// such as `--token` never names an option. Command words are
 // stepped over the way the parse steps over them, so `--name copy` where `copy`
 // is a command word reads as `--name` with no value, as the parse reads it.
 // ---------------------------------------------------------------------------
@@ -74,7 +74,7 @@ struct argument_scan {
    *
    * True when the selected command has subcommands and every token is a command
    * word: `tool` or `tool group`, which show their help and have nothing to
-   * configure yet (SPEC-ENV-6).
+   * configure yet.
    */
   bool group_only_{false};
   /** @brief One flag per declared option, in tree order; true when the arguments name it. */

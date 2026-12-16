@@ -17,25 +17,24 @@ import std;
 // ---------------------------------------------------------------------------
 // Canonical parse-error model
 //
-// This partition is the fifth Milestone-2 (allocation-free parser core) stage
-// (roadmap slug `parse-errors`). The three grammar stages that precede it each
+// This partition is the fifth stage of the allocation-free parser core.
+// The three grammar stages that precede it each
 // emit their own narrow, stage-local failure signal: command selection reports a
 // @ref etcli::selection_stop, option parsing a @ref etcli::option_error, and
 // positional assignment a @ref etcli::positional_error. This partition unifies
 // those into ONE canonical value — @ref etcli::parse_error — carrying a stable
 // category plus enough token and declaration context for a later stage to *name*
 // the failure. It is deliberately the error MODEL, not its rendering: turning a
-// @ref etcli::parse_error into human prose is Milestone-5 work (roadmap slug
-// `diagnostic-render`), and this partition formats nothing.
+// @ref etcli::parse_error into human prose is the renderer's work, and this partition formats nothing.
 //
-// The taxonomy follows the tech-spec "Error model": a small value with a stable
+// The taxonomy is a small value with a stable
 // category, the offending token index and borrowed token view when applicable,
 // the matched command identifier, and the related option or positional
-// declaration identifier. The category set here covers exactly the Milestone-2
+// declaration identifier. The category set here covers exactly the parser core's
 // grammar surface — unknown command, unknown long/short option, missing/unexpected
 // option value, missing-required/too-many positionals, and bounded-state capacity
-// exhaustion. The tech-spec error model also names categories produced by later
-// milestones (invalid value, validation failed, counter overflow, duplicate
+// exhaustion. Categories produced by later
+// stages (invalid value, validation failed, counter overflow, duplicate
 // option, ambiguous token); those are deferred to the stages that produce them
 // and will *extend* @ref etcli::parse_error_category.
 //
@@ -51,14 +50,14 @@ import std;
 //
 // Two accepted invariants are load-bearing:
 //
-//   * ADR 0002 (stack-only runtime): a @ref etcli::parse_error is a fixed-size
+//   * The runtime allocates nothing: a @ref etcli::parse_error is a fixed-size
 //     aggregate — a category enum, a handful of `std::size_t` indices, a `char`,
 //     and a borrowed `std::string_view` that aliases the caller's argv storage.
 //     It owns no runtime string and allocates nothing; building one from any
 //     stage signal is a pure value computation. Capacity exhaustion is mapped to
 //     the @ref etcli::parse_error_category::capacity_exceeded category, never a
-//     growth (tech-spec invariant 5).
-//   * Tech-spec invariant 7 (parse failures are values): every adapter returns a
+//     growth.
+//   * Parse failures are values: every adapter returns a
 //     @ref etcli::parse_error by value and throws nothing. A parse either yields
 //     results or a @ref etcli::parse_error; there is no error-signalling throw.
 //
@@ -71,7 +70,7 @@ import std;
 // owning name, so the formatter recovers the exact declaration from the frozen
 // tree without this value retaining any tree storage.
 //
-// Seam for `bounded-parse-state` (roadmap slug, task 4918): the single fixed-
+// Seam for the bounded parse state (`:parse_state`): the single fixed-
 // capacity parse-state result holds one @ref etcli::parse_error (the first
 // failure encountered along selection -> options -> positionals). That stage maps
 // the option and positional signals with @ref etcli::to_parse_error and, when it
@@ -88,7 +87,7 @@ namespace etcli {
 /**
  * @brief The stable category of a unified parse failure.
  *
- * The closed set of Milestone-2 grammar failures. `none` means no failure. The
+ * The closed set of the parser core's grammar failures. `none` means no failure. The
  * remaining members each correspond to exactly one malformed-input shape a
  * grammar stage detects; a later milestone extends this enum with its own
  * categories (see the partition overview). Stage adapters switch over this enum
@@ -120,7 +119,7 @@ export enum class parse_error_category {
  * indices, and the offending short-option character. Every declaration reference
  * is an index into the compile-time tree, or `npos` when that context does not
  * apply to the category; the value owns no runtime storage beyond a borrowed
- * @ref token_ that aliases caller argv storage (tech-spec invariant 4) and is
+ * @ref token_ that aliases caller argv storage and is
  * therefore valid only for that storage's lifetime. It performs no dynamic
  * allocation, and constructing one throws nothing. Data members precede the
  * accessors per the project layout convention.
@@ -163,7 +162,7 @@ export struct parse_error {
    *
    * Set for `parse_error_category::unknown_command` and
    * `parse_error_category::unknown_long_option`, and then only when a visible
-   * spelling lies within edit distance 2 of the offending text (SPEC-ERR-3). A
+   * spelling lies within edit distance 2 of the offending text. A
    * view into the declaration tree, which outlives the parse. An unknown short
    * option keeps its suggestion in @ref suggestion_short_ instead; read either
    * through @ref suggestion().
@@ -180,7 +179,7 @@ export struct parse_error {
    * @brief What the validator said about a rejected value.
    *
    * Set only for `parse_error_category::rejected_value`: the message the
-   * validator returned, a view that outlives the parse (SPEC-OPT-15).
+   * validator returned, a view that outlives the parse.
    * `render_parse_error` writes it after the quoted token.
    */
   std::string_view message_{};
@@ -328,7 +327,7 @@ export struct parse_error {
  * non-command token is very often a legitimate option or positional the next
  * stage consumes. Deciding that a residual token is instead an unrecognized
  * command — because a subcommand is required, or because grammar precedence
- * (Milestone-4, roadmap slug `grammar-precedence`) assigns the token to command
+ * assigns the token to command
  * position and no later stage claims it — is the caller's classification, not
  * something the stop reason determines alone. This function is therefore a named
  * builder the caller invokes once it has made that decision, rather than a
