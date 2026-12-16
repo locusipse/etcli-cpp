@@ -189,8 +189,8 @@ auto render_planar_help(etcli::command_tree<Caps> const& tree, std::size_t comma
 } // namespace
 
 TEST_CASE("a consumer can render a foreign help format from an etcli tree", "[foreign][render]") {
-  // Bytes captured from `planar task done --help` (rdrsss/planar, branch
-  // rewrite/cpp26, zig reference binary). Reproduced here as a fixture so this
+  // Bytes captured from `planar task done --help` (the Zig reference binary of
+  // an earlier planar). Reproduced here as a fixture so this
   // test never depends on planar being present.
   constexpr std::string_view expected = "task done\n"
                                         "\n"

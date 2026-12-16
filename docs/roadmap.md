@@ -186,8 +186,8 @@ closed the last of the declared-but-not-acted-on behaviour:
       (`--color, --no-color`); a boolean `set` option shows `<bool>`; the usage
       line shows `[OPTIONS]` when only inherited options apply.
 
-These had been assigned to "Milestone-3 tasks" in comments in `:actions`
-and `:result`, and then M3 was rewritten into planar integration — so they fell
+These had been assigned to a later milestone in comments in `:actions`
+and `:result`, and then that milestone was rewritten into planar integration — so they fell
 between milestones rather than being dropped deliberately.
 
 The pinned libc++ cannot convert a floating value in a constant expression, so a
