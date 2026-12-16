@@ -1,5 +1,5 @@
 // @file generate_golden.t.cpp
-// @brief Parity of the generators with etcli-zig's output (SPEC-GEN-4).
+// @brief Parity of the generators with etcli-zig's output.
 //
 // Two trees, each written in Zig and in C++:
 //
@@ -300,7 +300,7 @@ void check(std::string_view name, std::string_view relative, std::span<substitut
 
 // A boolean `set_true` option cannot declare a default, so the snapshot's
 // `default: false` and `"default":false` are absent.
-// SPEC-SCHEMA-9: the schema's `completion` reports what the tree declares, so a
+// The schema's `completion` reports what the tree declares, so a
 // choice option lists its candidates and a path option says `files`.
 constexpr auto schema_exceptions = std::array{
     substitution{"\"valueName\":\"\",\"default\":false,", "\"valueName\":\"\",\"default\":null,"},

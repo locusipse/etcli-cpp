@@ -2,7 +2,7 @@
 /// @brief `etcli.run:writer` — how the runner reaches the process: non-owning
 /// callable references, the writer, and the writer over a `std::FILE*`.
 ///
-/// The runner never opens, writes or flushes a stream of its own (SPEC-SCOPE-4).
+/// The runner never opens, writes or flushes a stream of its own.
 /// Everything it emits goes through a `writer` its caller hands it, and
 /// everything it needs to know about the machine (whether stdout is a terminal,
 /// what `NO_COLOR` holds) comes through a value or a lookup function the caller
@@ -10,8 +10,8 @@
 /// in a `static_assert`, with no process behind it.
 ///
 /// The references are non-owning on purpose. An owning, type-erased callable
-/// (`std::function`) may allocate, and ADR 0002 allows no allocation on this
-/// path; a pointer to the caller's object and one function pointer need no
+/// (`std::function`) may allocate, and nothing on this path may
+/// allocate; a pointer to the caller's object and one function pointer need no
 /// storage and are constant-evaluable. The price is the usual one: the callable
 /// must outlive every use, so a reference binds only to an lvalue, and a
 /// temporary is rejected rather than left to dangle.
@@ -83,7 +83,7 @@ private:
 ///
 /// A writer is `bool(std::string_view)`: it returns `false` when the write
 /// failed. When the referenced object also has a `flush()`, the runner calls it
-/// at the points SPEC-RUN names; an object without one is simply never flushed.
+/// after help and each error or warning line; an object without one is simply never flushed.
 /// A writer binds to an lvalue only, which must outlive every use.
 export class writer {
 public:
@@ -140,7 +140,7 @@ private:
 /// @brief A writer's backing object over a C stream.
 ///
 /// Writes with `std::fwrite` and flushes with `std::fflush`. It is the one
-/// place in `etcli.run` that touches a stream (SPEC-WRITE-1), and it is the
+/// place in `etcli.run` that touches a stream, and it is the
 /// caller who names which: `etcli::stdio_writer standard_out{stdout};`, then
 /// `.stdout_ = standard_out` in the run options.
 export class stdio_writer {

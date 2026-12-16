@@ -4,13 +4,13 @@
 ///
 /// `dispatch` and `run` do the same walk and differ in what they add, so there
 /// is one engine, `detail::process`, and two callers. `dispatch` hands it one
-/// writer, no colour and no warnings (SPEC-DISPATCH-1); `run` hands it stdout
+/// writer, no colour and no warnings; `run` hands it stdout
 /// and stderr, the colour decision and warnings on, and turns what it returns
 /// into an exit code. Keeping one walk is what keeps the two from disagreeing
 /// about when a handler is called.
 ///
 /// Nothing here allocates. The help page is rendered into an array whose size is
-/// the largest page of the tree, computed at compile time (SPEC-WRITE-2). A line
+/// the largest page of the tree, computed at compile time. A line
 /// whose length depends on argv (a parse error quoting a token, a handler's
 /// message) cannot be sized that way, so it goes through a small sink that
 /// forwards each full chunk to the writer: the line is written whole, in as many
@@ -48,7 +48,7 @@ export struct dispatch_result {
   std::optional<handler_failure> failure_{};
   /// @brief The conversion failure, when @ref outcome_ is `invalid_value`.
   option_action_error action_error_{};
-  /// @brief Whether a write, or a flush, reported failure (SPEC-RUN-11).
+  /// @brief Whether a write, or a flush, reported failure.
   bool write_failed_{false};
 
   /// @brief Whether a handler ran and returned a failure.
@@ -60,7 +60,7 @@ export struct dispatch_result {
   /// @brief Whether a writer returned `false`.
   ///
   /// From the first failed write on, nothing more was written and no handler that
-  /// had not run was called (SPEC-RUN-11).
+  /// had not run was called.
   /// @return True when a write or a flush failed.
   [[nodiscard]] constexpr auto write_failed() const -> bool {
     return write_failed_;
@@ -90,7 +90,7 @@ inline constexpr std::size_t help_capacity = [] {
 /// holds one small buffer and flushes it to the writer when it fills and when
 /// `finish` is called, so a line of any length is written whole. It shares a
 /// failure flag with the walk it belongs to: once a write has failed it forwards
-/// nothing more (SPEC-RUN-11).
+/// nothing more.
 class line_sink {
 public:
   /// @brief Forward to a writer.
@@ -217,7 +217,7 @@ constexpr auto write_parse_error(session const& io, parse_error const& error) ->
 ///
 /// Names the option, by its canonical long name, or the positional, and says what
 /// went wrong; it does not quote the token, so the line is short whatever the
-/// token's length (SPEC-RUN-12).
+/// token's length.
 /// @tparam Tree The declaration tree.
 /// @param io Where to write.
 /// @param error The action failure.
@@ -283,7 +283,7 @@ constexpr auto write_warning(session const& io, std::string_view name, std::stri
 /// Then the options, ancestors first and each command's own in declaration order,
 /// one line per option however often it was used, naming the canonical long name
 /// whatever spelling was typed. An option filled from the environment was
-/// recorded like a typed one, so it warns the same (SPEC-RUN-8).
+/// recorded like a typed one, so it warns the same.
 /// @tparam Tree The declaration tree.
 /// @param io Where to write.
 /// @param state The parse.
@@ -367,7 +367,7 @@ constexpr auto process(handler_table<Tree, Entries...> const& table, borrowed_ar
   if (io.warn_) {
     write_deprecations<Tree>(io, state);
     if (*io.failed_) {
-      // No handler is called after a failed write (SPEC-RUN-11).
+      // No handler is called after a failed write.
       return {.outcome_ = dispatch_outcome::no_handler, .write_failed_ = true};
     }
   }
@@ -391,7 +391,7 @@ constexpr auto process(handler_table<Tree, Entries...> const& table, borrowed_ar
 /// A value that does not convert is reported the same way, as a line naming the
 /// option or positional, and the handler is not called (`invalid_value`). It
 /// never colours, never warns, never reads the environment and never chooses an
-/// exit code (SPEC-DISPATCH-1): the returned `dispatch_result` says what happened
+/// exit code: the returned `dispatch_result` says what happened
 /// and carries the failure, and the program decides what to do with it. A program
 /// that wants the environment fallback calls `with_environment` first. Help and
 /// error lines are written with the writer's flush after them; the handler's own

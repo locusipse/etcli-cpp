@@ -15,12 +15,12 @@ import std;
 // ---------------------------------------------------------------------------
 // Option token grammar
 //
-// This partition is the third Milestone-2 (allocation-free parser core) stage.
-// It runs after command selection (`:parser`, roadmap slug `command-selection`)
+// This partition is the third stage of the allocation-free parser core.
+// It runs after command selection (`:parser`)
 // has identified the selected command node: the staged `parse_options` starts at
 // the first non-command token, and `parse` reads every option of the line through
 // the same reader, stepping over the command words it has already resolved. From there it recognizes and *structurally* parses
-// the option token forms declared by product-spec "Runtime parsing" and tech-spec "Runtime parser / Option forms":
+// these option token forms:
 //
 //   * long options: `--name`, `--name=value`, and `--name value`;
 //   * short options: `-s`, attached `-svalue`, and separate `-s value`;
@@ -33,7 +33,7 @@ import std;
 // The stage is deliberately *grammar only*. It emits a bounded sequence of
 // structured occurrences — which declared option matched, and the raw borrowed
 // value view when the form carried one — and a first structured error signal for
-// the later parse-error stage (roadmap slug `parse-errors`) to classify and
+// the later parse-error stage to classify and
 // format. It does not convert values to typed results, apply set/append/count
 // semantics, enforce constraints or validators, handle positionals, or render
 // anything; those are done by later stages (`apply_option_action` converts values
@@ -42,14 +42,14 @@ import std;
 //
 // Two accepted invariants are load-bearing:
 //
-//   * ADR 0002 (stack-only runtime): parsing performs no dynamic allocation. The
+//   * The runtime allocates nothing: parsing performs no dynamic allocation. The
 //     occurrence sequence lives in a caller-templated, fixed-capacity
 //     @ref etcli::option_parse array; occurrence overflow is a structured
-//     @ref etcli::option_error_kind::capacity_exceeded error, never a growth
-//     (tech-spec invariant 5). Option matching walks the selected command's
+//     @ref etcli::option_error_kind::capacity_exceeded error, never a growth.
+//     Option matching walks the selected command's
 //     declared options by index and compares borrowed views; there is no string
 //     map and no heap.
-//   * ADR 0005 (hybrid declaration): the tree is threaded as an `auto` non-type
+//   * The hybrid declaration: the tree is threaded as an `auto` non-type
 //     template parameter, so @ref etcli::parse_options specializes on the
 //     concrete tree value and reads the selected command's options directly from
 //     the frozen pre-order table by index.
@@ -92,10 +92,10 @@ import std;
 //     Only a value-taking option that ends the input with no following token is a
 //     @ref etcli::option_error_kind::missing_value.
 //
-// Inherited options (roadmap slug `positional-inherited`): a token at the
+// Inherited options: a token at the
 // selected command is matched against that command's own options and each
 // ancestor's options, walking `parent_` up to the root. An inherited option is
-// declared *once* at an ancestor (ADR 0006): the declaration validator
+// declared *once* at an ancestor: the declaration validator
 // (`unique_path_option_names`) rejects, at compile time, any visible option
 // spelling that would collide across levels along an invocation path, so for a
 // valid tree a spelling resolves to *exactly one* declaring command on the path.
@@ -147,7 +147,7 @@ export constexpr auto option_takes_value(option_action action) -> bool {
  * @brief The classification of a token-level option grammar failure.
  *
  * This stage records the *first* failure as a structured value for the later
- * parse-error stage (roadmap slug `parse-errors`) to map onto a diagnostic
+ * parse-error stage to map onto a diagnostic
  * category and format; this stage renders no prose. `none` means the parse
  * carried no error.
  */
@@ -173,8 +173,8 @@ export enum class option_error_kind {
  * option @ref command_index_ equals the selected command's index; for an inherited
  * one it names the ancestor. @ref has_value_ distinguishes a genuinely valueless
  * flag from an empty attached value (`--name=`), which the empty @ref value_ alone
- * could not. The value is a borrowed view into the caller's argv storage
- * (tech-spec invariant 4); it is valid only for that storage's lifetime. Typed
+ * could not. The value is a borrowed view into the caller's argv storage;
+ * it is valid only for that storage's lifetime. Typed
  * conversion and the set/append/count semantics are not applied here:
  * `apply_option_action` does that and `result_from` builds the typed result.
  * Data members precede the accessors per the project layout convention.
@@ -303,21 +303,21 @@ export struct option_error {
    *
    * Set only for `option_error_kind::unknown_long_option`, and then only when a
    * visible option's spelling lies within edit distance 2 of the text before any
-   * `=` (SPEC-ERR-3). A view into the declaration tree.
+   * `=`. A view into the declaration tree.
    */
   std::string_view suggestion_{};
   /**
    * @brief The short name nearest an unknown short option, or `no_short_name`.
    *
    * Set only for `option_error_kind::unknown_short_option`, when a visible
-   * option with a short name exists within edit distance 2 (SPEC-ERR-3).
+   * option with a short name exists within edit distance 2.
    */
   char suggestion_short_{no_short_name};
   /**
    * @brief What the validator said about a rejected value, or empty.
    *
    * Set only for `option_error_kind::rejected_value`: the message the validator
-   * returned, which outlives the parse (SPEC-OPT-15).
+   * returned, which outlives the parse.
    */
   std::string_view message_{};
 
@@ -540,7 +540,7 @@ struct option_match {
 
 // Resolve a long spelling against the selected command and each ancestor,
 // walking `parent_` up to the root and returning the single declaring command.
-// For a valid tree (ADR 0006, `unique_path_option_names`) at most one level
+// For a valid tree (`unique_path_option_names`) at most one level
 // declares the spelling, so this is a unique-match lookup, not a precedence
 // tie-break. The walk is a single bounded index cursor; it allocates nothing and
 // never recurses.
@@ -593,7 +593,7 @@ template <auto Tree>
 template <auto Tree>
 inline constexpr std::size_t suggestion_capacity = std::remove_cvref_t<decltype(Tree.nodes_[0].name_)>::capacity();
 
-// Edit distances at or below this give a suggestion (SPEC-ERR-3).
+// Edit distances at or below this give a suggestion.
 inline constexpr std::size_t suggestion_bound = 2;
 
 // The nearest of the long spellings (canonical names, then aliases, of each
@@ -715,7 +715,7 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
   // Push a value an option takes. A choice option's value must be one of its
   // candidates, and that is decided here, as the value is read, so the error is
   // met in token order with the other option errors. The option's validator, when
-  // it has one, then sees the value, still before any conversion (SPEC-PARSE-26);
+  // it has one, then sees the value, still before any conversion;
   // a value either check refuses is not recorded.
   auto push_value = [&result, &push](option_match const& match, std::size_t token_index, std::size_t value_index,
                                      std::string_view value, std::string_view token, char short_name) -> bool {
@@ -945,7 +945,7 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
  *
  * Each option token is matched against the selected command's own options first
  * and then, on no local match, against each ancestor's options up to the root,
- * resolving to the single declaring command (ADR 0006 forbids cross-level
+ * resolving to the single declaring command (a valid tree has no cross-level
  * spelling collisions, so the match is unique); every recognized long option,
  * short option, or short bundle element is recorded as an `option_occurrence`
  * naming the declaring command and option and its raw borrowed value (if any). A
@@ -964,7 +964,7 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
  * formats nothing and throws nothing.
  *
  * @tparam Tree The declaration tree value threaded as a non-type template
- *         parameter (ADR 0005); the option set of one of its nodes is matched.
+ *         parameter; the option set of one of its nodes is matched.
  * @tparam MaxOccurrences Fixed capacity of the recorded occurrence sequence.
  * @param command_index Pre-order index of the selected command whose options,
  *        together with its ancestors' inherited options, apply (from

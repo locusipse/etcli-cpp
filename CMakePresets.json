@@ -35,7 +35,7 @@
       "name": "asan",
       "inherits": "base",
       "displayName": "ASan + UBSan",
-      "description": "Debug build with AddressSanitizer and UndefinedBehaviorSanitizer. The allocation-free claim (ADR 0002) is about whether we allocate; this preset is about whether the bounded, caller-owned storage we use instead is used correctly, which is the failure mode that replaces heap bugs in a library like this.",
+      "description": "Debug build with AddressSanitizer and UndefinedBehaviorSanitizer. The allocation-free claim is about whether we allocate; this preset is about whether the bounded, caller-owned storage we use instead is used correctly, which is the failure mode that replaces heap bugs in a library like this.",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "ETCLI_WARNINGS_AS_ERRORS": "ON",

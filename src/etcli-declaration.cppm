@@ -17,12 +17,12 @@ import std;
 // and fixed arrays, and passed into later APIs as an `auto` non-type template
 // parameter.
 //
-// The shape is frozen by ADR 0005 (accepted): the tree is authored as ordinary
+// The shape is fixed: the tree is authored as ordinary
 // constant-evaluated values (no owning `std::string`/`std::string_view` or
 // `std::tuple` members), nodes live in pre-order navigated by a parent index,
-// and capacities follow the Q804 two-tier model. ADR 0002 (stack-only runtime)
-// and ADR 0001 (modules-only C++26) require the whole vocabulary to be
-// compile-time/value-only with no dynamic allocation; capacity exhaustion is a
+// and capacities come in two tiers, a default and an advanced `capacities`.
+// Because the runtime allocates nothing and the library is modules-only, the
+// whole vocabulary is compile-time/value-only with no dynamic allocation; capacity exhaustion is a
 // hard error or a flagged condition, never a silent truncation.
 //
 // Names reuse the `:names` partition unchanged: every stored string is a
@@ -48,7 +48,7 @@ import std;
 namespace etcli {
 
 // ---------------------------------------------------------------------------
-// Capacity profile (Q804 two tiers)
+// Capacity profile (two tiers)
 // ---------------------------------------------------------------------------
 
 /**
@@ -103,7 +103,7 @@ export inline constexpr char no_short_name = '\0';
 /**
  * @brief The scalar category a value-bearing argument converts into.
  *
- * Mirrors the product-spec value policies: booleans, signed and unsigned
+ * The value policies: booleans, signed and unsigned
  * integers, floating point, durations, borrowed text, paths, and a declared
  * choice set.
  */
@@ -126,7 +126,7 @@ export enum class value_kind {
  * (reject). The message must outlive the parse; a string literal does. Being a
  * plain function pointer it is a structural value, so a tree that carries
  * validators is still a constant and a template argument, and being constant it
- * keeps the whole parse constant-evaluable (ADR 0008). A captureless lambda
+ * keeps the whole parse constant-evaluable. A captureless lambda
  * converts to it; so does the name of a `constexpr` function. A null pointer
  * means no validator.
  */
@@ -277,7 +277,7 @@ struct completion {
  *
  * Both fields are optional text. Help shows them as
  * `(deprecated[; use <replacement>][; <message>])` and the runner's warning
- * repeats them (SPEC-TREE-10). Only a declaration whose visibility is
+ * repeats them. Only a declaration whose visibility is
  * `visibility::deprecated` may carry text (`etcli::coherent_visibility`).
  * `etcli::deprecation{.replacement_ = "new"}` is the default-capacity form; a
  * tree with its own capacity profile writes `.deprecation_ = {.replacement_ =
@@ -352,7 +352,7 @@ struct option_node {
    * @brief The environment variable that fills the option when the arguments
    *        leave it out; empty means none.
    *
-   * Only `etcli.run`'s `run` and `with_environment` read it (SPEC-OPT-13).
+   * Only `etcli.run`'s `run` and `with_environment` read it.
    * `parse` and `dispatch` never do. It may not be set on a `count` or
    * `set_false` option (`etcli::coherent_environment`).
    */
@@ -362,7 +362,7 @@ struct option_node {
    *        placeholder (`<FILE>`); empty means the kind's placeholder.
    *
    * Parsing is unchanged. Only an option that takes a value and is not a
-   * `choice` may declare one (`etcli::coherent_value_names`, SPEC-OPT-14).
+   * `choice` may declare one (`etcli::coherent_value_names`).
    */
   fixed_string<Caps.max_text_> value_name_{};
   /**
@@ -370,7 +370,7 @@ struct option_node {
    *        it; null means none.
    *
    * Only an option that takes a value may declare one
-   * (`etcli::coherent_validators`, SPEC-OPT-15).
+   * (`etcli::coherent_validators`).
    */
   validator validator_{nullptr};
   /** @brief Alternate long spellings for the option. */
@@ -432,7 +432,7 @@ struct positional_node {
   fixed_string<Caps.max_text_> default_value_{};
   /**
    * @brief The validator called on each token the positional takes as the parse
-   *        reads it; null means none (SPEC-POS-1).
+   *        reads it; null means none.
    */
   validator validator_{nullptr};
   /** @brief Value-completion metadata. */
@@ -790,8 +790,8 @@ consteval auto dynamic_completion(std::string_view provider) -> completion<Caps>
 // ---------------------------------------------------------------------------
 // Node authoring helpers
 //
-// `opt`, `pos`, and `constraint` are the sanctioned authoring verbs named by
-// ADR 0005. Each takes its node as a designated-initializer aggregate whose
+// `opt`, `pos`, and `constraint` are the sanctioned authoring verbs of the
+// hybrid declaration. Each takes its node as a designated-initializer aggregate whose
 // fields all carry defaults, so the common case is concise and a transposed
 // value_kind/action/visibility cannot be written: every field is named and the
 // compiler checks its type. `std::type_identity_t` keeps the capacity profile a
@@ -809,8 +809,8 @@ consteval auto with_resolved_action(option_node<Caps> node) -> option_node<Caps>
   return node;
 }
 
-// A `path` argument that names no completion is completed with file names
-// (SPEC-COMP-3). `opt`, `pos`, `options` and `positionals` apply it, so a built
+// A `path` argument that names no completion is completed with file names.
+// `opt`, `pos`, `options` and `positionals` apply it, so a built
 // tree reads the same as one that names `file_completion()` itself.
 template <capacities Caps>
 consteval auto with_resolved_completion(completion<Caps> metadata, value_kind value) -> completion<Caps> {

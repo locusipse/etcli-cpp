@@ -377,7 +377,7 @@ constexpr auto is_floating_spelling(std::string_view input) -> bool {
 
 // Whether a token converts as the given kind, by the converter that kind names
 // (a floating token by its spelling, as above). Declaration validation uses it
-// to reject a default that would fail at the moment it is applied (SPEC-VAL-8),
+// to reject a default that would fail at the moment it is applied,
 // so a default is not a run-time error.
 template <capacities Caps>
 constexpr auto converts_as(value_kind kind, std::string_view input, completion<Caps> const& metadata) -> bool {

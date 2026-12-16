@@ -283,7 +283,7 @@ static_assert(run_path[1].view() == "run");
 static_assert(run_path.leaf().view() == "run");
 
 // ---------------------------------------------------------------------------
-// Two capacity tiers (Q804). The default tier above uses no capacity argument;
+// Two capacity tiers. The default tier above uses no capacity argument;
 // the advanced tier binds an explicit profile once through declaration_profile
 // so nested helpers need no per-call `<caps>`. The advanced tree is a distinct
 // type, yet the same node vocabulary and integrity query apply.
@@ -329,8 +329,8 @@ static_assert(etcli::overflowed(overflowing));
 
 // ---------------------------------------------------------------------------
 // Semantic validation: every representative tree above satisfies `valid()` and
-// each individual invariant, exercising the positive side of the
-// declaration-validation slug. The malformed counterparts live in the
+// each individual invariant, exercising the positive side of declaration
+// validation. The malformed counterparts live in the
 // compile-fail fixtures, which pin one rule-specific marker each.
 // ---------------------------------------------------------------------------
 

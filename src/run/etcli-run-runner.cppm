@@ -8,15 +8,15 @@
 /// `--version` and `--about` answered before parsing. What differs is how it
 /// reaches the process. It calls no `isatty` or `getenv`, writes to no stream of
 /// its own and never exits: the caller passes writers, says whether stdout is a
-/// terminal and supplies a lookup for `NO_COLOR`, and `run` returns the code
-/// (ADR 0004). That is what makes a whole run checkable in a `static_assert`.
+/// terminal and supplies a lookup for `NO_COLOR`, and `run` returns the code.
+/// That is what makes a whole run checkable in a `static_assert`.
 ///
-/// A write that fails ends the run (SPEC-RUN-11): from the first writer that
+/// A write that fails ends the run: from the first writer that
 /// returns `false` the runner writes nothing more, calls no handler it has not
 /// called, and returns `exit_codes::write_error_`.
 ///
 /// With an environment lookup it first fills the options the arguments leave out
-/// (SPEC-ENV-1 to -8, ADR 0007) and parses the result; the value then meets the
+/// and parses the result; the value then meets the
 /// same checks as one typed.
 
 export module etcli.run:runner;
@@ -108,7 +108,8 @@ constexpr auto root_has_command(std::string_view word) -> bool {
 
 /// @brief Whether help is coloured under the options.
 /// @param options The run options.
-/// @return The decision of SPEC-RUN-7.
+/// @return True for `always`; for `automatic`, true when stdout is a terminal
+///         and `NO_COLOR` is not set.
 constexpr auto colour_help(run_options const& options) -> bool {
   switch (options.color_) {
   case color_mode::always:
@@ -161,11 +162,11 @@ constexpr auto answer_builtin(borrowed_arguments const& arguments, run_options c
 
 /// @brief Run a program: parse, warn, call the handler, report, and return the exit code.
 ///
-/// In order (SPEC-RUN-1 to -13): a request the generated scripts make, the
+/// In order: a request the generated scripts make, the
 /// arguments `__complete <--option> <prefix>`, is answered first by `complete`
 /// through `providers_`, to stdout, with the exit code `success_` or, when a write
 /// failed, `write_error_`; it is never parsed, so no handler runs and no
-/// environment is read (SPEC-RUN-13). Then a sole `--version` or `--about` (or the word
+/// environment is read. Then a sole `--version` or `--about` (or the word
 /// `version` or `about` when the root declares no command of that name) is
 /// answered when its text is set. Otherwise, with `environment_` set, the options
 /// the arguments leave out are filled from the environment, and the arguments are
@@ -214,7 +215,7 @@ export template <capacities Caps, auto Tree, typename... Entries>
                                        .failed_ = &failed};
 
   // The environment fallback works on the arguments, before the parse, so the
-  // value it adds meets every check a typed one does (ADR 0007).
+  // value it adds meets every check a typed one does.
   environment_storage<Tree, environment_argument_capacity<Tree>> storage{};
   auto                                                           effective = arguments;
   if (options.environment_) {

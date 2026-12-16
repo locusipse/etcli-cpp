@@ -31,9 +31,9 @@ struct tool_options {
   bool             dry_run_{};
 };
 
-// A member of type `std::chrono::nanoseconds` derives a `duration` option
-// (SPEC-DER-3). `path` is not derivable: a path is text that says what it names,
-// and `std::string_view` maps to `text`.
+// A member of type `std::chrono::nanoseconds` derives a `duration` option.
+// `path` is not derivable: a path is text that says what it names, and
+// `std::string_view` maps to `text`.
 struct timed_options {
   std::chrono::nanoseconds wait_{};
   std::string_view         where_{};
@@ -316,7 +316,7 @@ constexpr auto consumer_tree = etcli::cmd_from<consumer_spec>("tool", "Consumer 
 // Capacity applies to derived trees exactly as to written ones: this summary
 // is 34 characters against the default 32-character `max_text_`, so it is
 // stored truncated and the tree is rejected. Deriving does not smuggle a
-// declaration past a capacity bound (ADR 0002: never silent truncation).
+// declaration past a capacity bound: truncation is never silent.
 namespace {
 constexpr auto overlong_summary = etcli::cmd_from<consumer_spec>("tool", "Installed-package consumer fixture");
 static_assert(etcli::overflowed(overlong_summary));

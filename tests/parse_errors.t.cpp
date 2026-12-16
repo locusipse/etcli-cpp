@@ -6,7 +6,7 @@ import etcli;
 namespace {
 
 // ---------------------------------------------------------------------------
-// A representative nested tree covering the whole Milestone-2 grammar surface:
+// A representative nested tree covering the whole parser grammar surface:
 // a root command with an inherited option, one subcommand carrying local flag
 // and value options, and required/optional/variadic positionals. Authored
 // root-to-leaf; the indices the parse_error context reports are fixed here.

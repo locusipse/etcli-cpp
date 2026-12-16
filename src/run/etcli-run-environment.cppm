@@ -3,12 +3,12 @@
 /// arguments leave out from a variable, before the parse.
 ///
 /// How a value from the environment reaches the parse is a decision with a
-/// reason (ADR 0007). The fallback works on the arguments: it inserts
+/// reason. The fallback works on the arguments: it inserts
 /// `--name value` after the last command word into storage the caller owns, and
 /// the parse then reads the result like any other line. Every check therefore
 /// applies to the inserted value unchanged (choices, conversion, required options,
 /// constraint groups, deprecation warnings), and neither `parse` nor the core
-/// ever reads the environment (SPEC-SCOPE-2).
+/// ever reads the environment.
 ///
 /// Running out of storage is an error, never a silent skip: a program that
 /// quietly lost a variable's value would behave differently with no diagnostic.
@@ -89,7 +89,7 @@ inline constexpr std::size_t environment_flag_capacity =
 
 /// @brief How many argument tokens `run` reserves for a tree.
 ///
-/// Sized from the parse's own bounds (SPEC-PARSE-17): every option occurrence is
+/// Sized from the parse's own bounds: every option occurrence is
 /// at most two tokens, every positional occurrence one, plus the command words,
 /// a `--`, and two tokens for each option that names a variable. A line with
 /// more tokens than that is more than `parse` records, so the fallback and the
@@ -118,7 +118,7 @@ struct environment_storage {
 namespace detail {
 
 /// @brief Whether a mutual-exclusion or exactly-one group holds an option and
-/// another of its members is named by the arguments (SPEC-ENV-5).
+/// another of its members is named by the arguments.
 /// @tparam Tree The declaration tree.
 /// @param scan What the arguments name.
 /// @param command The command declaring the option and the groups.
@@ -165,15 +165,15 @@ constexpr auto partner_named(argument_scan<Tree> const& scan, std::size_t comman
 /// item. An option is left alone when another member of a mutual-exclusion or
 /// exactly-one group that holds it is named by the arguments. When the arguments
 /// select a command with subcommands and hold only command words, nothing is
-/// inserted (SPEC-ENV-1 to -6).
+/// inserted.
 ///
 /// The result is the arguments over @p storage, for a program that parses with
 /// `parse`. Arguments and insertions that do not fit `MaxArguments` are a
-/// `capacity_exceeded` error and nothing is written back; nothing is skipped
-/// (SPEC-ENV-7). Neither the arguments nor the values @p lookup returns are
+/// `capacity_exceeded` error and nothing is written back; nothing is skipped.
+/// Neither the arguments nor the values @p lookup returns are
 /// copied, except the text `--name=true` or `--name=false` of a `set_true`
 /// option, which the storage holds: the views must outlive the parse and the
-/// handler (SPEC-ENV-8).
+/// handler.
 ///
 /// @tparam Caps The tree's capacity profile.
 /// @tparam Tree The declaration tree, the same value as @p tree; it is deduced from @p storage.

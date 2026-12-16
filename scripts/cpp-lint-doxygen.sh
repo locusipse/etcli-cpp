@@ -3,7 +3,7 @@
 # ONLY covers the process dying from a signal (SIGBUS et al.), never a
 # genuine lint failure.
 #
-# Background (plan 996, task 6077): doxygen 1.18.0 has a nondeterministic
+# Background: doxygen 1.18.0 has a nondeterministic
 # upstream defect that kills the process with SIGBUS on an idle machine,
 # unrelated to load, config, or content — measured at roughly a 25-50%
 # crash rate against an unchanged tree (docs/toolchain-parity.md). Retrying

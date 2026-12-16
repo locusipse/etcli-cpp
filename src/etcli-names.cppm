@@ -22,17 +22,17 @@ import std;
 //     flattened, pre-order command tree by walking upward through parent
 //     indices.
 //
-// The shape is fixed by ADR 0005 (accepted): declarations are a hybrid value
+// The shape is fixed: declarations are a hybrid value
 // tree authored root-to-leaf and passed as an `auto` non-type template
 // parameter, so every stored string lives in a fixed-capacity buffer (never an
 // owning `std::string`/`std::string_view` member) and the tree is flattened in
 // pre-order with each node recording only its parent index. These types honor
-// that model directly. ADR 0002 (stack-only runtime) and ADR 0001
-// (modules-only C++26) require that the whole name/path layer be
+// that model directly. Because the runtime allocates nothing and the library is
+// modules-only, the whole name/path layer is
 // compile-time/value-only with no dynamic allocation; capacity exhaustion is
 // surfaced as a flagged, structured condition, never a silent truncation.
 //
-// Q804 (two-tier capacity) is expressed here at the string granularity: the
+// The two capacity tiers are expressed here at the string granularity: the
 // simple tier writes `fixed_string<>` and `command_path<>` with the defaulted
 // capacity, while the advanced tier supplies an explicit capacity template
 // argument (`fixed_string<64>`). The aggregate declaration-tree capacity profile

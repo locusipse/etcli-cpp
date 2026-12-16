@@ -84,7 +84,7 @@ constexpr std::size_t copy = 1;
 using root_result = etcli::command_result<tree, root>;
 using copy_result = etcli::command_result<tree, copy>;
 
-// The field types (SPEC-RES-4): a span over caller storage for an append option
+// The field types: a span over caller storage for an append option
 // and a variadic positional, a uint64 for a count, the scalar for the rest.
 static_assert(std::same_as<etcli::option_result_type<tree, root, 0>, std::int64_t>);
 static_assert(std::same_as<etcli::option_result_type<tree, root, 1>, std::span<std::string_view>>);
@@ -151,7 +151,7 @@ static_assert(etcli::valid(floating_tree));
 
 } // namespace
 
-// --- defaults (SPEC-OPT-10, SPEC-ACT-4) ---------------------------------------
+// --- defaults -----------------------------------------------------------------
 
 TEST_CASE("absent options read their converted defaults from the typed result", "[results][defaults]") {
   static_assert(result_satisfies<root>({}, [](root_result const& result) {
@@ -253,7 +253,7 @@ TEST_CASE("floating defaults and values convert at run time", "[results][default
   REQUIRE(std::get<2>(*result) == 100.0);
 }
 
-// --- help shows defaults (SPEC-RENDER-4, SPEC-RENDER-9) -----------------------
+// --- help shows defaults ------------------------------------------------------
 
 TEST_CASE("help shows an option's default after its description", "[results][help]") {
   // A default closes the annotation column: after the description, after
@@ -302,7 +302,7 @@ TEST_CASE("help shows a positional's default, and inherited defaults under Globa
   SUCCEED("compile-time only");
 }
 
-// --- positionals (SPEC-POS-5, SPEC-POS-6, SPEC-ACT-5) -------------------------
+// --- positionals --------------------------------------------------------------
 
 TEST_CASE("a signed positional yields an int64", "[results][positional]") {
   static_assert(result_satisfies<copy>(std::array<std::string_view, 2>{"copy", "12"}, [](copy_result const& result) {
@@ -388,7 +388,7 @@ TEST_CASE("a variadic positional is a span over the caller's storage", "[results
   static_assert(std::tuple_size_v<std::remove_cvref_t<decltype(std::get<2>(owned.positionals_))>> == 3);
 }
 
-// --- result_from (SPEC-RES-3, SPEC-RES-4) -------------------------------------
+// --- result_from --------------------------------------------------------------
 
 TEST_CASE("one call turns a parse into the result of the matched command", "[results][result-from]") {
   static_assert(result_satisfies<copy>(full_line, [](copy_result const& result) {
@@ -446,7 +446,7 @@ TEST_CASE("a count option's field is a uint64", "[results][result-from]") {
   SUCCEED("compile-time only");
 }
 
-// --- declared defaults are checked (SPEC-VAL-8, SPEC-OPT-12) ------------------
+// --- declared defaults are checked --------------------------------------------
 
 namespace {
 

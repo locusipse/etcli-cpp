@@ -1,15 +1,14 @@
-# etcli_check_invariants() — configure-time enforcement of ADR 0001 (modules
-# only) and of ADR 0003 rule 2 (nothing outside the seam names `describe`).
+# etcli_check_invariants() — configure-time enforcement of two rules: the
+# library is modules only, and nothing outside the introspection seam names
+# `describe`.
 #
-# planar has cmake/architecture.cmake walking its module graph for the D15
-# layering rule. etcli has one library target, so there is no layering to
-# check; what it has instead is a modules-only invariant (ADR 0001) that is
-# easy to violate accidentally — one `#include "foo.hpp"` of a first-party
+# etcli has no layering of targets to check; what it has instead is a
+# modules-only invariant that is easy to violate accidentally — one `#include "foo.hpp"` of a first-party
 # header, one stray .hpp added "just for the tests", and the no-header
 # guarantee is gone with nothing complaining. This walk makes that a
 # configure failure rather than a code-review catch.
 #
-# Deliberately NOT checked here: allocation-freedom (ADR 0002). That is a
+# Deliberately NOT checked here: allocation-freedom. That is a
 # runtime property and is enforced where runtime properties belong — an
 # instrumented operator new in the test tree that aborts when armed. A
 # configure-time grep for `new` would be theater; the ported allocation
@@ -24,7 +23,7 @@ function(etcli_check_invariants)
 
   set(_violations "")
 
-  # --- ADR 0001: no first-party header files -------------------------------
+  # --- modules only: no first-party header files ---------------------------
   #
   # CONFIGURE_DEPENDS so adding a header re-triggers the glob rather than
   # sailing through until the next clean configure.
@@ -42,11 +41,11 @@ function(etcli_check_invariants)
   foreach(_header IN LISTS _headers)
     file(RELATIVE_PATH _rel "${CMAKE_SOURCE_DIR}" "${_header}")
     list(APPEND _violations
-      "ADR 0001 violation: first-party header ${_rel} — etcli is "
+      "modules-only violation: first-party header ${_rel} — etcli is "
       "modules-only. Move its contents into a module partition (*.cppm).")
   endforeach()
 
-  # --- ADR 0001: the library's own sources must not include textual std ----
+  # --- modules only: the library's own sources must not include textual std
   #
   # Mixing `#include <vector>` with `import std;` in one TU is the single
   # most reliable way to produce an unactionable clang module error, and it
@@ -70,12 +69,12 @@ function(etcli_check_invariants)
     if(_std_includes)
       list(JOIN _std_includes "; " _joined)
       list(APPEND _violations
-        "ADR 0001 violation: src/${_unit} includes a textual header "
+        "modules-only violation: src/${_unit} includes a textual header "
         "(${_joined}). Library units use `import std;` only.")
     endif()
   endforeach()
 
-  # --- ADR 0003 rule 2: only the seam may name `describe` -------------------
+  # --- only the seam may name `describe` -----------------------------------
   #
   # The rule that keeps the reflection swap a one-file change. `describe` is
   # the customization point; every other partition is supposed to reach the
@@ -111,7 +110,7 @@ function(etcli_check_invariants)
     if(_offending)
       list(JOIN _offending "; " _joined)
       list(APPEND _violations
-        "ADR 0003 rule 2 violation: src/${_unit} names `describe` directly "
+        "introspection-seam violation: src/${_unit} names `describe` directly "
         "(${_joined}). Reach descriptions through fields_of<Spec>() and "
         "constrain on the `described` concept instead.")
     endif()

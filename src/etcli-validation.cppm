@@ -15,7 +15,7 @@ import std;
 // Semantic declaration validation
 //
 // This partition is the `consteval` validation stage of the constant-evaluation
-// pipeline (tech-spec "Constant-evaluation pipeline / Validation"): it accepts a
+// pipeline: it accepts a
 // declaration tree that is already storage-integral (see @ref etcli::overflowed
 // in the `:declaration` partition) and decides whether it is *semantically* well
 // formed. Every rule is one `consteval` predicate returning a plain `bool`, and
@@ -31,8 +31,8 @@ import std;
 // the grammar has a single definition shared by name/path validation and tree
 // validation.
 //
-// ADR 0002 (stack-only runtime) and ADR 0001 (modules-only C++26) require this
-// whole stage to be compile-time and value-only: every predicate is `consteval`,
+// The runtime allocates nothing and the library is modules-only, so this whole
+// stage is compile-time and value-only: every predicate is `consteval`,
 // every scratch buffer is a fixed-size `std::array` dimensioned by the tree's
 // capacity profile, and nothing here allocates.
 //
@@ -202,16 +202,15 @@ consteval auto unique_long_option_names(command_tree<Caps> const& tree) -> bool 
  * @brief Verify that visible option spellings do not collide along any
  *        invocation path.
  *
- * Product-spec ("Compile-time validation") requires that visible long and short
- * options not collide along an invocation path, and ADR 0006 fixes that as a
- * declare-once model: an inherited option is declared at a single ancestor and
+ * Visible long and short options may not collide along an invocation path, and
+ * that is a declare-once model: an inherited option is declared at a single ancestor and
  * resolved upward, never redeclared or shadowed at a descendant. This predicate
  * walks each command's ancestry through `command_node::parent_` and rejects a
  * command that declares a `visibility::visible` option whose long spelling
  * (canonical name or a long alias) or short name is already declared by a
  * visible option on an ancestor along its path to the root.
  *
- * Scope note: per the product-spec wording the rule governs *visible* options
+ * Scope note: the rule governs *visible* options
  * only, so a hidden or deprecated ancestor option does not constrain a
  * descendant's visible spellings, and vice versa. Same-command duplicate
  * spellings are the separate concern of `unique_long_option_names`; this
@@ -356,11 +355,10 @@ consteval auto unique_command_names(command_tree<Caps> const& tree) -> bool {
  *    generated surface. Deprecated-and-required is permitted because deprecated
  *    declarations are still shown;
  *  - deprecation text (a replacement or a message) on an option or a command
- *    that is not `visibility::deprecated`, because nothing shows it
- *    (SPEC-TREE-10);
+ *    that is not `visibility::deprecated`, because nothing shows it;
  *  - a root command that is not `visibility::visible`. The root is the
  *    program: a hidden or deprecated root could not be named, listed or warned
- *    about, so the declaration is rejected rather than ignored (SPEC-TREE-9).
+ *    about, so the declaration is rejected rather than ignored.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
@@ -396,8 +394,7 @@ consteval auto coherent_visibility(command_tree<Caps> const& tree) -> bool {
  * letters, digits or `_`: the names an environment accepts everywhere. Only an
  * option that takes a value, or a `set_true` flag, can be filled from a
  * variable; a `count` or `set_false` option has nothing the variable could say,
- * so an `environment_` on one is rejected rather than ignored (SPEC-OPT-13,
- * SPEC-VAL-21).
+ * so an `environment_` on one is rejected rather than ignored.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
@@ -470,9 +467,9 @@ consteval auto ordered_positionals(command_tree<Caps> const& tree) -> bool {
  * `value_kind::boolean` option.
  *
  * @note The `append` action stores into bounded repeated result storage whose
- *       capacity is a result-derivation concern (roadmap slug `repeated-defaults`);
- *       the declaration vocabulary has no per-option repetition field yet, so the
- *       "append requires repetition capacity" rule is deferred to that milestone.
+ *       capacity is a result-derivation concern; the declaration vocabulary has no
+ *       per-option repetition field yet, so the "append requires repetition
+ *       capacity" rule is deferred until it does.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
@@ -514,7 +511,7 @@ consteval auto coherent_actions(command_tree<Caps> const& tree) -> bool {
  * negatable and the default is `true`, so `--no-<name>` can turn a flag that is
  * on by default off. A `value_kind::choice` default names a member of its
  * own choice set. A default its own validator rejects is incoherent too: it
- * would be rejected the moment it were typed (SPEC-OPT-15). A positional default
+ * would be rejected the moment it were typed. A positional default
  * belongs to a positional that is neither required nor variadic.
  *
  * @tparam Caps Capacity profile of the tree.
@@ -615,7 +612,7 @@ consteval auto valid_constraints(command_tree<Caps> const& tree) -> bool {
  *        option that shows one.
  *
  * A `value_name_` is what help writes between the angle brackets in place of the
- * kind's placeholder (`<FILE>`, SPEC-OPT-14), so it holds only ASCII letters,
+ * kind's placeholder (`<FILE>`), so it holds only ASCII letters,
  * digits, `_` and `-`, and only an option that takes a value (`set` or `append`)
  * and is not a `choice` option, whose candidates help writes instead, may have
  * one. The check cannot reject an empty name: an empty `value_name_` is the
@@ -624,7 +621,7 @@ consteval auto valid_constraints(command_tree<Caps> const& tree) -> bool {
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
  * @return True when every declared value name is well formed and on an option
- *         that shows it (SPEC-VAL-22).
+ *         that shows it.
  */
 export template <capacities Caps>
 consteval auto coherent_value_names(command_tree<Caps> const& tree) -> bool {
@@ -652,13 +649,13 @@ consteval auto coherent_value_names(command_tree<Caps> const& tree) -> bool {
 /**
  * @brief Verify that a validator sits on an argument that takes a value.
  *
- * A validator receives each value the parse reads (SPEC-OPT-15), so an option
+ * A validator receives each value the parse reads, so an option
  * whose action takes none (`count`, `set_true`, `set_false`) has nothing to
  * validate. A positional always takes a value.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree Declaration tree to inspect.
- * @return True when no option without a value declares a validator (SPEC-VAL-23).
+ * @return True when no option without a value declares a validator.
  */
 export template <capacities Caps>
 consteval auto coherent_validators(command_tree<Caps> const& tree) -> bool {

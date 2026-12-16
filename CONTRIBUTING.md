@@ -4,9 +4,9 @@
 
 Read, in this order:
 
-1. The three decisions everything else follows from (ADR 0001 to 0003,
-   kept with the owning product's documents, outside this repository):
-   modules only, allocation-free, one introspection seam. These are invariants,
+1. The three decisions everything else follows from, stated under "Hard
+   rules" in [`AGENTS.md`](AGENTS.md#hard-rules): modules only,
+   allocation-free, one introspection seam. These are invariants,
    not preferences, and each is enforced by something in the build rather than
    by review.
 2. [`docs/toolchain-parity.md`](docs/toolchain-parity.md) — the pinned

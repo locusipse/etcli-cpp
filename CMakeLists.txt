@@ -1,16 +1,16 @@
 # etcli — top-level build entry.
 #
-# Pure C++26 modules (ADR 0001): no header tree for first-party code,
+# Pure C++26 modules: no header tree for first-party code,
 # Ninja-only (module dependency scanning requires it), `import std;` as
 # CMake 4.5 provides it. See docs/toolchain-parity.md for
 # the pinned toolchain this file assumes — CMakePresets.json is the
 # supported way to configure; a bare `cmake -S . -B build` works but skips
 # the pins the presets carry.
 #
-# The layout deliberately mirrors planar's C++26 tree (rdrsss/planar,
-# branch rewrite/cpp26), which is etcli's first consumer: same import-std
+# The layout deliberately mirrors an earlier C++26 rewrite of planar, which
+# was etcli's first consumer: same import-std
 # gate table, same pinned-LLVM preset shape, same clang-format/clang-tidy/
-# doxygen lint gates. Where planar has many internal module targets behind
+# doxygen lint gates. Where that tree had many internal module targets behind
 # planar_module(), etcli has exactly one public module behind
 # etcli_library() — see cmake/module.cmake.
 
@@ -85,7 +85,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(dependencies)   # CPM + vendored packages (cmake/dependencies.cmake)
 include(module)         # etcli_library() / etcli_test() (cmake/module.cmake)
-include(invariants)     # ADR 0001/0002 configure-time guards
+include(invariants)     # modules-only and seam configure-time guards
 
 add_subdirectory(src)
 
@@ -94,7 +94,7 @@ if(ETCLI_BUILD_TESTS)
   add_subdirectory(examples)
 endif()
 
-# ADR 0001 enforcement over the configured source tree — run last, after
+# Modules-only enforcement over the configured source tree — run last, after
 # every source file the build actually consumes is known.
 etcli_check_invariants()
 

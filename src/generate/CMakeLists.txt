@@ -3,7 +3,7 @@
 # A separate named module with its own target, `etcli_generate`
 # (`etcli::generate`), not a partition of `etcli` or of `etcli.run`: most programs
 # write completion scripts, man pages and a schema at build or packaging time only,
-# and a program that never does keeps its parse path free of them (ADR 0009). It
+# and a program that never does keeps its parse path free of them. It
 # imports `etcli` and nothing else, and neither of the other two modules imports
 # it. The partition files are `etcli-generate-<partition>.cppm` for the partition
 # `etcli.generate:<partition>`, listed in dependency order.

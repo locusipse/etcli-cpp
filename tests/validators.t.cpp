@@ -1,7 +1,6 @@
 // @file validators.t.cpp
 // @brief Unit tests for validators, and for the `duration` and `path` kinds that
-// go with them (parity step 4b, P-170: SPEC-OPT-14, SPEC-OPT-15, SPEC-POS-1,
-// SPEC-PARSE-26, SPEC-ERR-1, SPEC-RENDER-6, SPEC-ENV-4, SPEC-DUR-1 to -3).
+// go with them (parity step 4b).
 //
 // A validator is a pointer to a constant function of a value's text. The tests
 // pin when the parse calls it (each value, after the choice check, before any
@@ -403,7 +402,7 @@ TEST_CASE("a validator is called once per value, after the choice check", "[vali
 
 TEST_CASE("the first error in token order is the one kept", "[validators][order]") {
   // An option value a validator rejects is met while the tokens are read, before a
-  // positional is looked at (SPEC-PARSE-16).
+  // positional is looked at.
   tokens_of<3> const early{"9lives", "--port", "99999"};
   auto const         first = parsed<tree>(early);
   REQUIRE(first.error().option_index() == port_index);

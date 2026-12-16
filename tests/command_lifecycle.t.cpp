@@ -1,7 +1,7 @@
 // @file command_lifecycle.t.cpp
 // @brief Unit tests for hidden and deprecated commands, deprecation text, the
 // `(env: NAME)` annotation, the validation rules that go with them, and the
-// suggestions an unknown command or option gets (parity step 4a, P-167).
+// suggestions an unknown command or option gets (parity step 4a).
 //
 // Pages and error lines are compared whole under `static_assert`, as in
 // render.t.cpp: a change to the wording or the layout of a deprecation, or of a

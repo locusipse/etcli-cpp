@@ -15,19 +15,18 @@ import std;
 // ---------------------------------------------------------------------------
 // Positional token grammar
 //
-// This partition is the fourth Milestone-2 (allocation-free parser core) stage.
-// It runs after option parsing (`:option_grammar`, roadmap slug `option-grammar`)
+// This partition is the fourth stage of the allocation-free parser core.
+// It runs after option parsing (`:option_grammar`)
 // has consumed the selected command's option tokens and left the cursor at the
 // first positional token — or, when a `--` terminator was seen, at the first token
 // of the post-`--` passthrough tail. From there it assigns the remaining tokens to
-// the selected command's declared positionals in declaration order, per
-// product-spec "Positional arguments with required, optional, and bounded repeated
-// forms" and tech-spec "Runtime parser / State machine" (the positional cursor).
+// the selected command's declared positionals in declaration order: required, optional and
+// bounded repeated forms, through a positional cursor.
 //
 // The stage is deliberately *grammar only*, mirroring the option stage. It emits a
 // bounded sequence of structured occurrences — which declared positional slot a
 // token filled, and the raw borrowed value view — and a first structured error for
-// the later parse-error stage (roadmap slug `parse-errors`) to classify and
+// the later parse-error stage to classify and
 // format. It does not convert values to typed results, enforce constraints or
 // validators, or render anything; those are done by later stages (`apply_positional` converts and assigns the
 // values, `result_from` builds the typed result). Every stored
@@ -35,13 +34,13 @@ import std;
 //
 // Two accepted invariants are load-bearing:
 //
-//   * ADR 0002 (stack-only runtime): assignment performs no dynamic allocation.
+//   * The runtime allocates nothing: assignment performs no dynamic allocation.
 //     The occurrence sequence lives in a caller-templated, fixed-capacity
 //     @ref etcli::positional_parse array; occurrence overflow is a structured
-//     @ref etcli::positional_error_kind::capacity_exceeded error, never a growth
-//     (tech-spec invariant 5). The walk keeps only a slot index and a per-slot
+//     @ref etcli::positional_error_kind::capacity_exceeded error, never a growth.
+//     The walk keeps only a slot index and a per-slot
 //     acceptance counter; there is no heap and no recursion.
-//   * ADR 0005 (hybrid declaration): the tree is threaded as an `auto` non-type
+//   * The hybrid declaration: the tree is threaded as an `auto` non-type
 //     template parameter, so @ref etcli::parse_positionals specializes on the
 //     concrete tree value and reads the selected command's positionals directly
 //     from the frozen pre-order table by index.
@@ -65,8 +64,7 @@ import std;
 //   * Tokens left over after the last declared slot is filled (including a command
 //     with no positionals at all) are a structured
 //     @ref etcli::positional_error_kind::too_many error carrying the position and
-//     borrowed view of the first extra token — the "unexpected positional" category
-//     the tech-spec error model names.
+//     borrowed view of the first extra token — the "unexpected positional" category.
 //   * Only the *first* structured error is retained; a missing-required slot
 //     implies the input was already exhausted, so it cannot coexist with a
 //     too-many tail, and a capacity overflow stops the walk immediately.
@@ -99,7 +97,7 @@ export inline constexpr std::size_t default_max_positional_occurrences = 32;
  * @brief The classification of a positional-grammar failure.
  *
  * This stage records the *first* failure as a structured value for the later
- * parse-error stage (roadmap slug `parse-errors`) to map onto a diagnostic
+ * parse-error stage to map onto a diagnostic
  * category and format; this stage renders no prose. `none` means the assignment
  * carried no error.
  */
@@ -119,7 +117,7 @@ export enum class positional_error_kind {
  * command's local positional array) a token filled and the raw, borrowed value
  * view. A variadic tail slot may appear in several consecutive occurrences, one
  * per token it absorbed. The value is a borrowed view into the caller's argv
- * storage (tech-spec invariant 4); it is valid only for that storage's lifetime.
+ * storage; it is valid only for that storage's lifetime.
  * Typed conversion is not done here: `apply_positional` converts the value and
  * `result_from` builds the typed result. Data members precede the
  * accessors per the project layout convention.
@@ -194,7 +192,7 @@ export struct positional_error {
    * @brief What the validator said about a rejected value, or empty.
    *
    * Set only for `positional_error_kind::rejected_value`: the message the
-   * validator returned, which outlives the parse (SPEC-OPT-15).
+   * validator returned, which outlives the parse.
    */
   std::string_view message_{};
 
@@ -443,7 +441,7 @@ constexpr auto assign_positionals(std::size_t command_index, Source& source) -> 
         }
       }
       // The validator sees each token after the choice check, which has not
-      // failed when this runs (SPEC-PARSE-26); the first error is the one kept.
+      // failed when this runs; the first error is the one kept.
       if (positional.validator_ != nullptr && !result.has_error()) {
         if (auto const rejection = positional.validator_(value); rejection.has_value()) {
           result.error_ = positional_error{.kind_             = positional_error_kind::rejected_value,
@@ -503,7 +501,7 @@ constexpr auto assign_positionals(std::size_t command_index, Source& source) -> 
  * (already consumed upstream), formats nothing, and throws nothing.
  *
  * @tparam Tree The declaration tree value threaded as a non-type template
- *         parameter (ADR 0005); the positional set of one of its nodes is filled.
+ *         parameter; the positional set of one of its nodes is filled.
  * @tparam MaxOccurrences Fixed capacity of the recorded occurrence sequence.
  * @param command_index Pre-order index of the selected command whose local
  *        positionals apply (from `command_selection::index`).

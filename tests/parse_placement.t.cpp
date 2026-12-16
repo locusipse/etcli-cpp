@@ -1,5 +1,5 @@
 // @file parse_placement.t.cpp
-// @brief Unit tests for how `parse` reads a command line (P-151, step 2).
+// @brief Unit tests for how `parse` reads a command line (parity step 2).
 //
 // Command words and options anywhere before `--`, a bare boolean option as a
 // flag, the help outcome, the choice check with its suggestion, `--no-<name>`
@@ -126,7 +126,7 @@ constexpr auto error_text(State const& state, std::array<char, 160>& storage) ->
   return std::string_view{storage.data()};
 }
 
-// --- an option with no action (SPEC-OPT-4) ------------------------------------
+// --- an option with no action ------------------------------------------------
 
 TEST_CASE("an option with no action gets the one its kind implies", "[placement][declaration]") {
   static_assert(etcli::opt({.long_name_ = "--x"}).action_ == etcli::option_action::set_true);
@@ -233,7 +233,7 @@ TEST_CASE("a hand-built boolean option parses as a flag and the others take a va
   SUCCEED("compile-time only");
 }
 
-// --- placement (SPEC-PARSE-2, -4, -10, -25) -----------------------------------
+// --- placement ----------------------------------------------------------------
 
 TEST_CASE("command words and options stand anywhere before `--`", "[placement][parse]") {
   // The acceptance example: `tool -v copy a.txt --force`.
@@ -322,7 +322,7 @@ TEST_CASE("an unknown word in command position is reported wherever it stands", 
   SUCCEED("compile-time only");
 }
 
-// --- a boolean option is a flag (SPEC-PARSE-22) --------------------------------
+// --- a boolean option is a flag -----------------------------------------------
 
 TEST_CASE("a bare boolean option takes no value and accepts =true and =false", "[placement][boolean]") {
   static_assert(parsed({"--verbose"}, [](auto const& state) {
@@ -404,7 +404,7 @@ TEST_CASE("a generated negation is accepted only where the option is negatable",
   SUCCEED("compile-time only");
 }
 
-// --- help (SPEC-PARSE-23, SPEC-VAL-19) ----------------------------------------
+// --- help ---------------------------------------------------------------------
 
 TEST_CASE("the help tokens end the parse with a help outcome", "[placement][help]") {
   static_assert(parsed({"copy", "-h"}, [](auto const& state) {
@@ -456,7 +456,7 @@ TEST_CASE("the help names are reserved", "[placement][help][validation]") {
   SUCCEED("compile-time only");
 }
 
-// --- choice membership (SPEC-PARSE-24, SPEC-ERR-3) -----------------------------
+// --- choice membership --------------------------------------------------------
 
 TEST_CASE("a choice option's value is checked as it is read", "[placement][choice]") {
   static_assert(parsed({"--format", "json"}, [](auto const& state) { return !state.failed(); }));
@@ -516,7 +516,7 @@ TEST_CASE("an unknown choice renders its category and the nearest candidate", "[
   REQUIRE(etcli::parse_error_text(etcli::parse_error_category::unknown_choice) == "unrecognized choice value");
 }
 
-// --- help and usage text (SPEC-RENDER-2, SPEC-RENDER-4) ------------------------
+// --- help and usage text ------------------------------------------------------
 
 TEST_CASE("help lists the negation of a negatable option and a placeholder for a boolean that takes a value",
           "[placement][render]") {
@@ -557,7 +557,7 @@ TEST_CASE("a subcommand with only inherited options has [OPTIONS] in its usage l
   SUCCEED("compile-time only");
 }
 
-// --- the staged functions (SPEC-PARSE-20) ---------------------------------------
+// --- the staged functions -----------------------------------------------------
 
 TEST_CASE("the staged functions read a prefix; parse reads the whole stream", "[placement][stages]") {
   // `select_command` takes command words from the front only: `-v` stops it at

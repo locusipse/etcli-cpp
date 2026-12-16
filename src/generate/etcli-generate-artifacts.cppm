@@ -1,10 +1,10 @@
 /// @file etcli-generate-artifacts.cppm
 /// @brief `etcli.generate:artifacts` — each generated output with its file name and
-/// a hint where it is usually installed (SPEC-ART-1 to -5).
+/// a hint where it is usually installed.
 ///
 /// An artifact is a name, the data and some advice. The library writes no file:
 /// creating a directory, writing, compressing and installing are the program's or
-/// its packager's (SPEC-GEN-3), for example from a hidden command of its own. Only
+/// its packager's, for example from a hidden command of its own. Only
 /// the constant forms make artifacts, because an artifact holds views and the only
 /// storage a library that never allocates can hand out for them is its own static
 /// storage: each artifact points into a `generated<N>` constant.
@@ -47,7 +47,7 @@ export struct artifact {
   [[nodiscard]] constexpr auto operator==(artifact const&) const -> bool = default;
 };
 
-/// @brief The conventional install directory for a category, relative to a prefix (SPEC-ART-3).
+/// @brief The conventional install directory for a category, relative to a prefix.
 ///
 /// Advice only: nothing installs a file.
 ///
@@ -109,7 +109,7 @@ consteval auto make_man_page() {
 template <auto Tree, std::size_t Command, auto const& Docs, man_options const& Options>
 inline constexpr auto man_page_storage = make_man_page<Tree, Command, Docs, Options>();
 
-/// @brief A man page's file name as a constant: its name and `.1` (SPEC-ART-4).
+/// @brief A man page's file name as a constant: its name and `.1`.
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command's pre-order index.
 template <auto Tree, std::size_t Command>
@@ -209,7 +209,7 @@ consteval auto man_artifacts(std::index_sequence<Ordinals...>) -> std::array<art
 
 } // namespace detail
 
-/// @brief The artifact of one command's man page (SPEC-ART-4).
+/// @brief The artifact of one command's man page.
 ///
 /// Named `<page name>.1` and hinted `share/man/man1` whatever `section_` is.
 ///
@@ -236,7 +236,7 @@ export template <auto Tree, auto const& Docs = no_docs, man_options const& Optio
   return detail::man_artifacts<Tree, Docs, Options>(std::make_index_sequence<man_page_count(Tree, Options)>{});
 }
 
-/// @brief The artifact of a shell's completion script (SPEC-ART-2, -3).
+/// @brief The artifact of a shell's completion script.
 ///
 /// Named `<root>.bash`, `_<root>` or `<root>.fish`.
 ///

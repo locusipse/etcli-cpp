@@ -3,11 +3,11 @@
 > **2026-12-09:** this repository moved to `locusipse/etcli-cpp`. The work
 > ahead is ordered in [parity.md](parity.md): parity with etcli-zig, then the
 > engine as first consumer. M2.5's inert vocabulary closed in step 2's first
-> pull request (change P-151), and the parse behaviour step 2 found closed in
-> its second. Step 3, running a program, closed in change P-164 (M2.6). Step 4a,
-> commands and environment, closed in change P-167 (M2.7), and step 4b, values and
-> validators, in change P-170 (M2.8); step 4, declaration parity, is done. Step 5,
-> the generators, closed in change P-173 (M2.9). M3 below is superseded
+> pull request ([#7](https://github.com/locusipse/etcli-cpp/pull/7)), and the parse behaviour step 2 found closed in
+> its second ([#8](https://github.com/locusipse/etcli-cpp/pull/8)). Step 3, running a program, closed in [#9](https://github.com/locusipse/etcli-cpp/pull/9) (M2.6).
+> Step 4a, commands and environment, closed in [#10](https://github.com/locusipse/etcli-cpp/pull/10) (M2.7), and step 4b,
+> values and validators, in [#11](https://github.com/locusipse/etcli-cpp/pull/11) (M2.8); step 4, declaration parity, is
+> done. Step 5, the generators, closed in [#12](https://github.com/locusipse/etcli-cpp/pull/12) (M2.9). M3 below is superseded
 > (Planar's CLI is Zig).
 
 Current state: **the declaration, parse, result, run and generate halves are in
@@ -43,9 +43,9 @@ not everything a consumer needs.
 
 - [x] Pinned-toolchain presets (`debug`, `asan`, `release`), Ninja, `import std;`
 - [x] One module target behind `etcli_library()`; test binaries behind `etcli_test()`
-- [x] ADR 0001 enforced at configure time (`cmake/invariants.cmake`)
-- [x] ADR 0002 allocation guard, armed and scoped
-- [x] ADR 0003 introspection seam with `static_assert` coverage
+- [x] Modules only, enforced at configure time (`cmake/invariants.cmake`)
+- [x] Allocation guard for the allocation-free runtime, armed and scoped
+- [x] One introspection seam with `static_assert` coverage
 - [x] Lint gate: clang-format + clang-tidy + doxygen, all green
 - [x] Install/export rules, verified against a throwaway consumer project
 
@@ -70,7 +70,8 @@ Ported from argpcli, an earlier C++23 library that was never published.
 Deliberately not ported:
 
 - `declaration_prototype_tests.cpp` — exercises argpcli's `experiments/`
-  prototype modules, a design exploration that ADR 0005 froze. Nothing in the
+  prototype modules, a design exploration that the declaration shape
+  in `etcli:declaration` replaced. Nothing in the
   shipped library depends on it.
 - `module_tests.cpp` — asserted a `version` string constant that etcli
   replaced with a consteval `version()`; `version.t.cpp` covers it and covers
@@ -97,7 +98,8 @@ either, so they are new work, not port work:
 - [x] Parse-error diagnostic rendering
 - [x] `etcli:introspect` wired to the declaration layer via `etcli:derive`
       (`cmd_from<Spec>()`), with `static_assert(derived == handwritten)` as
-      the fidelity proof and ADR 0003 rule 2 enforced at configure time. M4
+      the fidelity proof and the seam rule (only `etcli:introspect` names
+      `describe`) enforced at configure time. M4
       is now a swap rather than a rewrite.
 
 ## M2 — Gates (complete)
@@ -138,7 +140,7 @@ error. Both stayed `constexpr`, so `required_constraints.t.cpp` asserts whole
 parses under `static_assert`.
 
 The same class of declared-but-inert vocabulary, and the layer that would
-consume it, closed in change P-151 (parity step 2, first pull request):
+consume it, closed in [#7](https://github.com/locusipse/etcli-cpp/pull/7) (parity step 2, first pull request):
 
 - [x] **`option_node::default_value_` is applied.** An absent option's result
       holds its default converted by its kind, and help shows
@@ -184,8 +186,8 @@ closed the last of the declared-but-not-acted-on behaviour:
       (`--color, --no-color`); a boolean `set` option shows `<bool>`; the usage
       line shows `[OPTIONS]` when only inherited options apply.
 
-These had been assigned to "Milestone-3 tasks" in comments in `:actions`
-and `:result`, and then M3 was rewritten into planar integration — so they fell
+These had been assigned to a later milestone in comments in `:actions`
+and `:result`, and then that milestone was rewritten into planar integration — so they fell
 between milestones rather than being dropped deliberately.
 
 The pinned libc++ cannot convert a floating value in a constant expression, so a
@@ -194,7 +196,7 @@ floating field is built at run time.
 
 ## M2.6 — Run a program (complete)
 
-Parity step 3, change P-164. The core module still never runs a handler, writes
+Parity step 3, [#9](https://github.com/locusipse/etcli-cpp/pull/9). The core module still never runs a handler, writes
 to a stream, reads the environment or exits; a second module does, and reaches
 the process only through its caller.
 
@@ -231,7 +233,7 @@ when a writer returns `false`.
 
 ## M2.7 — Commands and environment (complete)
 
-Parity step 4a, change P-167.
+Parity step 4a, [#10](https://github.com/locusipse/etcli-cpp/pull/10).
 
 - [x] **Hidden and deprecated commands.** `command_node::visibility_` and
       `deprecation_`; hidden commands are left out of `Commands:` and of
@@ -246,7 +248,7 @@ Parity step 4a, change P-167.
       unknown command, long option and short option, through
       `parse_error::suggestion()`; hidden names are never suggested.
 - [x] **Validation.** `coherent_visibility` widened, `coherent_environment`
-      (SPEC-VAL-21) added, with four compile-fail fixtures.
+      added, with four compile-fail fixtures.
 - [x] **The runner's policy.** `exit_codes::write_error_`; the run stops at the
       first failed write; the warning for a deprecated command, then the
       options'; an unconvertible value is `invalid_value`.
@@ -260,18 +262,17 @@ Left open when this milestone closed, and closed in M2.8: step 4b
 
 ## M2.8 — Values and validators (complete)
 
-Parity step 4b, change P-170.
+Parity step 4b, [#11](https://github.com/locusipse/etcli-cpp/pull/11).
 
 - [x] **A value name for help.** `option_node::value_name_`; help shows
       `--output <FILE>` in place of the kind's placeholder. Parsing is
-      unchanged. `coherent_value_names` (SPEC-VAL-22), with fixtures
+      unchanged. `coherent_value_names`, with fixtures
       `declaration_value_name` and `declaration_value_name_action`.
 - [x] **Validators.** `etcli::validator`, a pointer to a constant function of a
       value's text, on options and positionals; the parse calls it on each value
-      as it reads it, after the choice check and before conversion
-      (ADR 0008). A rejection is `parse_error_category::rejected_value` with
+      as it reads it, after the choice check and before conversion. A rejection is `parse_error_category::rejected_value` with
       `message()`, and under `run` a usage error. A tree with validators is still
-      parsed whole in a `static_assert`. `coherent_validators` (SPEC-VAL-23) and
+      parsed whole in a `static_assert`. `coherent_validators` and
       a default its validator rejects are compile errors, with fixtures
       `declaration_validator_action` and `declaration_default_validator`.
 - [x] **`duration`.** `convert_duration` into `std::chrono::nanoseconds` with
@@ -287,12 +288,13 @@ Parity step 4b, change P-170.
 
 ## M2.9 — Generators (complete)
 
-Parity step 5, change P-173.
+Parity step 5, [#12](https://github.com/locusipse/etcli-cpp/pull/12).
 
 - [x] **A third module.** `etcli.generate`, target `etcli::generate`
       (`etcli_generate_library()`), installed and exported with the others and
       imported by the consumer check. It imports `etcli` only; neither `etcli` nor
-      `etcli.run` imports it (ADR 0009).
+      `etcli.run` imports it, so a program that never
+      generates keeps its parse path free of the generators.
 - [x] **Generators into a sink, and as constants.** Every generator is
       `constexpr` and writes into a `text_sink`, reporting truncation and
       measuring into an empty span; `etcli::generated<N>` holds the same output as
@@ -343,7 +345,7 @@ things make a wholesale replacement the wrong move:
 1. **planar's help text is under a byte-for-byte parity contract.** Its
    `src/lib/cli/help.t.cpp` shells the Zig reference binaries and diffs
    `--help` stdout exactly, and the Zig tree stays the parity oracle through
-   planar's M9 (its D13). planar's format — `USAGE:` / `FLAGS:` /
+   planar's own migration. planar's format — `USAGE:` / `FLAGS:` /
    `POSITIONAL ARGUMENTS:` in caps, `(string)` type names, `default=`
    annotations, an em-dash before descriptions — is nothing like etcli's.
    Adopting etcli's renderer there would break a live gate.
@@ -413,7 +415,6 @@ every toolchain bump; when they pass:
       descriptions and catch any disagreement as a compile error
 - [ ] Replace spec-derived capacity constants with exact derived bounds, and
       remove the capacity-exhaustion error paths that become unreachable
-      (ADR 0002 § Interaction with reflection)
 
 ## M5 — Public readiness
 

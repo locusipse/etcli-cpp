@@ -1,8 +1,8 @@
 /// @file etcli-generate-man.cppm
-/// @brief `etcli.generate:man` — `man(7)` pages, one per command (SPEC-MAN-1 to -5).
+/// @brief `etcli.generate:man` — `man(7)` pages, one per command.
 ///
 /// The layout is etcli-zig's, section for section, so a program's page does not
-/// change when it moves from Zig to C++ (SPEC-GEN-4): NAME, SYNOPSIS, DESCRIPTION,
+/// change when it moves from Zig to C++: NAME, SYNOPSIS, DESCRIPTION,
 /// COMMANDS, OPTIONS, FLAG GROUPS (etcli-cpp's constraint groups keep etcli-zig's
 /// name for them), ENVIRONMENT, ARGUMENTS and the sections only the documentation
 /// table supplies. The date defaults to 1970-01-01 so output is reproducible.
@@ -20,7 +20,7 @@ import std;
 
 namespace etcli {
 
-/// @brief How a man page is drawn (SPEC-MAN-1).
+/// @brief How a man page is drawn.
 export struct man_options {
   /// @brief The manual section in the `.TH` line, 1 to 9; anything else writes nothing.
   std::uint8_t section_{1};
@@ -593,7 +593,7 @@ constexpr auto man_listing(man_options const& options) -> listing {
 
 /// @brief Write the man page name of a command: the root's name and the path joined with `-`.
 ///
-/// `tool-remote-add` for `tool remote add` (SPEC-MAN-1). It does not check that
+/// `tool-remote-add` for `tool remote add`. It does not check that
 /// the command exists; a command outside the tree writes nothing.
 ///
 /// @tparam Caps Capacity profile of the tree.
@@ -641,9 +641,9 @@ export template <capacities Caps>
   return npos;
 }
 
-/// @brief Write the page of one command (SPEC-MAN-1).
+/// @brief Write the page of one command.
 ///
-/// The sections are those of SPEC-MAN-2, each left out when empty. A section
+/// The sections are those listed at the top of this file, each left out when empty. A section
 /// outside 1 to 9, or a command outside the tree, writes nothing. A sink too
 /// small keeps counting, so `required_` is the size the whole page needs.
 ///
@@ -689,7 +689,7 @@ constexpr auto man_pages(command_tree<Caps> const& tree, doc_table<Docs, Count> 
   return sink.result();
 }
 
-/// @brief One command's man page as a constant, sized at compile time (SPEC-GEN-1).
+/// @brief One command's man page as a constant, sized at compile time.
 ///
 /// `constexpr auto page = etcli::man_page<tree, "copy">();`; `""` is the root.
 /// The documentation table and the options are objects with static storage, such

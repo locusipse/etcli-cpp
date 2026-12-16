@@ -1,6 +1,6 @@
 /// @file etcli-generate-completion.cppm
 /// @brief `etcli.generate:completion` — shell completion scripts for bash, zsh and
-/// fish (SPEC-SHELL-1 to -8, -10).
+/// fish.
 ///
 /// All three shells work the same way, as etcli-zig's do: read the words typed so
 /// far, drop dash-led words and the value word after each option that takes one,
@@ -9,13 +9,12 @@
 /// (so descriptions show), fish with one flat `complete` line per candidate gated
 /// by a path-match helper. The scripts are the same text etcli-zig writes for the
 /// same tree, which is what lets a program's completion not change when it moves
-/// from Zig to C++ (SPEC-GEN-4).
+/// from Zig to C++.
 ///
 /// The words a script embeds are the declared candidates, written as they are, so
 /// a candidate with a shell metacharacter or a space would change the script's
 /// meaning (`compgen -W` expands its word list a second time). `etcli::valid`
-/// refuses such a candidate when the tree is validated, as etcli-zig does
-/// (SPEC-SHELL-11), so a generator never meets one.
+/// refuses such a candidate when the tree is validated, as etcli-zig does, so a generator never meets one.
 
 export module etcli.generate:completion;
 
@@ -320,7 +319,7 @@ constexpr auto write_zsh_reply(text_sink& sink, option_node<Caps> const& option,
   }
 }
 
-/// @brief Write the bash script (SPEC-SHELL-2 to -8).
+/// @brief Write the bash script.
 /// @tparam Caps Capacity profile of the tree.
 /// @param tree The declaration tree.
 /// @param sink The destination.
@@ -664,18 +663,17 @@ constexpr auto write_fish_script(command_tree<Caps> const& tree, text_sink& sink
 
 } // namespace detail
 
-/// @brief Write the completion script of a tree for one shell (SPEC-SHELL-1).
+/// @brief Write the completion script of a tree for one shell.
 ///
 /// The script lists commands, options with their short forms and `--help`/`-h`,
 /// the candidates of `choice` and static completions, files and directories,
 /// values after an option, `--name=<prefix>` and, in bash and zsh, `-x<prefix>`;
-/// a `dynamic_completion` runs `<program> __complete <--long> <prefix>`
-/// (SPEC-SHELL-8). Hidden commands and options are left out unless
+/// a `dynamic_completion` runs `<program> __complete <--long> <prefix>`. Hidden commands and options are left out unless
 /// `include_hidden_` is set, deprecated ones when `include_deprecated_` is not.
-/// Aliases of commands are not offered (SPEC-SHELL-10).
+/// Aliases of commands are not offered.
 ///
 /// A sink too small keeps counting, so `required_` is the size the whole script
-/// needs. Every candidate of a valid tree is shell-safe (SPEC-SHELL-11), so the
+/// needs. Every candidate of a valid tree is shell-safe, so the
 /// script never carries one that a shell would expand.
 ///
 /// @tparam Shell The shell to write for.
@@ -705,7 +703,7 @@ constexpr auto completion_script(command_tree<Caps> const& tree, text_sink& sink
   return sink.result();
 }
 
-/// @brief A completion script as a constant, sized at compile time (SPEC-GEN-1).
+/// @brief A completion script as a constant, sized at compile time.
 ///
 /// `constexpr auto script = etcli::completion_script<etcli::shell::bash, tree>();`.
 ///

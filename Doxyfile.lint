@@ -1068,7 +1068,7 @@ INPUT_FILE_ENCODING    =
 
 # *.t.cpp files are matched by the *.cpp pattern (a glob matches on filename
 # suffix, and "version.t.cpp" ends in ".cpp") — no separate *.t.cpp entry
-# needed; verified empirically (task 6049, F2).
+# needed; verified empirically.
 FILE_PATTERNS                       = *.cppm *.cpp
 
 # The RECURSIVE tag can be used to specify whether or not subdirectories should

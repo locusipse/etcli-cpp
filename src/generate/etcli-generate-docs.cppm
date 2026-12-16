@@ -5,7 +5,7 @@
 /// Man-page text runs to paragraphs. Kept in each command node, every command of
 /// every tree would carry arrays sized for them whether or not the program writes
 /// man pages, and the tree's `max_text_` would have to grow or apply to some
-/// fields of a node and not others (ADR 0009). So the content lives in a table of
+/// fields of a node and not others. So the content lives in a table of
 /// its own, with bounds of its own (`doc_capacities`), as handlers do: an entry
 /// names a command by its path, and the table is checked against the tree when it
 /// is declared. It never changes parsing, dispatch, results or help.
@@ -56,7 +56,7 @@ struct doc_list {
   [[nodiscard]] constexpr auto operator==(doc_list const&) const -> bool = default;
 };
 
-/// @brief One usage example (SPEC-DOC-2).
+/// @brief One usage example.
 /// @tparam Docs The documentation profile.
 export template <doc_capacities Docs = default_doc_capacities>
 struct doc_example {
@@ -72,7 +72,7 @@ struct doc_example {
   [[nodiscard]] constexpr auto operator==(doc_example const&) const -> bool = default;
 };
 
-/// @brief One documented exit status (SPEC-DOC-2).
+/// @brief One documented exit status.
 /// @tparam Docs The documentation profile.
 export template <doc_capacities Docs = default_doc_capacities>
 struct doc_exit_status {
@@ -87,7 +87,7 @@ struct doc_exit_status {
 };
 
 /// @brief The documentation of one command: what the man page and the schema add
-///        to the tree (SPEC-DOC-2).
+///        to the tree.
 /// @tparam Docs The documentation profile.
 export template <doc_capacities Docs = default_doc_capacities>
 struct document_spec {
@@ -231,7 +231,7 @@ consteval auto has_empty_line(doc_list<fixed_string<Docs.max_text_>, Docs.max_en
   return false;
 }
 
-/// @brief Check a document against SPEC-DOC-3, throwing the rule's name.
+/// @brief Check a document's content, throwing the name of the rule it breaks.
 /// @tparam Docs The documentation profile.
 /// @param spec The document.
 template <doc_capacities Docs>
@@ -291,7 +291,7 @@ struct document_entry {
 /// @brief Name a command by its path and give it documentation.
 ///
 /// `document<"copy">({.examples_ = ..., .exit_codes_ = ...})`; `document<"">`
-/// names the root. The content is checked here (SPEC-DOC-3): a string that does
+/// names the root. The content is checked here: a string that does
 /// not fit, an example with no command, two examples with one title, an exit
 /// code with no description or documented twice, and an empty list entry are
 /// compile errors.
@@ -379,7 +379,7 @@ consteval auto distinct_documents() -> bool {
 /// @brief Declare the documentation of a program beside its tree.
 ///
 /// `etcli::docs<tree>(etcli::document<"copy">({...}))`. Every path must name a
-/// command of the tree and no path may appear twice (SPEC-DOC-3); a command
+/// command of the tree and no path may appear twice; a command
 /// without an entry has no documentation. The table changes nothing in parsing,
 /// dispatch, results or help.
 ///

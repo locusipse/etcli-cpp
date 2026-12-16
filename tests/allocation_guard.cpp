@@ -135,10 +135,10 @@ void operator delete[](void* memory, std::align_val_t, std::nothrow_t const&) no
 }
 
 // ===========================================================================
-// M2 exit-gate allocation matrix (slug: parser-no-allocation, ADR 0002).
+// Allocation matrix: the core runtime allocates nothing.
 //
-// The roadmap M2 exit gate requires allocation instrumentation "covering every
-// parser success and failure path". The cases below, together with the sibling
+// Allocation instrumentation has to cover every parser success and failure
+// path. The cases below, together with the sibling
 // boundary suite in parser_robustness_tests.cpp (which arms this same guard over
 // every adversarial input), form a DELIBERATE, EXHAUSTIVE matrix over the whole
 // parser surface rather than a set of representative spot checks. This block is
@@ -188,7 +188,7 @@ void operator delete[](void* memory, std::align_val_t, std::nothrow_t const&) no
 // POSITIONAL ARITIES: required, optional, and variadic slots — "the full
 // command-option-positional walk" and "the full compose".
 //
-// Q804 CAPACITY TIERS, both axes, under the guard:
+// BOTH CAPACITY TIERS, both axes, under the guard:
 //   * Declaration tier — simple (default_capacities: every other case) AND
 //     advanced (an explicit `capacities` profile via declaration_profile: the
 //     advanced-tier case).
@@ -779,7 +779,7 @@ TEST_CASE("required-option and constraint postconditions do not allocate",
 }
 
 TEST_CASE("mapping every parse-error category does not allocate", "[allocation][parser][parse-errors]") {
-  // A tree spanning the whole Milestone-2 grammar surface: an inherited root
+  // A tree spanning the whole parser grammar surface: an inherited root
   // value option and a subcommand with local flag/value options and
   // required/optional/variadic positionals.
   static constexpr auto tree = etcli::cmd({
@@ -966,8 +966,7 @@ TEST_CASE("inspecting names and canonical paths does not allocate", "[allocation
 }
 
 TEST_CASE("an empty attached option value (`--output=`) parses allocation-free", "[allocation][parser][options]") {
-  // Task 5045 (flagged missing by the 4919 review): the empty attached-value form
-  // `--name=` is a distinct grammar shape from a flag and from a valued option — it
+  // The empty attached-value form `--name=` is a distinct grammar shape from a flag and from a valued option — it
   // records a present occurrence whose value view is empty yet whose has_value is
   // true. Arm the guard over the whole composed parse of that shape and read the
   // occurrence back, so the empty-attached-value path is proven heap-free end to
@@ -1061,12 +1060,12 @@ TEST_CASE("the composed parser folds success and failure allocation-free", "[all
 }
 
 TEST_CASE("an advanced-tier capacity profile parses allocation-free", "[allocation][parser][parse-state][capacity]") {
-  // Q804 declaration tier, advanced axis: a tree bound to an explicit `capacities`
+  // Declaration tier, advanced axis: a tree bound to an explicit `capacities`
   // profile is a DISTINCT type from a default-tier tree, yet `parse<Tree>`
   // specializes on the tree value, so it must be equally heap-free. Every other
   // guarded case uses the simple (default_capacities) tier; this case discharges
   // the advanced tier at exact and one-past option and positional occurrence-store
-  // capacities, so both Q804 declaration tiers are armed.
+  // capacities, so both declaration tiers are armed.
   static constexpr etcli::capacities compact{
       .max_text_ = 16, .max_options_ = 2, .max_positionals_ = 2, .max_children_ = 2, .max_nodes_ = 4};
   using cli = etcli::declaration_profile<compact>;

@@ -7,7 +7,7 @@
 #   1. "Re-pin to LLVM 23 as soon as it reaches a stable release" — i.e. notice
 #      when the toolchain moves off the pin this project was verified against.
 #   2. "Re-run these two probes on every toolchain bump" — i.e. notice the day
-#      P2996 reflection becomes available, because that is the day ADR 0003's
+#      P2996 reflection becomes available, because that is the day the introspection
 #      seam becomes a one-file change worth making.
 #
 # Both are checks a machine should be doing. This script does them, and
@@ -98,7 +98,7 @@ if [ "$splice_ok" = yes ] && [ "$meta_ok" = yes ]; then
   ============================================================
   P2996 REFLECTION IS AVAILABLE ON THIS TOOLCHAIN.
 
-  This is what ADR 0003 has been waiting for. The seam in
+  This is what the introspection seam has been waiting for. The seam in
   src/etcli-introspect.cppm can now grow a `describe` default
   definition over std::meta::members_of, and every consumer's
   hand-written specialization can be deleted.
@@ -113,7 +113,7 @@ elif [ "$splice_ok" = yes ] || [ "$meta_ok" = yes ]; then
 	cat <<'PARTIAL'
 
   Note: reflection support is PARTIAL on this toolchain — one probe passed
-  and one did not. Do not start the ADR 0003 swap on a partial
+  and one did not. Do not start the reflection swap on a partial
   implementation; wait for both, and record the split in
   docs/toolchain-parity.md so the next reader knows it was observed.
 

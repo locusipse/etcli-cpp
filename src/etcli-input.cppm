@@ -11,30 +11,28 @@ import std;
 // ---------------------------------------------------------------------------
 // Borrowed parser input
 //
-// This partition is the first Milestone-2 (allocation-free parser core) layer:
+// This partition is the first layer of the allocation-free parser core:
 // the zero-copy, non-owning input the whole runtime parser reads from. Every
 // later parser stage (command selection, option grammar, positionals, error
 // reporting, and bounded parse state) consumes tokens through the types here.
 //
-// The design follows the tech-spec "Runtime parser / Input contract": the
-// parser accepts borrowed arguments either as `int`/`char**` through a thin
+// The parser accepts borrowed arguments either as `int`/`char**` through a thin
 // adapter or as a span of `std::string_view`, it does not tokenize a shell
 // command line, and it does not copy argument text. Two accepted invariants are
 // load-bearing here:
 //
-//   * ADR 0002 (stack-only runtime): the input layer performs no dynamic
+//   * The runtime allocates nothing: the input layer performs no dynamic
 //     allocation. It is borrowed views plus a bounded cursor; its only capacity
 //     is the caller-owned `argv` storage, which it never owns.
-//   * Tech-spec invariant 4 and 10 (borrowed text / no retained references):
+//   * Borrowed text, no retained references:
 //     every token is a `std::string_view` aliasing caller-owned storage, and
 //     the parse result "must not outlive the input text". The lifetime contract
 //     is therefore a *hard* property of these types and is documented on each of
 //     them; misuse is the exact class of bug (dangling `argv` views) called out
 //     as a known hazard.
 //
-// argv[0] handling: the tech-spec and product-spec are silent on whether the
-// program-name element is a parser token, so this layer takes the conventional
-// POSIX view. @ref etcli::borrowed_arguments::from_process treats `argv[0]`
+// argv[0] handling: this layer takes the conventional POSIX view of whether the
+// program-name element is a parser token. @ref etcli::borrowed_arguments::from_process treats `argv[0]`
 // as the program name, exposes it separately through
 // @ref etcli::borrowed_arguments::program_name, and presents only `argv[1]`
 // onward as the argument tokens the cursor walks. Callers that have already

@@ -15,25 +15,24 @@ import std;
 // ---------------------------------------------------------------------------
 // Runtime command selection
 //
-// This partition is the second Milestone-2 (allocation-free parser core) stage:
+// This partition is the second stage of the allocation-free parser core:
 // it consumes the borrowed input layer (`:input`) and the frozen declaration
 // tree (`:declaration`) and produces the *matched command* — the deepest command
 // node the argv tokens select — plus that node's canonical, alias-invariant path.
 // It performs no option, positional, value, or typed-result parsing; those are
-// later Milestone-2/3 tasks. A selection outcome is a value (@ref
-// etcli::command_selection), never an exception, in keeping with tech-spec
-// invariant 7 (parse failures are values).
+// later stages. A selection outcome is a value (@ref
+// etcli::command_selection), never an exception: parse failures are values.
 //
-// The design follows the tech-spec "Runtime parser / State machine": the walk is
+// The walk is
 // linear in token count times a bounded per-level lookup, keeps only a current
 // command index and a token cursor, and never recurses proportionally to input.
 // Two accepted invariants are load-bearing here:
 //
-//   * ADR 0002 (stack-only runtime): selection performs no dynamic allocation.
+//   * The runtime allocates nothing: selection performs no dynamic allocation.
 //     It walks the compile-time tree by index and compares borrowed
 //     `std::string_view` tokens against fixed-string names; the only mutable
 //     state is the caller's cursor and a fixed-size @ref etcli::command_path.
-//   * ADR 0005 (hybrid declaration): the tree is threaded as an `auto` non-type
+//   * The hybrid declaration: the tree is threaded as an `auto` non-type
 //     template parameter, so @ref etcli::select_command specializes on the
 //     concrete tree *value*. The canonical path reuses the frozen pre-order,
 //     parent-indexed model of the `:names` partition (the same parent-walk
@@ -56,12 +55,11 @@ import std;
 // invoked with its own arguments is the common second case. The reason is
 // reported as a minimal, structured @ref etcli::selection_stop signal and the
 // cursor is left at the first unconsumed token, so the later parse-error stage
-// (roadmap slug `parse-errors`) can decide whether an unconsumed token is an
+// can decide whether an unconsumed token is an
 // error in context and format it. This partition never formats a diagnostic.
 //
 // Deferred: command-versus-positional precedence when a single token could
-// satisfy either is a Milestone-4 grammar concern (roadmap slug
-// `grammar-precedence`); here a token that is not a child command simply stops
+// satisfy either is a grammar-precedence question not decided yet; here a token that is not a child command simply stops
 // selection. Abbreviated or case-folded command names are likewise out of scope.
 //
 // Two selections live here. `select_command` is the staged one described above:
@@ -121,7 +119,7 @@ template <auto Tree>
 // (visible children only, in declaration order, each name before its aliases) to
 // @p word, or an empty view when none is within edit distance 2. The first in
 // that order wins a tie. A hidden command is never offered, for the reason a
-// hidden option is not (SPEC-ERR-3). The view points into the tree.
+// hidden option is not. The view points into the tree.
 template <auto Tree>
 [[nodiscard]] constexpr auto nearest_command(std::size_t parent, std::string_view word) -> std::string_view {
   std::string_view best{};
@@ -258,7 +256,7 @@ struct command_selection {
    * @brief The nearest visible name or alias of a child of the selected command to the token it stopped at.
    *
    * Set only when @ref stop_ is `selection_stop::non_command_token` and a
-   * spelling lies within edit distance 2 of that token (SPEC-ERR-3): the
+   * spelling lies within edit distance 2 of that token: the
    * canonical names and aliases of the selected command's children, in
    * declaration order, never a hidden one. A view into the declaration tree,
    * which outlives the selection; empty otherwise. `unknown_command_error`
@@ -341,7 +339,7 @@ struct command_selection {
  * parse-error stage.
  *
  * @tparam Tree The declaration tree value, threaded as a non-type template
- *         parameter (ADR 0005). Its command names and aliases are matched.
+ *         parameter. Its command names and aliases are matched.
  * @tparam MaxDepth Maximum representable path depth. Defaults to the larger of the
  *         simple-tier depth and @p Tree's own deepest command path, so a default
  *         caller can never under-size the canonical path. A `static_assert`

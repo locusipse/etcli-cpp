@@ -1,5 +1,5 @@
 /// @file etcli-generate-schema.cppm
-/// @brief `etcli.generate:schema` — the command schema as JSON (SPEC-SCHEMA-1 to -9).
+/// @brief `etcli.generate:schema` — the command schema as JSON.
 ///
 /// A deterministic catalogue for tools that read a program's interface: compact
 /// JSON on one line, identical for identical input, in etcli-zig's layout and
@@ -7,8 +7,7 @@
 ///
 /// Two things differ from etcli-zig for the same tree, and both are on purpose.
 /// `completion` reports what the tree declares, so a `choice` option shows its
-/// candidates and a `path` argument shows `files` where etcli-zig shows `none`
-/// (SPEC-SCHEMA-9); and an `unsigned_integer` has the kind `uint`.
+/// candidates and a `path` argument shows `files` where etcli-zig shows `none`; and an `unsigned_integer` has the kind `uint`.
 
 export module etcli.generate:schema;
 
@@ -20,7 +19,7 @@ import std;
 
 namespace etcli {
 
-/// @brief What the schema includes (SPEC-SCHEMA-1).
+/// @brief What the schema includes.
 export struct schema_options {
   /// @brief List each command's inherited options, marked `"source":"inherited"`, before its own.
   bool include_inherited_options_{true};
@@ -41,7 +40,7 @@ export inline constexpr schema_options default_schema_options{};
 
 namespace detail {
 
-/// @brief Write a JSON string, every control character escaped (SPEC-SCHEMA-8).
+/// @brief Write a JSON string, every control character escaped.
 /// @param sink The destination.
 /// @param text The text.
 constexpr auto write_json_string(text_sink& sink, std::string_view text) -> void {
@@ -555,7 +554,7 @@ constexpr auto write_json_tree_node(command_tree<Caps> const& tree, std::size_t 
 
 } // namespace detail
 
-/// @brief Write the command schema of a tree (SPEC-SCHEMA-1).
+/// @brief Write the command schema of a tree.
 ///
 /// `{"schemaVersion":1,"layout":"flat","root":"<name>","commands":[...]}`, with
 /// `"commandTree":{...}` after it when `include_command_tree_` is set. `commands`
@@ -602,7 +601,7 @@ constexpr auto schema_json(command_tree<Caps> const& tree, doc_table<Docs, Count
   return sink.result();
 }
 
-/// @brief The schema as a constant, sized at compile time (SPEC-GEN-1).
+/// @brief The schema as a constant, sized at compile time.
 ///
 /// `constexpr auto schema = etcli::schema_json<tree>();`.
 ///
