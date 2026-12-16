@@ -329,8 +329,8 @@ static_assert(etcli::overflowed(overflowing));
 
 // ---------------------------------------------------------------------------
 // Semantic validation: every representative tree above satisfies `valid()` and
-// each individual invariant, exercising the positive side of the
-// declaration-validation slug. The malformed counterparts live in the
+// each individual invariant, exercising the positive side of declaration
+// validation. The malformed counterparts live in the
 // compile-fail fixtures, which pin one rule-specific marker each.
 // ---------------------------------------------------------------------------
 
