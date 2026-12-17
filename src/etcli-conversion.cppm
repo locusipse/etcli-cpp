@@ -416,7 +416,7 @@ struct choice_check {
 // The distance between @p left and @p right when it is at most @p bound, or
 // `bound + 1` when it is larger. Two-row dynamic programme over fixed arrays of
 // `Capacity + 1` entries, where `Capacity` bounds @p right (a candidate, so at
-// most `max_text_`); @p left is first rejected by length when it is more than
+// most `max_name_`); @p left is first rejected by length when it is more than
 // @p bound longer or shorter, so it never exceeds `Capacity + bound`. No
 // allocation, constant-evaluable.
 template <std::size_t Capacity>
@@ -463,7 +463,7 @@ constexpr auto check_choice(std::string_view token, completion<Caps> const& meta
     if (candidate == token) {
       return choice_check{.member_ = true, .suggestion_ = npos};
     }
-    auto const distance = bounded_edit_distance<Caps.max_text_>(token, candidate, bound);
+    auto const distance = bounded_edit_distance<Caps.max_name_>(token, candidate, bound);
     if (distance < best) {
       best               = distance;
       result.suggestion_ = index;

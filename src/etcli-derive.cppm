@@ -69,15 +69,15 @@ consteval auto strip_member_suffix(std::string_view identifier) -> std::string_v
 /// line expects (`--dry-run`). Without this the derived name would be
 /// `--dry_run`, which is legal but not what anyone writing the struct meant.
 export template <capacities Caps = default_capacities>
-[[nodiscard]] consteval auto option_long_name(std::string_view identifier) -> fixed_string<Caps.max_text_> {
+[[nodiscard]] consteval auto option_long_name(std::string_view identifier) -> fixed_string<Caps.max_name_> {
   auto const bare = detail::strip_member_suffix(identifier);
 
   // Built in a local buffer and copied into the fixed_string, which stores its
   // own characters — nothing here outlives the call.
-  std::array<char, Caps.max_text_> buffer{};
+  std::array<char, Caps.max_name_> buffer{};
   std::size_t                      length = 0;
   auto const                       push   = [&buffer, &length](char character) {
-    if (length < Caps.max_text_) {
+    if (length < Caps.max_name_) {
       buffer.at(length++) = character;
     }
   };
@@ -88,7 +88,7 @@ export template <capacities Caps = default_capacities>
     push(character == '_' ? '-' : character);
   }
 
-  return fixed_string<Caps.max_text_>{std::string_view{buffer.data(), length}};
+  return fixed_string<Caps.max_name_>{std::string_view{buffer.data(), length}};
 }
 
 /// @brief Build the display name for a derived positional.
@@ -100,8 +100,8 @@ export template <capacities Caps = default_capacities>
 /// its name appears in usage text as a metavariable, where `dry_run` reads
 /// correctly and `dry-run` would imply a spelling the caller never types.
 export template <capacities Caps = default_capacities>
-[[nodiscard]] consteval auto positional_name(std::string_view identifier) -> fixed_string<Caps.max_text_> {
-  return fixed_string<Caps.max_text_>{detail::strip_member_suffix(identifier)};
+[[nodiscard]] consteval auto positional_name(std::string_view identifier) -> fixed_string<Caps.max_name_> {
+  return fixed_string<Caps.max_name_>{detail::strip_member_suffix(identifier)};
 }
 
 /// @brief Choose the occurrence action a derived option uses.
@@ -208,7 +208,7 @@ export template <described Spec, capacities Caps = default_capacities>
 [[nodiscard]] consteval auto cmd_from(std::string_view name, std::string_view summary, forest<Caps> subcommands = {})
     -> command_tree<Caps> {
   return cmd<Caps>({
-      .name_        = fixed_string<Caps.max_text_>{name},
+      .name_        = fixed_string<Caps.max_name_>{name},
       .summary_     = fixed_string<Caps.max_text_>{summary},
       .options_     = options_from<Spec, Caps>(),
       .positionals_ = positionals_from<Spec, Caps>(),

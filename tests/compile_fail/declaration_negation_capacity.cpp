@@ -1,6 +1,6 @@
 import etcli;
 
-constexpr etcli::capacities caps{.max_text_ = 12};
+constexpr etcli::capacities caps{.max_name_ = 12};
 constexpr auto invalid_tree = etcli::cmd<caps>({
     .name_ = "tool",
     .summary_ = "Negation",
@@ -13,4 +13,4 @@ constexpr auto invalid_tree = etcli::cmd<caps>({
 });
 
 static_assert(etcli::coherent_actions(invalid_tree),
-              "etcli declaration: negation exceeds max_text");
+              "etcli declaration: negation exceeds max_name");

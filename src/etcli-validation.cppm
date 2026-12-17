@@ -167,7 +167,7 @@ consteval auto unique_long_option_names(command_tree<Caps> const& tree) -> bool 
   constexpr std::size_t spelling_capacity = Caps.max_options_ * (1 + Caps.max_aliases_);
   for (std::size_t node = 0; node < tree.count_; ++node) {
     auto const&                                                 command = tree.nodes_.at(node);
-    std::array<fixed_string<Caps.max_text_>, spelling_capacity> spellings{};
+    std::array<fixed_string<Caps.max_name_>, spelling_capacity> spellings{};
     std::size_t                                                 spelling_count = 0;
     for (std::size_t index = 0; index < command.option_count_; ++index) {
       auto const& option             = command.options_.at(index);
@@ -305,7 +305,7 @@ consteval auto unique_path_option_names(command_tree<Caps> const& tree) -> bool 
 export template <capacities Caps>
 consteval auto unique_command_names(command_tree<Caps> const& tree) -> bool {
   auto spellings_of = [](command_node<Caps> const& command) {
-    std::array<fixed_string<Caps.max_text_>, 1 + Caps.max_aliases_> spellings{};
+    std::array<fixed_string<Caps.max_name_>, 1 + Caps.max_aliases_> spellings{};
     std::size_t                                                     count = 0;
     spellings.at(count++)                                                 = command.name_;
     for (std::size_t index = 0; index < command.aliases_.size(); ++index) {
@@ -491,7 +491,7 @@ consteval auto coherent_actions(command_tree<Caps> const& tree) -> bool {
         auto const canonical         = option.long_name_.view();
         auto const compatible_action = action == option_action::set || action == option_action::set_true;
         if (option.value_ != value_kind::boolean || !compatible_action || !canonical.starts_with("--") ||
-            canonical.size() + 3 > Caps.max_text_) {
+            canonical.size() + 3 > Caps.max_name_) {
           return false;
         }
       }

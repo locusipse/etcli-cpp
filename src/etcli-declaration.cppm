@@ -26,7 +26,8 @@ import std;
 // hard error or a flagged condition, never a silent truncation.
 //
 // Names reuse the `:names` partition unchanged: every stored string is a
-// @ref etcli::fixed_string dimensioned by `capacities::max_text`, the name
+// @ref etcli::fixed_string dimensioned by `capacities::max_name_` (names and
+// values) or `capacities::max_text_` (prose), the name
 // grammar predicates decide well-formedness, and the pre-order command layout is
 // navigated by the generalized @ref etcli::depth_of / @ref etcli::derive_path
 // derivations, which accept any @ref etcli::path_navigable node (a command
@@ -62,7 +63,23 @@ namespace etcli {
  * template argument of every node type and authoring helper.
  */
 export struct capacities {
-  /** @brief Maximum stored length, in bytes, of any declaration string. */
+  /**
+   * @brief Maximum stored length, in bytes, of a name or a value.
+   *
+   * Bounds every string that names or selects something: command, option,
+   * positional and constraint-group names, aliases, value names, environment
+   * variable names, default values, completion providers and candidates,
+   * constraint-group members, a deprecation's replacement, and the generated
+   * `--no-<name>` of a negatable option.
+   */
+  std::size_t max_name_ = 32;
+  /**
+   * @brief Maximum stored length, in bytes, of prose.
+   *
+   * Bounds a command's summary and description, an option's or positional's
+   * description, and a deprecation's message. A long help text costs storage
+   * only in these fields, so it does not widen any name.
+   */
   std::size_t max_text_ = 32;
   /** @brief Maximum aliases attached to a single command or option. */
   std::size_t max_aliases_ = 4;
@@ -189,19 +206,20 @@ export enum class constraint_kind {
 // ---------------------------------------------------------------------------
 
 /**
- * @brief A fixed-capacity, structural list of declaration strings.
+ * @brief A fixed-capacity, structural list of declaration names.
  *
  * Backs alias lists, completion candidate lists, and constraint member lists.
+ * Each item is a name or a value, so it is bounded by `capacities::max_name_`.
  * Only the first @ref count_ items are logically present; the remainder stay
  * default-constructed so defaulted equality compares logical contents.
  *
- * @tparam Caps Capacity profile dimensioning each stored string.
+ * @tparam Caps Capacity profile; `max_name_` dimensions each stored string.
  * @tparam Capacity Maximum number of items the list can hold.
  */
 export template <capacities Caps, std::size_t Capacity>
 struct text_list {
   /** @brief Item storage; only the first @ref count_ entries are valid. */
-  std::array<fixed_string<Caps.max_text_>, Capacity> items_{};
+  std::array<fixed_string<Caps.max_name_>, Capacity> items_{};
   /** @brief Number of valid items. */
   std::size_t count_{};
 
@@ -226,7 +244,7 @@ struct text_list {
    * @param index Zero-based position; must be less than @ref count_.
    * @return The stored string at @p index.
    */
-  [[nodiscard]] constexpr auto operator[](std::size_t index) const -> fixed_string<Caps.max_text_> const& {
+  [[nodiscard]] constexpr auto operator[](std::size_t index) const -> fixed_string<Caps.max_name_> const& {
     return items_.at(index);
   }
 
@@ -261,7 +279,7 @@ struct completion {
    * that the program's provider table supplies; well-formedness is a
    * `etcli::valid_completion_providers` concern.
    */
-  fixed_string<Caps.max_text_> provider_{};
+  fixed_string<Caps.max_name_> provider_{};
   /** @brief Static candidates for choice or static-value completion. */
   text_list<Caps, Caps.max_candidates_> candidates_{};
 
@@ -288,7 +306,7 @@ struct completion {
 export template <capacities Caps = default_capacities>
 struct deprecation {
   /** @brief What to use instead; empty when none is named. */
-  fixed_string<Caps.max_text_> replacement_{};
+  fixed_string<Caps.max_name_> replacement_{};
   /** @brief Why or until when; empty when there is nothing to add. */
   fixed_string<Caps.max_text_> message_{};
 
@@ -319,7 +337,7 @@ struct deprecation {
 export template <capacities Caps = default_capacities>
 struct option_node {
   /** @brief Canonical long option name, including the `--` prefix. */
-  fixed_string<Caps.max_text_> long_name_{};
+  fixed_string<Caps.max_name_> long_name_{};
   /** @brief Optional short option name, or `no_short_name` when absent. */
   char short_name_{no_short_name};
   /** @brief Short help description. */
@@ -347,7 +365,7 @@ struct option_node {
    */
   bool negatable_{false};
   /** @brief Rendered default value; empty means no declared default. */
-  fixed_string<Caps.max_text_> default_value_{};
+  fixed_string<Caps.max_name_> default_value_{};
   /**
    * @brief The environment variable that fills the option when the arguments
    *        leave it out; empty means none.
@@ -356,7 +374,7 @@ struct option_node {
    * `parse` and `dispatch` never do. It may not be set on a `count` or
    * `set_false` option (`etcli::coherent_environment`).
    */
-  fixed_string<Caps.max_text_> environment_{};
+  fixed_string<Caps.max_name_> environment_{};
   /**
    * @brief The name help shows for the option's value in place of its kind's
    *        placeholder (`<FILE>`); empty means the kind's placeholder.
@@ -364,7 +382,7 @@ struct option_node {
    * Parsing is unchanged. Only an option that takes a value and is not a
    * `choice` may declare one (`etcli::coherent_value_names`).
    */
-  fixed_string<Caps.max_text_> value_name_{};
+  fixed_string<Caps.max_name_> value_name_{};
   /**
    * @brief The validator called on each value of the option as the parse reads
    *        it; null means none.
@@ -414,7 +432,7 @@ export template <capacities Caps>
 export template <capacities Caps = default_capacities>
 struct positional_node {
   /** @brief Positional display name. */
-  fixed_string<Caps.max_text_> name_{};
+  fixed_string<Caps.max_name_> name_{};
   /** @brief Short help description. */
   fixed_string<Caps.max_text_> description_{};
   /** @brief Scalar value category. */
@@ -429,7 +447,7 @@ struct positional_node {
    * Only an optional, non-variadic positional may declare one. It is converted
    * by @ref value_ when no token fills the positional.
    */
-  fixed_string<Caps.max_text_> default_value_{};
+  fixed_string<Caps.max_name_> default_value_{};
   /**
    * @brief The validator called on each token the positional takes as the parse
    *        reads it; null means none.
@@ -460,7 +478,7 @@ struct constraint_node {
   /** @brief The relationship imposed on the member options. */
   constraint_kind kind_{constraint_kind::mutual_exclusion};
   /** @brief Optional group name for diagnostics and reference output. */
-  fixed_string<Caps.max_text_> name_{};
+  fixed_string<Caps.max_name_> name_{};
   /** @brief Long names of the options the constraint governs. */
   text_list<Caps, Caps.max_group_members_> members_{};
 
@@ -487,7 +505,7 @@ struct constraint_node {
 export template <capacities Caps = default_capacities>
 struct command_node {
   /** @brief Canonical command name. */
-  fixed_string<Caps.max_text_> name_{};
+  fixed_string<Caps.max_name_> name_{};
   /** @brief Short one-line summary. */
   fixed_string<Caps.max_text_> summary_{};
   /** @brief Optional longer description. */
@@ -611,7 +629,7 @@ struct forest {
 export template <capacities Caps = default_capacities>
 struct command_spec {
   /** @brief Canonical command name. */
-  fixed_string<Caps.max_text_> name_{};
+  fixed_string<Caps.max_name_> name_{};
   /** @brief Short one-line summary. */
   fixed_string<Caps.max_text_> summary_{};
   /** @brief Optional longer description. */
@@ -647,7 +665,7 @@ template <capacities Caps, std::size_t Capacity, typename... Values>
 consteval auto make_text_list(Values... values) -> text_list<Caps, Capacity> {
   static_assert(sizeof...(Values) <= Capacity, "etcli declaration: too many list entries");
   text_list<Caps, Capacity> result{};
-  (void)((result.items_.at(result.count_++) = fixed_string<Caps.max_text_>{values}), ...);
+  (void)((result.items_.at(result.count_++) = fixed_string<Caps.max_name_>{values}), ...);
   return result;
 }
 
@@ -784,7 +802,7 @@ consteval auto directory_completion() -> completion<Caps> {
  */
 export template <capacities Caps = default_capacities>
 consteval auto dynamic_completion(std::string_view provider) -> completion<Caps> {
-  return {.kind_ = completion_kind::dynamic, .provider_ = fixed_string<Caps.max_text_>{provider}, .candidates_ = {}};
+  return {.kind_ = completion_kind::dynamic, .provider_ = fixed_string<Caps.max_name_>{provider}, .candidates_ = {}};
 }
 
 // ---------------------------------------------------------------------------
@@ -1210,9 +1228,11 @@ struct declaration_profile {
 // Semantic validation (grammar, uniqueness, positional ordering, action/type
 // consistency, constraint and completion coherence) is a later milestone. The
 // one integrity property the vocabulary owns here is that no stored string was
-// silently truncated: a source longer than `max_text` records an overflow flag,
-// and this query surfaces it so a `static_assert` can reject the tree with a
-// stable marker instead of shipping a truncated declaration.
+// silently truncated: a source longer than its bound (`max_name_` for a name,
+// `max_text_` for prose) records an overflow flag, and these queries surface it
+// so a `static_assert` can reject the tree with a stable marker instead of
+// shipping a truncated declaration. Names and prose are separate queries
+// because they have separate bounds and separate remedies.
 // ---------------------------------------------------------------------------
 
 namespace detail {
@@ -1235,38 +1255,36 @@ consteval auto any_overflow(completion<Caps> const& metadata) -> bool {
 } // namespace detail
 
 /**
- * @brief Report whether any stored string in a tree overflowed its `max_text`.
+ * @brief Report whether any name or value in a tree overflowed its `max_name_`.
  *
- * A storage-integrity query, not a semantic validator: it detects the "silent
- * truncation" the invariants forbid. A tree that overflows should be rejected at
- * declaration time with `static_assert(!etcli::overflowed(tree), "...")`.
+ * Covers command, option, positional and constraint-group names, aliases, value
+ * names, environment variable names, default values, completion providers and
+ * candidates, constraint-group members, and a deprecation's replacement. A
+ * storage-integrity query, not a semantic validator: it detects the "silent
+ * truncation" the invariants forbid. @ref etcli::valid rejects such a tree.
  *
  * @tparam Caps Capacity profile of the tree.
  * @param tree The declaration tree to inspect.
- * @return True when at least one command, option, positional, constraint,
- *         alias, or completion string exceeded `max_text` and was truncated.
+ * @return True when at least one name or value was truncated.
  */
 export template <capacities Caps>
-consteval auto overflowed(command_tree<Caps> const& tree) -> bool {
+consteval auto name_overflowed(command_tree<Caps> const& tree) -> bool {
   for (std::size_t node = 0; node < tree.count_; ++node) {
     auto const& command = tree.nodes_.at(node);
-    if (command.name_.overflowed() || command.summary_.overflowed() || command.description_.overflowed() ||
-        detail::any_overflow(command.aliases_) || command.deprecation_.replacement_.overflowed() ||
-        command.deprecation_.message_.overflowed()) {
+    if (command.name_.overflowed() || detail::any_overflow(command.aliases_) || command.deprecation_.replacement_.overflowed()) {
       return true;
     }
     for (std::size_t index = 0; index < command.option_count_; ++index) {
       auto const& option = command.options_.at(index);
-      if (option.long_name_.overflowed() || option.description_.overflowed() || option.default_value_.overflowed() ||
-          option.environment_.overflowed() || option.value_name_.overflowed() || option.deprecation_.replacement_.overflowed() ||
-          option.deprecation_.message_.overflowed() || detail::any_overflow(option.aliases_) ||
-          detail::any_overflow(option.completion_)) {
+      if (option.long_name_.overflowed() || option.default_value_.overflowed() || option.environment_.overflowed() ||
+          option.value_name_.overflowed() || option.deprecation_.replacement_.overflowed() ||
+          detail::any_overflow(option.aliases_) || detail::any_overflow(option.completion_)) {
         return true;
       }
     }
     for (std::size_t index = 0; index < command.positional_count_; ++index) {
       auto const& positional = command.positionals_.at(index);
-      if (positional.name_.overflowed() || positional.description_.overflowed() || positional.default_value_.overflowed() ||
+      if (positional.name_.overflowed() || positional.default_value_.overflowed() ||
           detail::any_overflow(positional.completion_)) {
         return true;
       }
@@ -1279,6 +1297,56 @@ consteval auto overflowed(command_tree<Caps> const& tree) -> bool {
     }
   }
   return false;
+}
+
+/**
+ * @brief Report whether any prose in a tree overflowed its `max_text_`.
+ *
+ * Covers a command's summary and description, an option's or positional's
+ * description, and a deprecation's message. @ref etcli::valid rejects such a
+ * tree.
+ *
+ * @tparam Caps Capacity profile of the tree.
+ * @param tree The declaration tree to inspect.
+ * @return True when at least one prose string was truncated.
+ */
+export template <capacities Caps>
+consteval auto text_overflowed(command_tree<Caps> const& tree) -> bool {
+  for (std::size_t node = 0; node < tree.count_; ++node) {
+    auto const& command = tree.nodes_.at(node);
+    if (command.summary_.overflowed() || command.description_.overflowed() || command.deprecation_.message_.overflowed()) {
+      return true;
+    }
+    for (std::size_t index = 0; index < command.option_count_; ++index) {
+      auto const& option = command.options_.at(index);
+      if (option.description_.overflowed() || option.deprecation_.message_.overflowed()) {
+        return true;
+      }
+    }
+    for (std::size_t index = 0; index < command.positional_count_; ++index) {
+      if (command.positionals_.at(index).description_.overflowed()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * @brief Report whether any stored string in a tree overflowed its bound.
+ *
+ * The union of @ref etcli::name_overflowed (`max_name_`) and
+ * @ref etcli::text_overflowed (`max_text_`). A tree that overflows should be
+ * rejected at declaration time with `static_assert(!etcli::overflowed(tree),
+ * "...")`; the two narrower queries give each failure its own marker.
+ *
+ * @tparam Caps Capacity profile of the tree.
+ * @param tree The declaration tree to inspect.
+ * @return True when at least one string was truncated.
+ */
+export template <capacities Caps>
+consteval auto overflowed(command_tree<Caps> const& tree) -> bool {
+  return name_overflowed(tree) || text_overflowed(tree);
 }
 
 } // namespace etcli
