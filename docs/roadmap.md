@@ -32,7 +32,9 @@ help (`<FILE>`), carry a validator that the parse runs on each value, and read a
 command schema and packaging artifacts, as constants or into caller storage, and
 `etcli.run` answers the scripts' `__complete` through providers. Green on debug
 and asan, with lint clean. The `release` preset ran on 2026-12-15 and passed
-444/444 with no warnings. v0.1.0 is the first release.
+444/444 with no warnings. v0.1.0 is the first release. v0.2.0 gives names and
+values their own bound, `max_name_`, apart from the prose bound, `max_text_`,
+so a long help text no longer widens every name in a tree.
 
 Not yet here: reflection itself, and integration into a real consumer
 ([parity.md](parity.md) step 6). Read M2.5 before
