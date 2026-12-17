@@ -422,6 +422,8 @@ static_assert(!etcli::valid(negation_over));
 // the name fields no longer widen to the longest help text.
 constexpr etcli::capacities both_wide{.max_name_ = 96, .max_text_ = 96};
 static_assert(sizeof(etcli::command_tree<short_names>) < sizeof(etcli::command_tree<both_wide>));
+static_assert(sizeof(etcli::command_tree<etcli::capacities{.max_name_ = 32, .max_text_ = 96}>) <
+              sizeof(etcli::command_tree<both_wide>));
 static_assert(sizeof(etcli::option_node<short_names>) < sizeof(etcli::option_node<both_wide>));
 static_assert(sizeof(etcli::command_tree<etcli::capacities{.max_name_ = 16, .max_text_ = 16}>) <
               sizeof(etcli::command_tree<short_names>));
@@ -520,6 +522,8 @@ TEST_CASE("names and prose have separate bounds", "[declaration][capacity]") {
   STATIC_REQUIRE(etcli::name_overflowed(long_default));
   STATIC_REQUIRE_FALSE(etcli::valid(negation_over));
   STATIC_REQUIRE(sizeof(etcli::command_tree<short_names>) < sizeof(etcli::command_tree<both_wide>));
+  STATIC_REQUIRE(sizeof(etcli::command_tree<etcli::capacities{.max_name_ = 32, .max_text_ = 96}>) <
+                 sizeof(etcli::command_tree<both_wide>));
 }
 
 TEST_CASE("representative declarations satisfy every validation invariant", "[declaration][validation]") {

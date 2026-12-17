@@ -367,8 +367,9 @@ it reproduces `planar task done --help` byte-for-byte from an etcli tree using
 only exported declaration types. Writing it surfaced two integration facts a
 consumer needs on day one:
 
-- planar's real strings exceed the default `max_text_` of 32 (a 60-character
-  summary, a 51-character flag description), so it needs an advanced-tier
+- planar's real prose exceeds the default `max_text_` of 32 (a 60-character
+  summary, a 51-character flag description; names are bounded apart, by
+  `max_name_`), so it needs an advanced-tier
   `capacities` profile. This fails at compile time rather than truncating.
 - etcli refuses a declared `default_value_` on a `set_true`/`set_false`/`count`
   option, because the action already determines the default (a negatable

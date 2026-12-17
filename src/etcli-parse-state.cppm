@@ -74,7 +74,7 @@ import std;
 // argument. The advanced tier supplies the bounds explicitly — for example
 // `parse<Tree, MaxDepth, 64, 16>(cursor)` — exactly as the declaration side takes
 // an explicit `capacities` profile. The path segment capacity is derived from the
-// tree's own command-name text width, and `MaxDepth` defaults to the tree's own
+// tree's own command-name width, and `MaxDepth` defaults to the tree's own
 // deepest command path (never below the simple-tier depth), so neither needs
 // stating and a default-tier parse can never silently truncate a canonical path;
 // an explicit `MaxDepth` below the tree's depth is a compile error, not a
@@ -114,12 +114,12 @@ namespace detail {
 
 // The concrete command-node type carried by a declaration tree threaded as a
 // non-type template parameter, mirroring the `:parser` derivation so the compose
-// sizes its selection path from the tree's own text capacity without a separate
+// sizes its selection path from the tree's own name capacity without a separate
 // template argument.
 template <auto Tree>
 using state_node = typename std::remove_cvref_t<decltype(Tree.nodes_)>::value_type;
 
-// The text capacity of a tree's command names, used as the selection path segment
+// The name capacity of a tree's command names, used as the selection path segment
 // capacity of the composed @ref parse_state.
 template <auto Tree>
 inline constexpr std::size_t state_capacity = node_name_capacity<state_node<Tree>>;

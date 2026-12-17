@@ -39,11 +39,12 @@ import std;
 // completion coherence) lives in the sibling `:validation` partition; the
 // derived pre-order table remains later work; command-specific typed-result
 // derivation lives in the sibling `:result` partition. Storage-capacity integrity
-// (node-count and text overflow) is surfaced
+// (node-count, name and prose overflow) is surfaced
 // here, because the "never silent truncation" invariant is a property of the
-// storage itself rather than of semantic validation: text overflow is reported
-// by @ref etcli::overflowed and total-node overflow is a hard error raised by
-// the authoring helpers with a rule-specific marker.
+// storage itself rather than of semantic validation: name overflow is reported
+// by @ref etcli::name_overflowed, prose overflow by @ref etcli::text_overflowed
+// (@ref etcli::overflowed is their union), and total-node overflow is a hard
+// error raised by the authoring helpers with a rule-specific marker.
 // ---------------------------------------------------------------------------
 
 namespace etcli {

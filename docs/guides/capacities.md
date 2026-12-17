@@ -23,7 +23,7 @@ tree.
 | `max_children_` | 8 | direct subcommands of one command |
 | `max_nodes_` | 32 | commands in the whole tree |
 
-The 32-byte text limit is the one programs meet first: a summary like "Mark
+The 32-byte `max_text_` limit is the one programs meet first: a summary like "Mark
 a task as done (single-arg form)" does not fit.
 
 ## Raising the bounds
@@ -49,16 +49,10 @@ A tree built with a profile is a different type
 Larger bounds make the tree, and so the program's read-only data, larger.
 Every name takes `max_name_` bytes and every summary or description takes
 `max_text_` bytes, whatever the string holds, so raise only the bound that
-overflowed. A profile of short names and long help stays small:
-
-```cpp
-constexpr etcli::capacities help_heavy{.max_name_ = 32, .max_text_ = 288};
-```
-
-With the default counts, `sizeof(etcli::command_tree<caps>)` is
-460,808 bytes with `.max_name_ = 32, .max_text_ = 96` and 931,848 bytes with
-both set to 96. [tests/declaration.t.cpp](../../tests/declaration.t.cpp) asserts
-that the first is smaller.
+overflowed. A profile of short names and long help takes less storage than one
+that raises both: a `command_tree` with `.max_name_ = 32, .max_text_ = 96` is
+smaller than one with both set to 96, and
+[tests/declaration.t.cpp](../../tests/declaration.t.cpp) asserts it.
 
 ### Upgrading from 0.1
 

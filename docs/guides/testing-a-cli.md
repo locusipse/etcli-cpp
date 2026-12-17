@@ -9,7 +9,9 @@ Put `static_assert(etcli::valid(tree));` next to every tree. A duplicate
 name, a misplaced positional, a constraint naming an option that does not
 exist or a string over capacity then stops the build. For a finer check,
 the individual rules are exported too, for example
-`etcli::ordered_positionals(tree)` and `etcli::overflowed(tree)`.
+`etcli::ordered_positionals(tree)` and `etcli::overflowed(tree)`, which has the
+narrower `etcli::name_overflowed(tree)` for a name over `max_name_` and
+`etcli::text_overflowed(tree)` for prose over `max_text_`.
 
 ## Check whole parses at compile time
 
