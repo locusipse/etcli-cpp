@@ -323,9 +323,110 @@ static_assert(etcli::default_capacities.max_options_ == 8);
 // rule-specific markers for both text and count overflow).
 // ---------------------------------------------------------------------------
 
-constexpr etcli::capacities tiny{.max_text_ = 4};
+constexpr etcli::capacities tiny{.max_name_ = 4};
 constexpr auto              overflowing = etcli::cmd<tiny>({.name_ = "toolongname", .summary_ = "x"});
 static_assert(etcli::overflowed(overflowing));
+static_assert(etcli::name_overflowed(overflowing));
+static_assert(!etcli::text_overflowed(overflowing));
+static_assert(!etcli::valid(overflowing));
+
+// Prose has its own bound: a summary over max_text_ overflows, a name of the
+// same length under max_name_ does not.
+constexpr etcli::capacities tiny_text{.max_text_ = 4};
+constexpr auto              overflowing_text = etcli::cmd<tiny_text>({.name_ = "toolongname", .summary_ = "too long a summary"});
+static_assert(etcli::overflowed(overflowing_text));
+static_assert(etcli::text_overflowed(overflowing_text));
+static_assert(!etcli::name_overflowed(overflowing_text));
+static_assert(!etcli::valid(overflowing_text));
+
+// Every name-bearing field is bounded by max_name_ and every prose field by
+// max_text_, so a profile with short names and long help stores the help whole.
+constexpr etcli::capacities short_names{.max_name_ = 16, .max_text_ = 96};
+constexpr auto              short_names_tree = etcli::cmd<short_names>({
+    .name_        = "tool",
+    .summary_     = "A summary much longer than sixteen bytes, which the prose bound stores whole",
+    .description_ = "A description much longer than sixteen bytes, which the prose bound stores whole",
+    .options_     = etcli::options<short_names>(etcli::opt<short_names>(
+        {.long_name_   = "--out",
+         .description_ = "An option description much longer than sixteen bytes, stored whole",
+         .value_       = etcli::value_kind::text,
+         .action_      = etcli::option_action::set,
+         .visibility_  = etcli::visibility::deprecated,
+         .deprecation_ = {.replacement_ = "--target", .message_ = "a deprecation message much longer than sixteen"}})),
+});
+static_assert(etcli::valid(short_names_tree));
+static_assert(short_names_tree.nodes_[0].summary_.view().size() > short_names.max_name_);
+
+// A name just over max_name_ in each name-bearing field is a name overflow.
+constexpr etcli::capacities narrow{.max_name_ = 8, .max_text_ = 96};
+constexpr auto              name_fields_fit = etcli::cmd<narrow>({
+    .name_    = "tool",
+    .aliases_ = etcli::command_aliases<narrow>("cli"),
+    .options_ = etcli::options<narrow>(etcli::opt<narrow>({.long_name_     = "--out",
+                                                           .value_         = etcli::value_kind::text,
+                                                           .action_        = etcli::option_action::set,
+                                                           .default_value_ = "a.out",
+                                                           .environment_   = "TOOL_OUT",
+                                                           .value_name_    = "FILE"})),
+});
+static_assert(etcli::valid(name_fields_fit));
+constexpr auto long_option = etcli::cmd<narrow>({
+    .name_ = "tool",
+    .options_ =
+        etcli::options<narrow>(etcli::opt<narrow>({.long_name_ = "--much-longer-than-eight", .value_ = etcli::value_kind::text})),
+});
+static_assert(etcli::name_overflowed(long_option) && !etcli::valid(long_option));
+constexpr auto long_default = etcli::cmd<narrow>({
+    .name_    = "tool",
+    .options_ = etcli::options<narrow>(etcli::opt<narrow>(
+        {.long_name_ = "--out", .value_ = etcli::value_kind::text, .default_value_ = "a-default-longer-than-eight"})),
+});
+static_assert(etcli::name_overflowed(long_default) && !etcli::valid(long_default));
+constexpr auto long_environment = etcli::cmd<narrow>({
+    .name_    = "tool",
+    .options_ = etcli::options<narrow>(
+        etcli::opt<narrow>({.long_name_ = "--out", .value_ = etcli::value_kind::text, .environment_ = "TOOL_OUT_VARIABLE"})),
+});
+static_assert(etcli::name_overflowed(long_environment) && !etcli::valid(long_environment));
+constexpr auto long_alias =
+    etcli::cmd<narrow>({.name_ = "tool", .aliases_ = etcli::command_aliases<narrow>("an-alias-over-eight")});
+static_assert(etcli::name_overflowed(long_alias) && !etcli::valid(long_alias));
+constexpr auto long_positional = etcli::cmd<narrow>({
+    .name_ = "tool",
+    .positionals_ =
+        etcli::positionals<narrow>(etcli::pos<narrow>({.name_ = "a-positional-over-eight", .value_ = etcli::value_kind::text})),
+});
+static_assert(etcli::name_overflowed(long_positional) && !etcli::valid(long_positional));
+
+// A negation `--no-<name>` counts against max_name_: "--abcde" fits, its
+// generated "--no-abcde" does not.
+constexpr auto negation_fits = etcli::cmd<narrow>({
+    .name_    = "tool",
+    .options_ = etcli::options<narrow>(etcli::opt<narrow>({.long_name_ = "--a",
+                                                           .value_     = etcli::value_kind::boolean,
+                                                           .action_    = etcli::option_action::set_true,
+                                                           .negatable_ = true})),
+});
+static_assert(etcli::valid(negation_fits));
+constexpr auto negation_over = etcli::cmd<narrow>({
+    .name_    = "tool",
+    .options_ = etcli::options<narrow>(etcli::opt<narrow>({.long_name_ = "--abcde",
+                                                           .value_     = etcli::value_kind::boolean,
+                                                           .action_    = etcli::option_action::set_true,
+                                                           .negatable_ = true})),
+});
+static_assert(!etcli::coherent_actions(negation_over));
+static_assert(!etcli::valid(negation_over));
+
+// Short names beside long prose take less storage than one bound for both:
+// the name fields no longer widen to the longest help text.
+constexpr etcli::capacities both_wide{.max_name_ = 96, .max_text_ = 96};
+static_assert(sizeof(etcli::command_tree<short_names>) < sizeof(etcli::command_tree<both_wide>));
+static_assert(sizeof(etcli::command_tree<etcli::capacities{.max_name_ = 32, .max_text_ = 96}>) <
+              sizeof(etcli::command_tree<both_wide>));
+static_assert(sizeof(etcli::option_node<short_names>) < sizeof(etcli::option_node<both_wide>));
+static_assert(sizeof(etcli::command_tree<etcli::capacities{.max_name_ = 16, .max_text_ = 16}>) <
+              sizeof(etcli::command_tree<short_names>));
 
 // ---------------------------------------------------------------------------
 // Semantic validation: every representative tree above satisfies `valid()` and
@@ -409,6 +510,20 @@ TEST_CASE("the advanced tier binds an explicit capacity profile", "[declaration]
 TEST_CASE("over-long declaration text is flagged, not silently truncated", "[declaration][capacity]") {
   STATIC_REQUIRE(etcli::overflowed(overflowing));
   STATIC_REQUIRE_FALSE(etcli::overflowed(tree));
+}
+
+TEST_CASE("names and prose have separate bounds", "[declaration][capacity]") {
+  STATIC_REQUIRE(etcli::default_capacities.max_name_ == 32);
+  STATIC_REQUIRE(etcli::name_overflowed(overflowing));
+  STATIC_REQUIRE_FALSE(etcli::text_overflowed(overflowing));
+  STATIC_REQUIRE(etcli::text_overflowed(overflowing_text));
+  STATIC_REQUIRE_FALSE(etcli::name_overflowed(overflowing_text));
+  STATIC_REQUIRE(etcli::valid(short_names_tree));
+  STATIC_REQUIRE(etcli::name_overflowed(long_default));
+  STATIC_REQUIRE_FALSE(etcli::valid(negation_over));
+  STATIC_REQUIRE(sizeof(etcli::command_tree<short_names>) < sizeof(etcli::command_tree<both_wide>));
+  STATIC_REQUIRE(sizeof(etcli::command_tree<etcli::capacities{.max_name_ = 32, .max_text_ = 96}>) <
+                 sizeof(etcli::command_tree<both_wide>));
 }
 
 TEST_CASE("representative declarations satisfy every validation invariant", "[declaration][validation]") {

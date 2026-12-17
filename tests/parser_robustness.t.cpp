@@ -241,7 +241,7 @@ TEST_CASE("an empty attached option value remains a matched value occurrence", "
 
 TEST_CASE("extremely long runtime tokens are borrowed whole, never truncated", "[parser-robustness][boundary]") {
   // Runtime argv tokens are unbounded borrowed views; only declaration text is
-  // capped at max_text. A token far longer than max_text must parse and borrow
+  // capped (names at max_name_, prose at max_text_). A token far longer than either must parse and borrow
   // without overflowing anything. Built before the guard is armed.
   std::string const huge(8192, 'a');
   char const* const huge_c = huge.c_str();

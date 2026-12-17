@@ -38,7 +38,7 @@ import std;
 // argument (`fixed_string<64>`). The aggregate declaration-tree capacity profile
 // that dimensions option/positional/child arrays is a vocabulary concern (a
 // later milestone task) and deliberately not defined here; it will thread its
-// `max_text` into `fixed_string`.
+// `max_name_` or `max_text_` into `fixed_string`.
 // ---------------------------------------------------------------------------
 
 namespace etcli {

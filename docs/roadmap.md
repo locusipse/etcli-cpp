@@ -32,7 +32,9 @@ help (`<FILE>`), carry a validator that the parse runs on each value, and read a
 command schema and packaging artifacts, as constants or into caller storage, and
 `etcli.run` answers the scripts' `__complete` through providers. Green on debug
 and asan, with lint clean. The `release` preset ran on 2026-12-15 and passed
-444/444 with no warnings. v0.1.0 is the first release.
+444/444 with no warnings. v0.1.0 is the first release. v0.2.0 gives names and
+values their own bound, `max_name_`, apart from the prose bound, `max_text_`,
+so a long help text no longer widens every name in a tree.
 
 Not yet here: reflection itself, and integration into a real consumer
 ([parity.md](parity.md) step 6). Read M2.5 before
@@ -365,8 +367,9 @@ it reproduces `planar task done --help` byte-for-byte from an etcli tree using
 only exported declaration types. Writing it surfaced two integration facts a
 consumer needs on day one:
 
-- planar's real strings exceed the default `max_text_` of 32 (a 60-character
-  summary, a 51-character flag description), so it needs an advanced-tier
+- planar's real prose exceeds the default `max_text_` of 32 (a 60-character
+  summary, a 51-character flag description; names are bounded apart, by
+  `max_name_`), so it needs an advanced-tier
   `capacities` profile. This fails at compile time rather than truncating.
 - etcli refuses a declared `default_value_` on a `set_true`/`set_false`/`count`
   option, because the action already determines the default (a negatable

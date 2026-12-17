@@ -236,8 +236,8 @@ constexpr auto write_man_option(text_sink& sink, option_node<Caps> const& option
   }
   if (option.visibility_ == visibility::deprecated) {
     sink.write('\n');
-    std::array<char, 4 * Caps.max_text_ + 32> note{};
-    text_sink                                 text{std::span<char>{note}};
+    std::array<char, 2 * (Caps.max_name_ + Caps.max_text_) + 32> note{};
+    text_sink                                                    text{std::span<char>{note}};
     write_deprecation_text(text, option.deprecation_);
     write_roff(sink, text.view());
   }
@@ -314,7 +314,7 @@ constexpr auto write_man_page(command_tree<Caps> const& tree, std::size_t comman
   auto const  what = listing{.hidden_ = options.include_hidden_, .deprecated_ = options.include_deprecated_};
   auto const& node = tree.nodes_.at(command);
 
-  std::array<char, Caps.max_nodes_*(Caps.max_text_ + 1)> name_storage{};
+  std::array<char, Caps.max_nodes_*(Caps.max_name_ + 1)> name_storage{};
   text_sink                                              name{std::span<char>{name_storage}};
   write_names(tree, command, name, "-", true);
 
@@ -392,8 +392,8 @@ constexpr auto write_man_page(command_tree<Caps> const& tree, std::size_t comman
         sink.write('\n');
       }
       if (child.visibility_ == visibility::deprecated) {
-        std::array<char, 4 * Caps.max_text_ + 32> note{};
-        text_sink                                 text{std::span<char>{note}};
+        std::array<char, 2 * (Caps.max_name_ + Caps.max_text_) + 32> note{};
+        text_sink                                                    text{std::span<char>{note}};
         write_deprecation_text(text, child.deprecation_);
         write_roff(sink, text.view());
         sink.write('\n');

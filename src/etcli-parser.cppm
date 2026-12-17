@@ -80,11 +80,11 @@ namespace detail {
 
 // The concrete command-node type carried by a declaration tree value threaded as
 // a non-type template parameter. Used to size the canonical path result from the
-// tree's own text capacity without a separate template argument.
+// tree's own name capacity without a separate template argument.
 template <auto Tree>
 using selection_node = typename std::remove_cvref_t<decltype(Tree.nodes_)>::value_type;
 
-// The text capacity of a selection tree's command names.
+// The name capacity of a selection tree's command names.
 template <auto Tree>
 inline constexpr std::size_t selection_capacity = node_name_capacity<selection_node<Tree>>;
 

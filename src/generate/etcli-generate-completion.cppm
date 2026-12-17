@@ -588,7 +588,7 @@ constexpr auto write_fish_script(command_tree<Caps> const& tree, text_sink& sink
              "end\n"
              "\n");
   for_each_listed_command(tree, what, [&](std::size_t command) {
-    std::array<char, Caps.max_nodes_*(Caps.max_text_ + 1)> storage{};
+    std::array<char, Caps.max_nodes_*(Caps.max_name_ + 1)> storage{};
     text_sink                                              label{std::span<char>{storage}};
     write_path_label(tree, command, label);
     auto const path = label.view();
@@ -649,7 +649,7 @@ constexpr auto write_fish_script(command_tree<Caps> const& tree, text_sink& sink
       }
       sink.write('\n');
     });
-    std::array<char, Caps.max_positionals_ * Caps.max_candidates_*(Caps.max_text_ + 1) + 1> values{};
+    std::array<char, Caps.max_positionals_ * Caps.max_candidates_*(Caps.max_name_ + 1) + 1> values{};
     text_sink                                                                               words{std::span<char>{values}};
     write_positional_values(tree.nodes_.at(command), words);
     if (!words.view().empty()) {

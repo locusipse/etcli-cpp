@@ -7,6 +7,42 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+### Added
+
+- `capacities::max_name_` (default 32): a second string bound, for names and
+  values. It bounds a command, option, positional or constraint-group name, an
+  alias, a `value_name_`, an `environment_` variable name, a default value, a
+  completion provider or candidate, a constraint-group member, a deprecation's
+  `replacement_`, and the generated `--no-<name>` of a negatable option.
+  `max_text_` (default 32) now bounds prose only: a command's `summary_` and
+  `description_`, an option's or positional's `description_`, and a
+  deprecation's `message_`. A long help text no longer widens every name in a
+  tree, so a profile of short names and long help takes less read-only data.
+- `etcli::name_overflowed(tree)` and `etcli::text_overflowed(tree)` report which
+  bound a tree exceeded; `etcli::overflowed(tree)` is true for either.
+- The compile-fail fixture `declaration_name_overflow`, with the marker
+  `etcli declaration: name exceeds max_name`. `declaration_text_overflow` keeps
+  `etcli declaration: text exceeds max_text`, now for prose only.
+
+### Changed
+
+- **Compatibility (breaking):** a profile that raised `max_text_` to fit a name,
+  an alias, an environment variable name, a default value or a completion
+  candidate longer than 32 bytes no longer compiles: `valid` rejects the tree
+  until the profile sets `max_name_`. Raise `max_name_` for the names, and lower
+  `max_text_` again if only the help needed it. The defaults are unchanged, so a
+  declaration that fits the default profile still does.
+- **Compatibility:** the diagnostic marker of a negation that does not fit is now
+  `etcli declaration: negation exceeds max_name`; `--no-<name>` is checked
+  against `max_name_`, not `max_text_`.
+- **Compatibility:** the types of the name fields changed with their bound:
+  `text_list` holds names and is bounded by `max_name_`, and
+  `option_long_name`, `positional_name` and the name of `cmd_from` return or
+  store `fixed_string<Caps.max_name_>`. Code that named
+  `fixed_string<Caps.max_text_>` for a name must name `max_name_`.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

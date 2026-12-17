@@ -259,7 +259,7 @@ TEST_CASE("a deprecated option shows its replacement and message in the same for
 }
 
 TEST_CASE("a tree with its own capacity profile writes the deprecation braced", "[lifecycle]") {
-  constexpr etcli::capacities wide{.max_text_ = 48};
+  constexpr etcli::capacities wide{.max_name_ = 48};
   constexpr auto              profiled = etcli::cmd<wide>({
       .name_        = "tool",
       .subcommands_ = etcli::subcommands<wide>(
@@ -274,7 +274,8 @@ TEST_CASE("a tree with its own capacity profile writes the deprecation braced", 
   SUCCEED("compile-time only");
 }
 
-TEST_CASE("deprecation text longer than max_text_ is an overflow, not a truncation", "[lifecycle][validation]") {
+TEST_CASE("a deprecation message over max_text_ and a variable name over max_name_ are overflows, not truncations",
+          "[lifecycle][validation]") {
   constexpr auto too_long = etcli::cmd({
       .name_        = "tool",
       .subcommands_ = etcli::subcommands(
@@ -282,6 +283,8 @@ TEST_CASE("deprecation text longer than max_text_ is an overflow, not a truncati
                       .visibility_  = etcli::visibility::deprecated,
                       .deprecation_ = etcli::deprecation{.message_ = "a message that cannot fit in thirty-two bytes"}})),
   });
+  static_assert(etcli::text_overflowed(too_long));
+  static_assert(!etcli::name_overflowed(too_long));
   static_assert(etcli::overflowed(too_long));
   static_assert(!etcli::valid(too_long));
 
@@ -292,6 +295,8 @@ TEST_CASE("deprecation text longer than max_text_ is an overflow, not a truncati
                                              .action_      = etcli::option_action::set,
                                              .environment_ = "A_VARIABLE_NAME_THAT_CANNOT_FIT_IN_32_BYTES"})),
   });
+  static_assert(etcli::name_overflowed(long_variable));
+  static_assert(!etcli::text_overflowed(long_variable));
   static_assert(etcli::overflowed(long_variable));
   static_assert(!etcli::valid(long_variable));
   SUCCEED("compile-time only");
