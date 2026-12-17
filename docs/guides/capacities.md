@@ -4,11 +4,16 @@ A tree has no heap storage. Every string and list in it has a fixed maximum
 size, set by a `capacities` profile. The default profile is small; a larger
 CLI raises it.
 
+Two bounds cover the strings: `max_name_` for names and values, and
+`max_text_` for prose. A long help text then does not widen every name in the
+tree.
+
 ## The default profile
 
 | Field | Default | Bounds |
 |---|---|---|
-| `max_text_` | 32 | bytes in any name, summary or description, in a deprecation's `replacement_` and `message_`, and in an `environment_` variable name |
+| `max_name_` | 32 | bytes in a name or a value: a command, option, positional or constraint-group name, an alias, a `value_name_`, an `environment_` variable name, a default value, a completion provider or candidate, a constraint-group member, a deprecation's `replacement_`, and the generated `--no-<name>` of a negatable option |
+| `max_text_` | 32 | bytes in prose: a command's `summary_` and `description_`, an option's or positional's `description_`, and a deprecation's `message_` |
 | `max_aliases_` | 4 | aliases on one command or option |
 | `max_candidates_` | 8 | completion candidates or choices on one argument |
 | `max_options_` | 8 | options declared on one command |
@@ -42,21 +47,48 @@ A tree built with a profile is a different type
 (`etcli::command_tree<planar_caps>`) but parses and renders the same way.
 
 Larger bounds make the tree, and so the program's read-only data, larger.
+Every name takes `max_name_` bytes and every summary or description takes
+`max_text_` bytes, whatever the string holds, so raise only the bound that
+overflowed. A profile of short names and long help stays small:
+
+```cpp
+constexpr etcli::capacities help_heavy{.max_name_ = 32, .max_text_ = 288};
+```
+
+With the default counts, `sizeof(etcli::command_tree<caps>)` is
+460,808 bytes with `.max_name_ = 32, .max_text_ = 96` and 931,848 bytes with
+both set to 96. [tests/declaration.t.cpp](../../tests/declaration.t.cpp) asserts
+that the first is smaller.
+
+### Upgrading from 0.1
+
+Before 0.2, `max_text_` bounded every string. A profile that raised it to fit a
+long name or default now fails to compile until it also sets `max_name_`:
+raise `max_name_` for the names, and lower `max_text_` back if only the help
+needed it.
 
 ## Exceeding a bound
 
 Nothing is truncated silently. A string that is too long is stored with an
 overflow mark, and `etcli::valid` rejects the tree, so the usual
-`static_assert(etcli::valid(tree))` stops the build. From
-[tests/compile_fail/declaration_text_overflow.cpp](../../tests/compile_fail/declaration_text_overflow.cpp),
+`static_assert(etcli::valid(tree))` stops the build. `etcli::name_overflowed`
+and `etcli::text_overflowed` say which bound was exceeded, and
+`etcli::overflowed` is true for either. From
+[tests/compile_fail/declaration_name_overflow.cpp](../../tests/compile_fail/declaration_name_overflow.cpp),
 a fixture that must not compile:
 
 ```cpp
-constexpr etcli::capacities tiny{.max_text_ = 4};
+constexpr etcli::capacities tiny{.max_name_ = 4};
 constexpr auto invalid_tree = etcli::cmd<tiny>({.name_ = "toolongname", .summary_ = "x"});
 
-static_assert(!etcli::overflowed(invalid_tree), "etcli declaration: text exceeds max_text");
+static_assert(!etcli::name_overflowed(invalid_tree), "etcli declaration: name exceeds max_name");
 ```
+
+[tests/compile_fail/declaration_text_overflow.cpp](../../tests/compile_fail/declaration_text_overflow.cpp)
+does the same for a summary over `max_text_`
+(`etcli declaration: text exceeds max_text`). A negatable option's generated
+`--no-<name>` counts against `max_name_`, and one that does not fit reports
+`etcli declaration: negation exceeds max_name`.
 
 Too many entries in a list (options, aliases, children) fails at compile
 time in the helper that builds the list, with a message such as
