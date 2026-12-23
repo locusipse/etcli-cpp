@@ -20,7 +20,7 @@ namespace etcli {
 /// the top-level CMakeLists.txt; tests/version.t.cpp asserts the shape, and
 /// the shape assertion is what catches a half-finished bump.
 export [[nodiscard]] consteval auto version() noexcept -> std::string_view {
-  return "0.2.0";
+  return "0.3.0";
 }
 
 } // namespace etcli
