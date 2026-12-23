@@ -178,7 +178,7 @@ TEST_CASE("a default is not an occurrence", "[results][defaults]") {
 }
 
 TEST_CASE("a default satisfies neither a required option nor a constraint group", "[results][defaults]") {
-  constexpr auto required_tree = etcli::cmd({
+  static constexpr auto required_tree = etcli::cmd({
       .name_        = "tool",
       .summary_     = "Required default",
       .options_     = etcli::options(etcli::opt({.long_name_     = "--out",

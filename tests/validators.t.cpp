@@ -158,12 +158,12 @@ static_assert(etcli::valid(counted));
 template <std::size_t Count>
 using tokens_of = std::array<std::string_view, Count>;
 
-template <auto Tree, std::size_t Count>
+template <auto const& Tree, std::size_t Count>
 auto parsed(tokens_of<Count> const& tokens) {
   return etcli::parse<Tree>(etcli::borrowed_arguments::from_arguments(tokens));
 }
 
-template <auto Tree>
+template <auto const& Tree>
 auto diagnostic_of(etcli::parse_error const& error) -> std::string {
   std::array<char, 256> buffer{};
   etcli::text_sink      sink{buffer};
@@ -195,7 +195,7 @@ consteval auto accepted(std::string_view port) -> bool {
 
 // The tree is also usable where it is a template argument: parse<tree> above is
 // one; this is a second, through a helper that names it as `auto`.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto parse_fails(std::string_view token) -> bool {
   tokens_of<1> const tokens{token};
   return etcli::parse<Tree>(etcli::borrowed_arguments::from_arguments(tokens)).failed();

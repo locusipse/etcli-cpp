@@ -87,7 +87,7 @@ namespace detail {
 /// @tparam Tree The declaration tree.
 /// @param word The word.
 /// @return True when a direct child of the root answers to it.
-template <auto Tree>
+template <auto const& Tree>
 constexpr auto root_has_command(std::string_view word) -> bool {
   for (std::size_t index = 1; index < Tree.size(); ++index) {
     auto const& node = Tree.nodes_[index];
@@ -130,7 +130,7 @@ constexpr auto colour_help(run_options const& options) -> bool {
 /// @param arguments The tokens.
 /// @param options The run options.
 /// @return The exit code when a built-in answered, or nothing.
-template <auto Tree>
+template <auto const& Tree>
 constexpr auto answer_builtin(borrowed_arguments const& arguments, run_options const& options) -> std::optional<int> {
   if (arguments.size() != 1) {
     return std::nullopt;
@@ -194,7 +194,7 @@ constexpr auto answer_builtin(borrowed_arguments const& arguments, run_options c
 /// @param arguments The tokens to run, program name excluded.
 /// @param options The writers, and the policy.
 /// @return The exit code the program should use.
-export template <capacities Caps, auto Tree, typename... Entries>
+export template <capacities Caps, auto const& Tree, typename... Entries>
 [[nodiscard]] constexpr auto run(command_tree<Caps> const& tree, handler_table<Tree, Entries...> const& handlers,
                                  borrowed_arguments const& arguments, run_options const& options) -> int {
   static_assert(std::same_as<command_tree<Caps>, std::remove_cvref_t<decltype(Tree)>>,

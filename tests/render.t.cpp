@@ -511,7 +511,7 @@ consteval auto without_escapes(std::string_view page) -> std::array<char, Capaci
 
 // Whether the coloured page, stripped of its escapes, is byte for byte the plain
 // page, for one command of one tree.
-template <auto Tree, std::size_t Command>
+template <auto const& Tree, std::size_t Command>
 consteval auto colour_strips_to_plain() -> bool {
   std::array<char, 4096> plain_buffer{};
   etcli::text_sink       plain{plain_buffer};

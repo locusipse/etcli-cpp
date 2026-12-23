@@ -52,7 +52,7 @@ constexpr std::size_t copy_index = 1;
 // classify the residual token, at the cursor selection leaves, as an unknown
 // command. The tokens used here are genuine command-position misses, the case the
 // orchestrator resolves to unknown_command.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto selection_error(std::span<std::string_view const> tokens) -> etcli::parse_error {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};
@@ -63,7 +63,7 @@ consteval auto selection_error(std::span<std::string_view const> tokens) -> etcl
 // Run option parsing at a command and map the first grammar signal to a canonical
 // parse_error. The occurrence bound is a template parameter so a capacity overflow
 // can be provoked with a small store.
-template <auto Tree, std::size_t Max = etcli::default_max_occurrences>
+template <auto const& Tree, std::size_t Max = etcli::default_max_occurrences>
 consteval auto option_error(std::size_t command_index, std::span<std::string_view const> tokens) -> etcli::parse_error {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};
@@ -73,7 +73,7 @@ consteval auto option_error(std::size_t command_index, std::span<std::string_vie
 
 // Run positional assignment at a command and map the first grammar signal to a
 // canonical parse_error, with a template-parameter occurrence bound.
-template <auto Tree, std::size_t Max = etcli::default_max_positional_occurrences>
+template <auto const& Tree, std::size_t Max = etcli::default_max_positional_occurrences>
 consteval auto positional_error(std::size_t command_index, std::span<std::string_view const> tokens) -> etcli::parse_error {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};

@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as
 
 ## [Unreleased]
 
+### Changed
+
+- **Compatibility (breaking):** every template that takes a declaration tree now
+  takes it by reference (`auto const& Tree`), not by value (`auto Tree`). The
+  tree must be a `constexpr` object with static storage: one at namespace scope
+  still works as it is, one inside a function needs `static constexpr`, and one
+  built in the template argument itself (`parse<etcli::cmd({...})>`) needs a
+  name. A template of your own that forwards a tree should take
+  `auto const& Tree` too, or its own symbol names keep the whole tree.
+
+### Fixed
+
+- Symbol names and debug information no longer spell out the whole declaration
+  tree. They did so once for every function and type that took it, which made
+  the object file of a program with 83 commands 2.3 GB, for about 1 MB of code.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

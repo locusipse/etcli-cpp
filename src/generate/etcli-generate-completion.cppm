@@ -712,7 +712,7 @@ constexpr auto completion_script(command_tree<Caps> const& tree, text_sink& sink
 /// @tparam Options What to list; an object with static storage, such as an
 ///         `inline constexpr completion_options`.
 /// @return The script.
-export template <shell Shell, auto Tree, completion_options const& Options = default_completion_options>
+export template <shell Shell, auto const& Tree, completion_options const& Options = default_completion_options>
 [[nodiscard]] consteval auto completion_script() {
   return detail::make_generated<decltype([](text_sink& sink) { return completion_script<Shell>(Tree, sink, Options); })>();
 }

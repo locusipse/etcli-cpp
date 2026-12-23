@@ -58,7 +58,7 @@ constexpr std::size_t copy_index = 1;
 // Parse a caller-owned token span in constant evaluation through the span entry
 // point. A template Max lets a test provoke option-store overflow with a small
 // bound while keeping the positional store at its default.
-template <auto Tree, std::size_t MaxOptions = etcli::default_max_occurrences>
+template <auto const& Tree, std::size_t MaxOptions = etcli::default_max_occurrences>
 consteval auto run(std::span<std::string_view const> tokens) {
   auto const arguments = etcli::borrowed_arguments::from_arguments(tokens);
   return etcli::parse<Tree, etcli::default_path_depth, MaxOptions>(arguments);

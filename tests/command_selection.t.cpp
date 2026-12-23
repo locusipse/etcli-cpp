@@ -46,7 +46,7 @@ static_assert(tree.nodes_[3].name_.view() == "run" && tree.nodes_[3].parent_ == 
 // Build a cursor over a caller-owned token span and run selection, returning the
 // whole outcome plus the cursor's final index so a single constant-evaluated
 // helper can assert both the selection and the cursor position.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto select(std::span<std::string_view const> tokens) {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};

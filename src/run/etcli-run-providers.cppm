@@ -122,7 +122,7 @@ namespace detail {
 /// @tparam Tree The declaration tree.
 /// @param name The provider name.
 /// @return True when a completion declares it.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto tree_declares_provider(std::string_view name) -> bool {
   for (std::size_t command = 0; command < Tree.size(); ++command) {
     auto const& node = Tree.nodes_[command];
@@ -145,7 +145,7 @@ consteval auto tree_declares_provider(std::string_view name) -> bool {
 /// @brief Whether an entry's name is declared by a completion of the tree.
 /// @tparam Tree The declaration tree.
 /// @tparam Entry A `provider_entry`.
-template <auto Tree, typename Entry>
+template <auto const& Tree, typename Entry>
 inline constexpr bool provider_declared = tree_declares_provider<Tree>(Entry::name());
 
 /// @brief Whether an entry's function fits: it takes the prefix and the candidate writer and returns nothing.
@@ -211,7 +211,7 @@ export template <detail::path_literal Name, typename Function>
 ///
 /// @tparam Tree The declaration tree.
 /// @tparam Entries The `provider_entry` types.
-export template <auto Tree, typename... Entries>
+export template <auto const& Tree, typename... Entries>
 class provider_table {
   static_assert((detail::provider_declared<Tree, Entries> && ...),
                 "etcli providers: the name is declared by no completion of the tree");
@@ -256,7 +256,7 @@ private:
 /// @tparam Entries The entry types, deduced.
 /// @param entries The entries, from `provide`.
 /// @return The checked table, for `complete` and `run_options::providers_`.
-export template <auto Tree, typename... Entries>
+export template <auto const& Tree, typename... Entries>
 [[nodiscard]] constexpr auto providers(Entries... entries) -> provider_table<Tree, Entries...> {
   return provider_table<Tree, Entries...>{std::move(entries)...};
 }

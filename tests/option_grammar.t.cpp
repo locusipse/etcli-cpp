@@ -53,7 +53,7 @@ static_assert(etcli::valid(tree));
 // Run option parsing over a caller-owned token span in constant evaluation,
 // returning the parse plus the cursor's final position so a single helper can
 // assert both the occurrences and where the cursor was left.
-template <auto Tree, std::size_t Max = etcli::default_max_occurrences>
+template <auto const& Tree, std::size_t Max = etcli::default_max_occurrences>
 consteval auto run(std::span<std::string_view const> tokens) {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};

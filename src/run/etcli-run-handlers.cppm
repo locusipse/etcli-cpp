@@ -71,7 +71,7 @@ struct path_literal {
 
 /// @brief The parse state a default `parse<Tree>` returns.
 /// @tparam Tree The declaration tree.
-template <auto Tree>
+template <auto const& Tree>
 using default_state = decltype(parse<Tree>(std::declval<borrowed_arguments const&>()));
 
 /// @brief The command a path names, or `npos`.
@@ -79,7 +79,7 @@ using default_state = decltype(parse<Tree>(std::declval<borrowed_arguments const
 /// @param path The canonical command path without the root, words separated by
 ///        one space; empty for the root.
 /// @return The command's pre-order index.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto command_for_path(std::string_view path) -> std::size_t {
   std::size_t current = 0;
   if (path.empty()) {
@@ -115,7 +115,7 @@ consteval auto command_for_path(std::string_view path) -> std::size_t {
 /// @brief How many commands lie on the path from the root to a command.
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command's index.
-template <auto Tree, std::size_t Command>
+template <auto const& Tree, std::size_t Command>
 consteval auto chain_length() -> std::size_t {
   std::size_t length = 0;
   for (auto current = Command; current != npos; current = Tree.nodes_[current].parent_) {
@@ -127,7 +127,7 @@ consteval auto chain_length() -> std::size_t {
 /// @brief The commands from the root to a command, root first.
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command's index.
-template <auto Tree, std::size_t Command>
+template <auto const& Tree, std::size_t Command>
 inline constexpr auto chain_of = [] {
   std::array<std::size_t, chain_length<Tree, Command>()> chain{};
   auto                                                   slot = chain.size();
@@ -141,7 +141,7 @@ inline constexpr auto chain_of = [] {
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command whose chain is searched.
 /// @tparam Member The command looked for.
-template <auto Tree, std::size_t Command, std::size_t Member>
+template <auto const& Tree, std::size_t Command, std::size_t Member>
 consteval auto chain_position() -> std::size_t {
   for (std::size_t index = 0; index < chain_of<Tree, Command>.size(); ++index) {
     if (chain_of<Tree, Command>[index] == Member) {
@@ -155,7 +155,7 @@ consteval auto chain_position() -> std::size_t {
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command whose chain is described.
 /// @tparam Positions The positions on the chain.
-template <auto Tree, std::size_t Command, std::size_t... Positions>
+template <auto const& Tree, std::size_t Command, std::size_t... Positions>
 consteval auto chain_types(std::index_sequence<Positions...>)
     -> std::pair<std::tuple<command_result<Tree, chain_of<Tree, Command>[Positions]>...>,
                  std::tuple<result_storage<Tree, chain_of<Tree, Command>[Positions]>...>>;
@@ -163,14 +163,14 @@ consteval auto chain_types(std::index_sequence<Positions...>)
 /// @brief The results of a command and of every ancestor, root first.
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command.
-template <auto Tree, std::size_t Command>
+template <auto const& Tree, std::size_t Command>
 using chain_results =
     typename decltype(chain_types<Tree, Command>(std::make_index_sequence<chain_length<Tree, Command>()>{}))::first_type;
 
 /// @brief The storage behind the repeated fields of those results.
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command.
-template <auto Tree, std::size_t Command>
+template <auto const& Tree, std::size_t Command>
 using chain_storage =
     typename decltype(chain_types<Tree, Command>(std::make_index_sequence<chain_length<Tree, Command>()>{}))::second_type;
 
@@ -186,7 +186,7 @@ using chain_storage =
 ///
 /// @tparam Tree The declaration tree.
 /// @tparam Command The pre-order index of the command the handler serves.
-export template <auto Tree, std::size_t Command>
+export template <auto const& Tree, std::size_t Command>
 class invocation {
 public:
   /// @brief The parse state type of `Tree`.
@@ -234,7 +234,7 @@ namespace detail {
 /// copied or moved.
 /// @tparam Tree The declaration tree.
 /// @tparam Command The command being invoked.
-template <auto Tree, std::size_t Command>
+template <auto const& Tree, std::size_t Command>
 class frame {
 public:
   /// @brief An empty frame.
@@ -314,13 +314,13 @@ namespace detail {
 /// @brief The command an entry's path names, or `npos`.
 /// @tparam Tree The declaration tree.
 /// @tparam Entry A `handler_entry`.
-template <auto Tree, typename Entry>
+template <auto const& Tree, typename Entry>
 inline constexpr std::size_t entry_command = command_for_path<Tree>(Entry::path());
 
 /// @brief Whether an entry's handler fits its command.
 /// @tparam Tree The declaration tree.
 /// @tparam Entry A `handler_entry`.
-template <auto Tree, typename Entry>
+template <auto const& Tree, typename Entry>
 consteval auto entry_fits() -> bool {
   constexpr auto command = entry_command<Tree, Entry>;
   if constexpr (command == npos) {
@@ -339,7 +339,7 @@ consteval auto entry_fits() -> bool {
 /// @brief Whether no two entries name the same command.
 /// @tparam Tree The declaration tree.
 /// @tparam Entries The entries.
-template <auto Tree, typename... Entries>
+template <auto const& Tree, typename... Entries>
 consteval auto distinct_commands() -> bool {
   constexpr std::array<std::size_t, sizeof...(Entries)> commands{entry_command<Tree, Entries>...};
   for (std::size_t first = 0; first < commands.size(); ++first) {
@@ -363,7 +363,7 @@ consteval auto distinct_commands() -> bool {
 ///
 /// @tparam Tree The declaration tree.
 /// @tparam Entries The `handler_entry` types.
-export template <auto Tree, typename... Entries>
+export template <auto const& Tree, typename... Entries>
 class handler_table {
   static_assert(((detail::entry_command<Tree, Entries> != npos) && ...), "etcli handlers: the path names no command of the tree");
   static_assert(detail::distinct_commands<Tree, Entries...>(), "etcli handlers: a command is named by two entries");
@@ -394,7 +394,7 @@ private:
 /// @tparam Entries The entry types, deduced.
 /// @param entries The entries, from `on`.
 /// @return The checked table, for `dispatch` and `run`.
-export template <auto Tree, typename... Entries>
+export template <auto const& Tree, typename... Entries>
 [[nodiscard]] constexpr auto handlers(Entries... entries) -> handler_table<Tree, Entries...> {
   return handler_table<Tree, Entries...>{std::move(entries)...};
 }

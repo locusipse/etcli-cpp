@@ -4,6 +4,12 @@ A program's arguments are one value: a `command_tree`. You build it with
 `etcli::cmd`, either at namespace scope as `constexpr` or inside a
 `consteval` function. Nothing about it is decided at run time.
 
+`etcli::parse<tree>` and the other templates take the tree by reference, so it
+must be a named constant with static storage: `constexpr` at namespace scope, or
+`static constexpr` inside a function. A template of your own that takes a tree
+should declare it `auto const& Tree`. With `auto Tree` the whole tree, help text
+included, becomes part of the symbol name of everything that uses it.
+
 ## A tree with subcommands
 
 From [examples/files.cpp](../../examples/files.cpp), shortened to the

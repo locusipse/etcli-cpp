@@ -101,7 +101,7 @@ struct path_literal {
 /// @param path The canonical command path without the root, words separated by
 ///        one space; empty for the root.
 /// @return The command's pre-order index.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto command_for_path(std::string_view path) -> std::size_t {
   std::size_t current = 0;
   if (path.empty()) {

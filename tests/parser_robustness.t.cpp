@@ -89,7 +89,7 @@ constexpr auto representative_tree = etcli::cmd({
 // whole bounded state before disarming so the caller's assertions never allocate
 // while the guard is live. Returns by value; the returned aggregate is a
 // fixed-capacity value with borrowed views, so the copy allocates nothing either.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] auto guarded_parse(etcli::borrowed_arguments const& arguments) {
   allocation_forbidden = true;
   etcli::argument_cursor cursor{arguments};
@@ -101,7 +101,7 @@ template <auto Tree>
 // As guarded_parse, but with explicit, deliberately small occurrence stores so a
 // modest token count exercises the `capacity_exceeded` path without a huge argv.
 // MaxDepth is a fixed 8, comfortably above the representative tree's depth of 2.
-template <auto Tree, std::size_t MaxOptions, std::size_t MaxPositionals>
+template <auto const& Tree, std::size_t MaxOptions, std::size_t MaxPositionals>
 [[nodiscard]] auto guarded_parse_bounded(etcli::borrowed_arguments const& arguments) {
   allocation_forbidden = true;
   etcli::argument_cursor cursor{arguments};
