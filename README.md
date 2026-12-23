@@ -5,9 +5,11 @@ and parsing arguments against it.
 
 ## Status
 
-Status (2026-12-17): v0.1.0 was the first release; v0.2.0 bounds names (`max_name_`)
+Status (2026-12-23): v0.1.0 was the first release; v0.2.0 bounds names (`max_name_`)
 apart from prose (`max_text_`) in a capacity profile
-([docs/guides/capacities.md](docs/guides/capacities.md)). No consumer uses etcli-cpp yet.
+([docs/guides/capacities.md](docs/guides/capacities.md)); v0.3.0 takes a tree by
+reference, so symbol names no longer spell it out
+([docs/guides/commands-and-trees.md](docs/guides/commands-and-trees.md)). No consumer uses etcli-cpp yet.
 Command trees (written or derived), compile-time validation, argv parsing,
 conversions, actions, and help and diagnostic rendering work, with a
 compile-fail lane and a libFuzzer lane. Defaults are applied, positionals are

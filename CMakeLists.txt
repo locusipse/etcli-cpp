@@ -36,7 +36,7 @@ endif()
 # Project
 # ------------------------------------------------------------------------------
 project(etcli
-  VERSION 0.2.0
+  VERSION 0.3.0
   DESCRIPTION "C++26 modules-only, allocation-free CLI and argument-parsing library"
   LANGUAGES CXX)
 
