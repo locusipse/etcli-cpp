@@ -116,18 +116,18 @@ namespace detail {
 // non-type template parameter, mirroring the `:parser` derivation so the compose
 // sizes its selection path from the tree's own name capacity without a separate
 // template argument.
-template <auto Tree>
+template <auto const& Tree>
 using state_node = typename std::remove_cvref_t<decltype(Tree.nodes_)>::value_type;
 
 // The name capacity of a tree's command names, used as the selection path segment
 // capacity of the composed @ref parse_state.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t state_capacity = node_name_capacity<state_node<Tree>>;
 
 // Whether the command at @p command_index declares at least one direct
 // subcommand. A plain residual word at a command that has children but no
 // positional to absorb it is an unrecognized subcommand rather than a positional.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto command_has_children(std::size_t command_index) -> bool {
   for (std::size_t index = 0; index < Tree.size(); ++index) {
     if (Tree.nodes_[index].parent_ == command_index) {
@@ -139,7 +139,7 @@ template <auto Tree>
 
 // The number of positionals the command at @p command_index declares locally, or
 // zero for an out-of-range index. Positionals are never inherited.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto command_positional_count(std::size_t command_index) -> std::size_t {
   if (command_index >= Tree.size()) {
     return 0;
@@ -174,7 +174,7 @@ template <typename Occurrences>
 //
 // Ancestors are walked leaf-first so the nearest declaration is reported first,
 // matching how help lists them.
-template <auto Tree, typename Occurrences>
+template <auto const& Tree, typename Occurrences>
 [[nodiscard]] constexpr auto first_missing_required_option(std::size_t command_index, Occurrences const& occurrences)
     -> parse_error {
   for (std::size_t current = command_index; current != npos; current = Tree.nodes_[current].parent_) {
@@ -203,7 +203,7 @@ template <auto Tree, typename Occurrences>
 // every member resolves there, so a member that does not resolve here cannot
 // happen for a valid tree; it is treated as absent rather than asserted, because
 // this function is on the argv path and must stay total.
-template <auto Tree, typename Occurrences>
+template <auto const& Tree, typename Occurrences>
 [[nodiscard]] constexpr auto constraint_satisfied(std::size_t command_index, std::size_t group_index,
                                                   Occurrences const& occurrences) -> bool {
   auto const& command = Tree.nodes_[command_index];
@@ -233,7 +233,7 @@ template <auto Tree, typename Occurrences>
 // The first violated constraint group along the selected command's ancestry, or
 // no failure. Ancestry for the same reason required options use it: a group
 // declared on an ancestor governs options that are recognized here.
-template <auto Tree, typename Occurrences>
+template <auto const& Tree, typename Occurrences>
 [[nodiscard]] constexpr auto first_violated_constraint(std::size_t command_index, Occurrences const& occurrences) -> parse_error {
   for (std::size_t current = command_index; current != npos; current = Tree.nodes_[current].parent_) {
     auto const& command = Tree.nodes_[current];
@@ -548,7 +548,7 @@ struct parse_state {
  * @param cursor The token cursor; consumed by the parse.
  * @return The composed bounded parse state. Performs no dynamic allocation.
  */
-export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<Tree>,
+export template <auto const& Tree, std::size_t MaxDepth = detail::selection_path_depth<Tree>,
                  std::size_t MaxOptionOccurrences     = default_max_occurrences,
                  std::size_t MaxPositionalOccurrences = default_max_positional_occurrences>
 [[nodiscard]] constexpr auto parse(argument_cursor& cursor)
@@ -655,7 +655,7 @@ export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<
  *        lifetime.
  * @return The composed bounded parse state. Performs no dynamic allocation.
  */
-export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<Tree>,
+export template <auto const& Tree, std::size_t MaxDepth = detail::selection_path_depth<Tree>,
                  std::size_t MaxOptionOccurrences     = default_max_occurrences,
                  std::size_t MaxPositionalOccurrences = default_max_positional_occurrences>
 [[nodiscard]] constexpr auto parse(borrowed_arguments const& arguments)

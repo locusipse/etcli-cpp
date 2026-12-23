@@ -355,13 +355,13 @@ namespace detail {
 /// @brief The command an entry's path names, or `npos`.
 /// @tparam Tree The declaration tree.
 /// @tparam Entry A `document_entry`.
-template <auto Tree, typename Entry>
+template <auto const& Tree, typename Entry>
 inline constexpr std::size_t document_command = command_for_path<Tree>(Entry::path());
 
 /// @brief Whether no two entries name the same command.
 /// @tparam Tree The declaration tree.
 /// @tparam Entries The entries.
-template <auto Tree, typename... Entries>
+template <auto const& Tree, typename... Entries>
 consteval auto distinct_documents() -> bool {
   constexpr std::array<std::size_t, sizeof...(Entries)> commands{document_command<Tree, Entries>...};
   for (std::size_t first = 0; first < commands.size(); ++first) {
@@ -388,7 +388,7 @@ consteval auto distinct_documents() -> bool {
 /// @tparam Entries The entry types, deduced.
 /// @param entries The entries, from `document`.
 /// @return The table, for the man pages and the schema.
-export template <auto Tree, doc_capacities Docs = default_doc_capacities, typename... Entries>
+export template <auto const& Tree, doc_capacities Docs = default_doc_capacities, typename... Entries>
 [[nodiscard]] consteval auto docs(Entries... entries) -> doc_table<Docs, sizeof...(Entries)> {
   static_assert(((detail::document_command<Tree, Entries> != npos) && ...), "etcli docs: the path names no command of the tree");
   static_assert(detail::distinct_documents<Tree, Entries...>(), "etcli docs: a command is named by two entries");

@@ -13,8 +13,8 @@ import std;
 // ---------------------------------------------------------------------------
 // Command-specific typed result derivation
 //
-// The hybrid declaration fixes this surface: the canonical structural tree is threaded as an
-// `auto` NTTP and each command yields a tuple containing its local options
+// The hybrid declaration fixes this surface: the canonical structural tree is threaded by
+// reference (`auto const&`) and each command yields a tuple containing its local options
 // followed by its local positionals. This partition derives that storage type
 // and the caller storage the repeated fields live in; `:actions` populates it
 // (`result_from`). The existing parse_state remains the matched-
@@ -76,13 +76,13 @@ constexpr auto convert_value(std::string_view input, completion<Caps> const& met
   }
 }
 
-template <auto Tree, std::size_t Command, std::size_t Index,
+template <auto const& Tree, std::size_t Command, std::size_t Index,
           bool Valid = (Command < Tree.size()) && (Index < Tree.nodes_[Command].option_count_)>
 struct option_result_derivation {
   static_assert(Valid, "etcli typed result: option index out of range");
 };
 
-template <auto Tree, std::size_t Command, std::size_t Index>
+template <auto const& Tree, std::size_t Command, std::size_t Index>
 struct option_result_derivation<Tree, Command, Index, true> {
   using value                    = typename decltype(result_scalar_type<Tree.nodes_[Command].options_[Index].value_>())::type;
   static constexpr auto action   = effective_action(Tree.nodes_[Command].options_[Index]);
@@ -91,30 +91,30 @@ struct option_result_derivation<Tree, Command, Index, true> {
   using type = std::conditional_t<repeated, std::span<value>, std::conditional_t<counted, std::uint64_t, value>>;
 };
 
-template <auto Tree, std::size_t Command, std::size_t Index,
+template <auto const& Tree, std::size_t Command, std::size_t Index,
           bool Valid = (Command < Tree.size()) && (Index < Tree.nodes_[Command].positional_count_)>
 struct positional_result_derivation {
   static_assert(Valid, "etcli typed result: positional index out of range");
 };
 
-template <auto Tree, std::size_t Command, std::size_t Index>
+template <auto const& Tree, std::size_t Command, std::size_t Index>
 struct positional_result_derivation<Tree, Command, Index, true> {
   using value                    = typename decltype(result_scalar_type<Tree.nodes_[Command].positionals_[Index].value_>())::type;
   static constexpr bool repeated = Tree.nodes_[Command].positionals_[Index].maximum_count_ > 1;
   using type                     = std::conditional_t<repeated, std::span<value>, value>;
 };
 
-template <auto Tree, std::size_t Command, std::size_t... Options, std::size_t... Positionals>
+template <auto const& Tree, std::size_t Command, std::size_t... Options, std::size_t... Positionals>
 consteval auto command_result_type(std::index_sequence<Options...>, std::index_sequence<Positionals...>)
     -> std::tuple<typename option_result_derivation<Tree, Command, Options>::type...,
                   typename positional_result_derivation<Tree, Command, Positionals>::type...>;
 
-template <auto Tree, std::size_t Command, bool Valid = (Command < Tree.size())>
+template <auto const& Tree, std::size_t Command, bool Valid = (Command < Tree.size())>
 struct command_result_derivation {
   static_assert(Valid, "etcli typed result: command index out of range");
 };
 
-template <auto Tree, std::size_t Command>
+template <auto const& Tree, std::size_t Command>
 struct command_result_derivation<Tree, Command, true> {
   using type = decltype(command_result_type<Tree, Command>(std::make_index_sequence<Tree.nodes_[Command].option_count_>{},
                                                            std::make_index_sequence<Tree.nodes_[Command].positional_count_>{}));
@@ -143,11 +143,11 @@ using value_result_type = typename decltype(detail::result_scalar_type<Kind>()):
  * `option_action_state`; for a `count` option it is `bool`, and the count
  * itself is the `std::uint64_t` of `option_result_type`.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command declaring the option.
  * @tparam Index Zero-based local option index.
  */
-export template <auto Tree, std::size_t Command, std::size_t Index>
+export template <auto const& Tree, std::size_t Command, std::size_t Index>
 using option_value_type = typename detail::option_result_derivation<Tree, Command, Index>::value;
 
 /**
@@ -155,11 +155,11 @@ using option_value_type = typename detail::option_result_derivation<Tree, Comman
  *
  * The element type of a variadic positional's storage.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command declaring the positional.
  * @tparam Index Zero-based local positional index.
  */
-export template <auto Tree, std::size_t Command, std::size_t Index>
+export template <auto const& Tree, std::size_t Command, std::size_t Index>
 using positional_value_type = typename detail::positional_result_derivation<Tree, Command, Index>::value;
 
 /**
@@ -169,11 +169,11 @@ using positional_value_type = typename detail::positional_result_derivation<Tree
  * is a `std::span` of that scalar over caller storage and a `count` option's
  * field is a `std::uint64_t`.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command declaring the option.
  * @tparam Index Zero-based local option index.
  */
-export template <auto Tree, std::size_t Command, std::size_t Index>
+export template <auto const& Tree, std::size_t Command, std::size_t Index>
 using option_result_type = typename detail::option_result_derivation<Tree, Command, Index>::type;
 
 /**
@@ -182,11 +182,11 @@ using option_result_type = typename detail::option_result_derivation<Tree, Comma
  * The scalar of the positional's value kind, or a `std::span` of it over caller
  * storage when the positional is variadic (`maximum_count_` above one).
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command declaring the positional.
  * @tparam Index Zero-based local positional index.
  */
-export template <auto Tree, std::size_t Command, std::size_t Index>
+export template <auto const& Tree, std::size_t Command, std::size_t Index>
 using positional_result_type = typename detail::positional_result_derivation<Tree, Command, Index>::type;
 
 /**
@@ -203,10 +203,10 @@ using positional_result_type = typename detail::positional_result_derivation<Tre
  *
  * This type is independent of callable dispatch.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command whose result is derived.
  */
-export template <auto Tree, std::size_t Command>
+export template <auto const& Tree, std::size_t Command>
 using command_result = typename detail::command_result_derivation<Tree, Command>::type;
 
 /**
@@ -219,7 +219,7 @@ export inline constexpr std::size_t default_result_append_capacity = 32;
 
 namespace detail {
 
-template <auto Tree, std::size_t Command, std::size_t AppendCapacity, std::size_t... Options, std::size_t... Positionals>
+template <auto const& Tree, std::size_t Command, std::size_t AppendCapacity, std::size_t... Options, std::size_t... Positionals>
 consteval auto result_storage_types(std::index_sequence<Options...>, std::index_sequence<Positionals...>)
     -> std::pair<std::tuple<std::array<typename option_result_derivation<Tree, Command, Options>::value,
                                        option_result_derivation<Tree, Command, Options>::repeated ? AppendCapacity : 0>...>,
@@ -228,7 +228,7 @@ consteval auto result_storage_types(std::index_sequence<Options...>, std::index_
                                            ? Tree.nodes_[Command].positionals_[Positionals].maximum_count_
                                            : 0>...>>;
 
-template <auto Tree, std::size_t Command, std::size_t AppendCapacity>
+template <auto const& Tree, std::size_t Command, std::size_t AppendCapacity>
 using result_storage_pair = decltype(result_storage_types<Tree, Command, AppendCapacity>(
     std::make_index_sequence<Tree.nodes_[Command].option_count_>{},
     std::make_index_sequence<Tree.nodes_[Command].positional_count_>{}));
@@ -247,11 +247,11 @@ using result_storage_pair = decltype(result_storage_types<Tree, Command, AppendC
  * never truncation. The spans in the result borrow this object: it must outlive
  * the result.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command whose result the storage backs.
  * @tparam AppendCapacity Values each `append` option can hold.
  */
-export template <auto Tree, std::size_t Command, std::size_t AppendCapacity = default_result_append_capacity>
+export template <auto const& Tree, std::size_t Command, std::size_t AppendCapacity = default_result_append_capacity>
 struct result_storage {
   /** @brief One array per option, in declaration order. */
   typename detail::result_storage_pair<Tree, Command, AppendCapacity>::first_type options_{};

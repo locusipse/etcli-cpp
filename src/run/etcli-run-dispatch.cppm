@@ -73,7 +73,7 @@ namespace detail {
 ///
 /// A coloured page is never shorter than the plain one, so this sizes both.
 /// @tparam Tree The declaration tree.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t help_capacity = [] {
   std::size_t largest = 0;
   for (std::size_t command = 0; command < Tree.size(); ++command) {
@@ -189,7 +189,7 @@ struct session {
 /// @tparam Tree The declaration tree.
 /// @param io Where to write.
 /// @param command The command whose help to write.
-template <auto Tree>
+template <auto const& Tree>
 constexpr auto write_help(session const& io, std::size_t command) -> void {
   std::array<char, help_capacity<Tree>> page{};
   text_sink                             sink{page};
@@ -204,7 +204,7 @@ constexpr auto write_help(session const& io, std::size_t command) -> void {
 /// @tparam Tree The declaration tree.
 /// @param io Where to write.
 /// @param error The parse error.
-template <auto Tree>
+template <auto const& Tree>
 constexpr auto write_parse_error(session const& io, parse_error const& error) -> void {
   line_sink sink{*io.err_, *io.failed_};
   render_parse_error(Tree, error, sink);
@@ -221,7 +221,7 @@ constexpr auto write_parse_error(session const& io, parse_error const& error) ->
 /// @tparam Tree The declaration tree.
 /// @param io Where to write.
 /// @param error The action failure.
-template <auto Tree>
+template <auto const& Tree>
 constexpr auto write_action_error(session const& io, option_action_error const& error) -> void {
   line_sink sink{*io.err_, *io.failed_};
   sink.write("error: ");
@@ -287,7 +287,7 @@ constexpr auto write_warning(session const& io, std::string_view name, std::stri
 /// @tparam Tree The declaration tree.
 /// @param io Where to write.
 /// @param state The parse.
-template <auto Tree>
+template <auto const& Tree>
 constexpr auto write_deprecations(session const& io, default_state<Tree> const& state) -> void {
   auto warned = false;
   if (auto const& selected = Tree.nodes_[state.command_index()]; selected.visibility_ == visibility::deprecated) {
@@ -324,7 +324,7 @@ constexpr auto write_deprecations(session const& io, default_state<Tree> const& 
 /// @param io Where to write.
 /// @param result Receives what happened.
 /// @return True when the entry's command matched, so no other entry is tried.
-template <auto Tree, typename Entry>
+template <auto const& Tree, typename Entry>
 constexpr auto call_entry(Entry const& entry, default_state<Tree> const& state, session const& io, dispatch_result& result)
     -> bool {
   constexpr auto command = entry_command<Tree, Entry>;
@@ -352,7 +352,7 @@ constexpr auto call_entry(Entry const& entry, default_state<Tree> const& state, 
 /// @param arguments The tokens, program name excluded.
 /// @param io Where to write, and what to add.
 /// @return What happened.
-template <auto Tree, typename... Entries>
+template <auto const& Tree, typename... Entries>
 constexpr auto process(handler_table<Tree, Entries...> const& table, borrowed_arguments const& arguments, session const& io)
     -> dispatch_result {
   auto const state = parse<Tree>(arguments);
@@ -408,7 +408,7 @@ constexpr auto process(handler_table<Tree, Entries...> const& table, borrowed_ar
 /// @param arguments The tokens to parse, program name excluded.
 /// @param out Where help and the error line go.
 /// @return What happened.
-export template <capacities Caps, auto Tree, typename... Entries>
+export template <capacities Caps, auto const& Tree, typename... Entries>
 [[nodiscard]] constexpr auto dispatch(command_tree<Caps> const& tree, handler_table<Tree, Entries...> const& handlers,
                                       borrowed_arguments const& arguments, writer const& out) -> dispatch_result {
   static_assert(std::same_as<command_tree<Caps>, std::remove_cvref_t<decltype(Tree)>>,

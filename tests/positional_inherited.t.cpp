@@ -55,7 +55,7 @@ constexpr std::size_t copy_index = 1;
 
 // Run positional assignment over a caller-owned token span in constant
 // evaluation, returning the parse and the cursor's remaining count.
-template <auto Tree, std::size_t Max = etcli::default_max_positional_occurrences>
+template <auto const& Tree, std::size_t Max = etcli::default_max_positional_occurrences>
 consteval auto run_positionals(std::size_t command_index, std::span<std::string_view const> tokens) {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};
@@ -68,7 +68,7 @@ consteval auto run_positionals(std::size_t command_index, std::span<std::string_
 }
 
 // Run option parsing at a nested command to observe inherited-option matching.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto run_options(std::size_t command_index, std::span<std::string_view const> tokens) {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};

@@ -700,7 +700,7 @@ constexpr auto man_pages(command_tree<Caps> const& tree, doc_table<Docs, Count> 
 /// @tparam Docs The documentation table; default `etcli::no_docs`.
 /// @tparam Options How to draw the page.
 /// @return The page.
-export template <auto Tree, detail::path_literal Path, auto const& Docs = no_docs,
+export template <auto const& Tree, detail::path_literal Path, auto const& Docs = no_docs,
                  man_options const& Options = default_man_options>
 [[nodiscard]] consteval auto man_page() {
   constexpr auto command = detail::command_for_path<Tree>(Path.view());
@@ -713,7 +713,7 @@ export template <auto Tree, detail::path_literal Path, auto const& Docs = no_doc
 /// @tparam Tree The declaration tree.
 /// @tparam Path The command's canonical path without the root.
 /// @return The name, such as `tool-remote-add`.
-export template <auto Tree, detail::path_literal Path>
+export template <auto const& Tree, detail::path_literal Path>
 [[nodiscard]] consteval auto man_page_name() {
   constexpr auto command = detail::command_for_path<Tree>(Path.view());
   static_assert(command != npos, "etcli generate: the path names no command of the tree");

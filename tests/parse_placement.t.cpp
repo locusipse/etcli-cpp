@@ -85,7 +85,7 @@ constexpr std::size_t out_opt   = 1;
 
 // Parse a token list (no program name) and hand the state to a predicate, all at
 // compile time.
-template <auto Tree = tree, std::size_t N, typename Check>
+template <auto const& Tree = tree, std::size_t N, typename Check>
 consteval auto parsed(std::string_view const (&tokens)[N], Check check) -> bool {
   auto const state = etcli::parse<Tree>(etcli::borrowed_arguments::from_arguments(std::span<std::string_view const>{tokens}));
   return check(state);
@@ -96,7 +96,7 @@ auto run(std::array<std::string_view, N> const& tokens) {
   return etcli::parse<tree>(etcli::borrowed_arguments::from_arguments(std::span<std::string_view const>{tokens}));
 }
 
-template <auto Tree = tree>
+template <auto const& Tree = tree>
 consteval auto page(std::size_t command, std::string_view expected) -> bool {
   std::array<char, 1024> buffer{};
   etcli::text_sink       sink{buffer};
@@ -104,7 +104,7 @@ consteval auto page(std::size_t command, std::string_view expected) -> bool {
   return sink.view() == expected;
 }
 
-template <auto Tree = tree>
+template <auto const& Tree = tree>
 consteval auto usage(std::size_t command, std::string_view expected) -> bool {
   std::array<char, 256> buffer{};
   etcli::text_sink      sink{buffer};
@@ -112,7 +112,7 @@ consteval auto usage(std::size_t command, std::string_view expected) -> bool {
   return sink.view() == expected;
 }
 
-template <auto Tree = tree, typename State>
+template <auto const& Tree = tree, typename State>
 constexpr auto error_line(State const& state) -> std::array<char, 160> {
   std::array<char, 160> buffer{};
   etcli::text_sink      sink{buffer};
@@ -120,7 +120,7 @@ constexpr auto error_line(State const& state) -> std::array<char, 160> {
   return buffer;
 }
 
-template <auto Tree = tree, typename State>
+template <auto const& Tree = tree, typename State>
 constexpr auto error_text(State const& state, std::array<char, 160>& storage) -> std::string_view {
   storage = error_line<Tree>(state);
   return std::string_view{storage.data()};
@@ -397,9 +397,9 @@ TEST_CASE("a generated negation is accepted only where the option is negatable",
     return !state.failed() && state.option_present(root, no_plain) && !state.option_present(root, plain_opt);
   }));
   // A negatable option does reserve it.
-  constexpr auto clash = etcli::cmd({.name_    = "tool",
-                                     .options_ = etcli::options(etcli::opt({.long_name_ = "--color", .negatable_ = true}),
-                                                                etcli::opt({.long_name_ = "--no-color"}))});
+  static constexpr auto clash = etcli::cmd({.name_    = "tool",
+                                            .options_ = etcli::options(etcli::opt({.long_name_ = "--color", .negatable_ = true}),
+                                                                       etcli::opt({.long_name_ = "--no-color"}))});
   static_assert(!etcli::distinct_generated_names(clash));
   SUCCEED("compile-time only");
 }
@@ -443,10 +443,11 @@ TEST_CASE("the help tokens end the parse with a help outcome", "[placement][help
 }
 
 TEST_CASE("the help names are reserved", "[placement][help][validation]") {
-  constexpr auto long_name = etcli::cmd({.name_ = "tool", .options_ = etcli::options(etcli::opt({.long_name_ = "--help"}))});
-  constexpr auto short_name =
+  static constexpr auto long_name =
+      etcli::cmd({.name_ = "tool", .options_ = etcli::options(etcli::opt({.long_name_ = "--help"}))});
+  static constexpr auto short_name =
       etcli::cmd({.name_ = "tool", .options_ = etcli::options(etcli::opt({.long_name_ = "--halt", .short_name_ = 'h'}))});
-  constexpr auto alias = etcli::cmd(
+  static constexpr auto alias = etcli::cmd(
       {.name_    = "tool",
        .options_ = etcli::options(etcli::opt({.long_name_ = "--usage", .aliases_ = etcli::option_aliases("--help")}))});
   static_assert(!etcli::unreserved_names(long_name) && !etcli::valid(long_name));
@@ -546,10 +547,10 @@ TEST_CASE("a subcommand with only inherited options has [OPTIONS] in its usage l
   static_assert(usage(group, "Usage: tool group [OPTIONS] <command>"));
   static_assert(usage(add, "Usage: tool group add [OPTIONS] <name> [kind]"));
   // With nothing declared anywhere, there is no [OPTIONS].
-  constexpr auto bare = etcli::cmd({.name_ = "bare", .subcommands_ = etcli::subcommands(etcli::cmd({.name_ = "ping"}))});
+  static constexpr auto bare = etcli::cmd({.name_ = "bare", .subcommands_ = etcli::subcommands(etcli::cmd({.name_ = "ping"}))});
   static_assert(usage<bare>(1, "Usage: bare ping"));
   // A hidden inherited option is not shown, so it does not count either.
-  constexpr auto hidden =
+  static constexpr auto hidden =
       etcli::cmd({.name_    = "hid",
                   .options_ = etcli::options(etcli::opt({.long_name_ = "--secret", .visibility_ = etcli::visibility::hidden})),
                   .subcommands_ = etcli::subcommands(etcli::cmd({.name_ = "child"}))});

@@ -14,8 +14,10 @@ import std;
 // This partition is the core of the public declaration API. It models a whole
 // command-line interface as one immutable, constant-evaluable *structural*
 // value: a command tree authored root-to-leaf, stored in fixed-capacity buffers
-// and fixed arrays, and passed into later APIs as an `auto` non-type template
-// parameter.
+// and fixed arrays, and passed into later APIs by reference, as an
+// `auto const&` template parameter. By value, the whole tree would be spelled
+// out in the symbol name of every function that takes it: gigabytes of names
+// for a program of eighty commands. By reference, the name says which tree.
 //
 // The shape is fixed: the tree is authored as ordinary
 // constant-evaluated values (no owning `std::string`/`std::string_view` or
@@ -545,7 +547,7 @@ struct command_node {
  * Nodes are stored in pre-order (each parent before its subtree, siblings in
  * declaration order) with each node recording only its parent index, so the
  * value is simultaneously the canonical source and the flat traversal table an
- * `auto` non-type template parameter navigates.
+ * `auto const&` template parameter navigates.
  *
  * @tparam Caps Capacity profile (defaults to the simple tier).
  */

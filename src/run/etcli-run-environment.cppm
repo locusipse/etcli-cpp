@@ -30,7 +30,7 @@ namespace detail {
 
 /// @brief The character capacity of a tree's stored text.
 /// @tparam Tree The declaration tree.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t environment_text_capacity = std::remove_cvref_t<decltype(Tree.nodes_[0].name_)>::capacity();
 
 /// @brief The longest value a `set_true` option takes: `false`.
@@ -38,7 +38,7 @@ inline constexpr std::size_t environment_flag_value_capacity = 5;
 
 /// @brief How many options of a tree name an environment variable.
 /// @tparam Tree The declaration tree.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t environment_option_count = [] {
   std::size_t total = 0;
   for (std::size_t command = 0; command < Tree.size(); ++command) {
@@ -51,7 +51,7 @@ inline constexpr std::size_t environment_option_count = [] {
 
 /// @brief How many of those options are `set_true` flags, which need a text buffer.
 /// @tparam Tree The declaration tree.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t environment_flag_count = [] {
   std::size_t total = 0;
   for (std::size_t command = 0; command < Tree.size(); ++command) {
@@ -65,7 +65,7 @@ inline constexpr std::size_t environment_flag_count = [] {
 
 /// @brief The longest long name among the `set_true` options that name a variable.
 /// @tparam Tree The declaration tree.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t environment_flag_name_capacity = [] {
   std::size_t longest = 0;
   for (std::size_t command = 0; command < Tree.size(); ++command) {
@@ -81,7 +81,7 @@ inline constexpr std::size_t environment_flag_name_capacity = [] {
 
 /// @brief The bytes of one `--name=true` or `--name=false` buffer: the longest name, `=`, and `false`.
 /// @tparam Tree The declaration tree.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t environment_flag_capacity =
     environment_flag_name_capacity<Tree> + 1 + environment_flag_value_capacity;
 
@@ -95,7 +95,7 @@ inline constexpr std::size_t environment_flag_capacity =
 /// more tokens than that is more than `parse` records, so the fallback and the
 /// parse agree on what is too many.
 /// @tparam Tree The declaration tree.
-export template <auto Tree>
+export template <auto const& Tree>
 inline constexpr std::size_t environment_argument_capacity = 2 * default_max_occurrences + default_max_positional_occurrences +
                                                              Tree.size() + 1 + 2 * detail::environment_option_count<Tree>;
 
@@ -107,7 +107,7 @@ inline constexpr std::size_t environment_argument_capacity = 2 * default_max_occ
 ///
 /// @tparam Tree The declaration tree the storage is for.
 /// @tparam MaxArguments How many tokens the augmented arguments may hold.
-export template <auto Tree, std::size_t MaxArguments>
+export template <auto const& Tree, std::size_t MaxArguments>
 struct environment_storage {
   /// @brief The augmented argument tokens; only the first ones `with_environment` reports are valid.
   std::array<std::string_view, MaxArguments> tokens_{};
@@ -123,7 +123,7 @@ namespace detail {
 /// @param scan What the arguments name.
 /// @param command The command declaring the option and the groups.
 /// @param option The option's index.
-template <auto Tree>
+template <auto const& Tree>
 constexpr auto partner_named(argument_scan<Tree> const& scan, std::size_t command, std::size_t option) -> bool {
   auto const& node = Tree.nodes_[command];
   for (std::size_t group = 0; group < node.constraint_count_; ++group) {
@@ -183,7 +183,7 @@ constexpr auto partner_named(argument_scan<Tree> const& scan, std::size_t comman
 /// @param lookup Gives a variable's value, or nothing when it is unset.
 /// @param storage Where the augmented tokens are written.
 /// @return The augmented arguments, or the error that says they do not fit.
-export template <capacities Caps, auto Tree, std::size_t MaxArguments>
+export template <capacities Caps, auto const& Tree, std::size_t MaxArguments>
 [[nodiscard]] constexpr auto with_environment(command_tree<Caps> const& tree, borrowed_arguments const& arguments,
                                               environment_lookup const& lookup, environment_storage<Tree, MaxArguments>& storage)
     -> std::expected<borrowed_arguments, parse_error> {

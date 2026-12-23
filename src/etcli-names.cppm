@@ -23,8 +23,8 @@ import std;
 //     indices.
 //
 // The shape is fixed: declarations are a hybrid value
-// tree authored root-to-leaf and passed as an `auto` non-type template
-// parameter, so every stored string lives in a fixed-capacity buffer (never an
+// tree authored root-to-leaf and passed by reference as a template
+// argument, so every stored string lives in a fixed-capacity buffer (never an
 // owning `std::string`/`std::string_view` member) and the tree is flattened in
 // pre-order with each node recording only its parent index. These types honor
 // that model directly. Because the runtime allocates nothing and the library is

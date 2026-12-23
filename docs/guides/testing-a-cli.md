@@ -21,7 +21,7 @@ checked with `static_assert`. From
 
 ```cpp
 // Parse a token list against a tree in constant evaluation.
-template <auto Tree>
+template <auto const& Tree>
 consteval auto run(std::span<std::string_view const> tokens) {
   auto const arguments = etcli::borrowed_arguments::from_arguments(tokens);
   return etcli::parse<Tree>(arguments);

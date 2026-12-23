@@ -609,7 +609,7 @@ constexpr auto schema_json(command_tree<Caps> const& tree, doc_table<Docs, Count
 /// @tparam Docs The documentation table; default `etcli::no_docs`.
 /// @tparam Options What the schema includes.
 /// @return The schema.
-export template <auto Tree, auto const& Docs = no_docs, schema_options const& Options = default_schema_options>
+export template <auto const& Tree, auto const& Docs = no_docs, schema_options const& Options = default_schema_options>
 [[nodiscard]] consteval auto schema_json() {
   return detail::make_generated<decltype([](text_sink& sink) { return schema_json(Tree, Docs, sink, Options); })>();
 }

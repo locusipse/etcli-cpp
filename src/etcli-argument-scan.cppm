@@ -42,7 +42,7 @@ namespace detail {
 
 // How many option declarations a tree has in all, which sizes the flat table of
 // named options.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t option_slot_count = [] {
   std::size_t total = 0;
   for (std::size_t index = 0; index < Tree.size(); ++index) {
@@ -63,7 +63,7 @@ inline constexpr std::size_t option_slot_count = [] {
  *
  * @tparam Tree The declaration tree the arguments were scanned against.
  */
-export template <auto Tree>
+export template <auto const& Tree>
 struct argument_scan {
   /** @brief Pre-order index of the command the arguments select, or `npos` for an empty tree. */
   std::size_t command_index_{npos};
@@ -117,7 +117,7 @@ struct argument_scan {
  * @param arguments The borrowed argument tokens.
  * @return The selected command, the insertion point and the named options.
  */
-export template <auto Tree>
+export template <auto const& Tree>
 [[nodiscard]] constexpr auto scan_arguments(borrowed_arguments const& arguments) -> argument_scan<Tree> {
   argument_scan<Tree> result{};
   if (Tree.size() == 0) {

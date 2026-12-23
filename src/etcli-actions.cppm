@@ -130,13 +130,13 @@ struct option_action_state {
 
 namespace detail {
 
-template <auto Tree, std::size_t Command, std::size_t Option>
+template <auto const& Tree, std::size_t Command, std::size_t Option>
 [[nodiscard]] constexpr auto convert_option_occurrence(std::string_view input)
     -> std::expected<option_value_type<Tree, Command, Option>, conversion_error> {
   return convert_value<Tree.nodes_[Command].options_[Option].value_>(input, Tree.nodes_[Command].options_[Option].completion_);
 }
 
-template <auto Tree, std::size_t Command, std::size_t Positional>
+template <auto const& Tree, std::size_t Command, std::size_t Positional>
 [[nodiscard]] constexpr auto convert_positional_token(std::string_view input)
     -> std::expected<positional_value_type<Tree, Command, Positional>, conversion_error> {
   return convert_value<Tree.nodes_[Command].positionals_[Positional].value_>(
@@ -176,14 +176,14 @@ template <auto Tree, std::size_t Command, std::size_t Positional>
  * A declared default is checked at compile time (`coherent_defaults`), so
  * converting it cannot fail for a valid tree.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command declaring the option.
  * @tparam Option Zero-based local option index within @p Command.
  * @param occurrences Raw occurrences, normally `parse_state::options().occurrences()`.
  * @param append_storage Caller-owned bounded destination used only by append.
  * @return Applied staged state, or stable conversion/capacity failure context.
  */
-export template <auto Tree, std::size_t Command, std::size_t Option>
+export template <auto const& Tree, std::size_t Command, std::size_t Option>
 [[nodiscard]] constexpr auto apply_option_action(std::span<option_occurrence const>                  occurrences,
                                                  std::span<option_value_type<Tree, Command, Option>> append_storage = {})
     -> std::expected<option_action_state<option_value_type<Tree, Command, Option>>, option_action_error> {
@@ -338,7 +338,7 @@ export template <auto Tree, std::size_t Command, std::size_t Option>
  * @param destination Counter to assign only after the preflight succeeds.
  * @return The ordinary staged action state, or structured overflow detail.
  */
-export template <auto Tree, std::size_t Command, std::size_t Option, std::unsigned_integral Counter>
+export template <auto const& Tree, std::size_t Command, std::size_t Option, std::unsigned_integral Counter>
   requires(!std::same_as<std::remove_cv_t<Counter>, bool> && !std::is_const_v<Counter> && !std::is_volatile_v<Counter>)
 [[nodiscard]] constexpr auto apply_option_action(std::span<option_occurrence const> occurrences, Counter& destination)
     -> std::expected<option_action_state<option_value_type<Tree, Command, Option>>, option_action_error> {
@@ -411,14 +411,14 @@ using positional_action_state = option_action_state<Value>;
  * stays in @p append_storage with its length in `written_count_`. The failure
  * names the command and the positional; its `option_index_` is `npos`.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the command declaring the positional.
  * @tparam Positional Zero-based local positional index within @p Command.
  * @param occurrences Raw positional occurrences of the selected command.
  * @param append_storage Caller-owned destination, used only by a variadic positional.
  * @return Applied staged state, or stable conversion/capacity failure context.
  */
-export template <auto Tree, std::size_t Command, std::size_t Positional>
+export template <auto const& Tree, std::size_t Command, std::size_t Positional>
 [[nodiscard]] constexpr auto apply_positional(std::span<positional_occurrence const>                      occurrences,
                                               std::span<positional_value_type<Tree, Command, Positional>> append_storage = {})
     -> std::expected<positional_action_state<positional_value_type<Tree, Command, Positional>>, option_action_error> {
@@ -506,7 +506,7 @@ namespace detail {
 
 // One option's field of a command_result. A repeated field is a span over its
 // array of the caller's storage; a count is the occurrence count widened.
-template <auto Tree, std::size_t Command, std::size_t Index, typename Result, typename Storage>
+template <auto const& Tree, std::size_t Command, std::size_t Index, typename Result, typename Storage>
 constexpr auto fill_option_field(Result& result, Storage& storage, std::span<option_occurrence const> occurrences)
     -> std::expected<void, option_action_error> {
   constexpr auto action = effective_action(Tree.nodes_[Command].options_[Index]);
@@ -532,7 +532,7 @@ constexpr auto fill_option_field(Result& result, Storage& storage, std::span<opt
 }
 
 // One positional's field, stored after the command's options in the tuple.
-template <auto Tree, std::size_t Command, std::size_t Index, typename Result, typename Storage>
+template <auto const& Tree, std::size_t Command, std::size_t Index, typename Result, typename Storage>
 constexpr auto fill_positional_field(Result& result, Storage& storage, std::span<positional_occurrence const> occurrences)
     -> std::expected<void, option_action_error> {
   constexpr auto field = Tree.nodes_[Command].option_count_ + Index;
@@ -573,14 +573,14 @@ constexpr auto fill_positional_field(Result& result, Storage& storage, std::span
  * allocates nothing and is `constexpr`, so a whole result can be built under
  * `static_assert`.
  *
- * @tparam Tree Canonical structural declaration passed as an `auto` NTTP.
+ * @tparam Tree Canonical structural declaration passed by reference: a constant with static storage.
  * @tparam Command Pre-order index of the selected command or one of its ancestors.
  * @param state A parse of @p Tree that did not fail.
  * @param storage Caller-owned storage for the repeated fields.
  * @return The command's result, or the first action failure.
  */
-export template <auto Tree, std::size_t Command, std::size_t Capacity, std::size_t MaxDepth, std::size_t MaxOptionOccurrences,
-                 std::size_t MaxPositionalOccurrences, std::size_t AppendCapacity>
+export template <auto const& Tree, std::size_t Command, std::size_t Capacity, std::size_t MaxDepth,
+                 std::size_t MaxOptionOccurrences, std::size_t MaxPositionalOccurrences, std::size_t AppendCapacity>
 [[nodiscard]] constexpr auto
 result_from(parse_state<Capacity, MaxDepth, MaxOptionOccurrences, MaxPositionalOccurrences> const& state,
             result_storage<Tree, Command, AppendCapacity>&                                         storage)

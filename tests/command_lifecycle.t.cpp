@@ -70,7 +70,7 @@ constexpr std::size_t secret_index = 4;
 constexpr std::size_t group_index  = 5;
 constexpr std::size_t inner_index  = 6;
 
-template <auto Tree, std::size_t Capacity = 2048>
+template <auto const& Tree, std::size_t Capacity = 2048>
 consteval auto help_is(std::size_t command, std::string_view expected) -> bool {
   std::array<char, Capacity> buffer{};
   etcli::text_sink           sink{buffer};
@@ -78,7 +78,7 @@ consteval auto help_is(std::size_t command, std::string_view expected) -> bool {
   return sink.view() == expected;
 }
 
-template <auto Tree, std::size_t Capacity = 256>
+template <auto const& Tree, std::size_t Capacity = 256>
 consteval auto usage_is(std::size_t command, std::string_view expected) -> bool {
   std::array<char, Capacity> buffer{};
   etcli::text_sink           sink{buffer};
@@ -87,7 +87,7 @@ consteval auto usage_is(std::size_t command, std::string_view expected) -> bool 
 }
 
 // Parse the tokens and render the error line, all in constant evaluation.
-template <auto Tree, std::size_t Count>
+template <auto const& Tree, std::size_t Count>
 consteval auto error_line_is(std::array<std::string_view, Count> const& tokens, std::string_view expected) -> bool {
   auto const            state = etcli::parse<Tree>(etcli::borrowed_arguments::from_arguments(tokens));
   std::array<char, 256> buffer{};
@@ -97,7 +97,7 @@ consteval auto error_line_is(std::array<std::string_view, Count> const& tokens, 
 }
 
 // The suggestion a parse of the tokens carries, or "none" when it did not fail.
-template <auto Tree, std::size_t Count>
+template <auto const& Tree, std::size_t Count>
 consteval auto suggestion_is(std::array<std::string_view, Count> const& tokens, std::string_view expected) -> bool {
   auto const state = etcli::parse<Tree>(etcli::borrowed_arguments::from_arguments(tokens));
   return state.failed() && state.error().suggestion() == expected;
@@ -108,7 +108,7 @@ using tokens_of = std::array<std::string_view, Count>;
 
 // The staged path: `select_command` over the tokens, then the unknown-command
 // error built from where it stopped.
-template <auto Tree, std::size_t Count>
+template <auto const& Tree, std::size_t Count>
 constexpr auto staged_error(std::array<std::string_view, Count> const& tokens) -> etcli::parse_error {
   auto const             arguments = etcli::borrowed_arguments::from_arguments(tokens);
   etcli::argument_cursor cursor{arguments};
@@ -116,7 +116,7 @@ constexpr auto staged_error(std::array<std::string_view, Count> const& tokens) -
   return etcli::unknown_command_error(selection, cursor);
 }
 
-template <auto Tree, std::size_t Count>
+template <auto const& Tree, std::size_t Count>
 consteval auto staged_suggestion_is(std::array<std::string_view, Count> const& tokens, std::string_view expected) -> bool {
   auto const error = staged_error<Tree>(tokens);
   return error.category() == etcli::parse_error_category::unknown_command && error.suggestion() == expected;
@@ -152,7 +152,7 @@ TEST_CASE("usage leaves out <command> when every child is hidden", "[lifecycle][
   // A visible leaf has no children at all.
   static_assert(usage_is<tree>(copy_index, "Usage: tool copy [OPTIONS]"));
   // One visible child among hidden ones is enough.
-  constexpr auto mixed =
+  static constexpr auto mixed =
       etcli::cmd({.name_        = "tool",
                   .subcommands_ = etcli::subcommands(etcli::cmd({.name_ = "internal", .visibility_ = etcli::visibility::hidden}),
                                                      etcli::cmd({.name_ = "public"}))});
@@ -196,7 +196,7 @@ TEST_CASE("a hidden command is still selected by name and renders its own help",
 TEST_CASE("a deprecated command is listed with each part of its deprecation that is declared", "[lifecycle][render]") {
   // Replacement and message, a bare deprecation, and (below) a replacement only
   // and a message only.
-  constexpr auto forms = etcli::cmd({
+  static constexpr auto forms = etcli::cmd({
       .name_ = "tool",
       .subcommands_ =
           etcli::subcommands(etcli::cmd({.name_        = "a",
@@ -227,7 +227,7 @@ TEST_CASE("a deprecated command is listed with each part of its deprecation that
 }
 
 TEST_CASE("a deprecated option shows its replacement and message in the same form", "[lifecycle][render]") {
-  constexpr auto forms = etcli::cmd({
+  static constexpr auto forms = etcli::cmd({
       .name_    = "tool",
       .options_ = etcli::options(etcli::opt({.long_name_   = "--a",
                                              .description_ = "Both",
@@ -260,7 +260,7 @@ TEST_CASE("a deprecated option shows its replacement and message in the same for
 
 TEST_CASE("a tree with its own capacity profile writes the deprecation braced", "[lifecycle]") {
   constexpr etcli::capacities wide{.max_name_ = 48};
-  constexpr auto              profiled = etcli::cmd<wide>({
+  static constexpr auto       profiled = etcli::cmd<wide>({
       .name_        = "tool",
       .subcommands_ = etcli::subcommands<wide>(
           etcli::cmd<wide>({.name_        = "old",
@@ -276,7 +276,7 @@ TEST_CASE("a tree with its own capacity profile writes the deprecation braced", 
 
 TEST_CASE("a deprecation message over max_text_ and a variable name over max_name_ are overflows, not truncations",
           "[lifecycle][validation]") {
-  constexpr auto too_long = etcli::cmd({
+  static constexpr auto too_long = etcli::cmd({
       .name_        = "tool",
       .subcommands_ = etcli::subcommands(
           etcli::cmd({.name_        = "old",
@@ -288,7 +288,7 @@ TEST_CASE("a deprecation message over max_text_ and a variable name over max_nam
   static_assert(etcli::overflowed(too_long));
   static_assert(!etcli::valid(too_long));
 
-  constexpr auto long_variable = etcli::cmd({
+  static constexpr auto long_variable = etcli::cmd({
       .name_    = "tool",
       .options_ = etcli::options(etcli::opt({.long_name_   = "--token",
                                              .value_       = etcli::value_kind::text,
@@ -305,28 +305,28 @@ TEST_CASE("a deprecation message over max_text_ and a variable name over max_nam
 // --- validation --------------------------------------------------------------------
 
 TEST_CASE("coherent_visibility rejects deprecation text on a declaration that is not deprecated", "[lifecycle][validation]") {
-  constexpr auto command_text = etcli::cmd({
+  static constexpr auto command_text = etcli::cmd({
       .name_        = "tool",
       .subcommands_ = etcli::subcommands(etcli::cmd({.name_ = "old", .deprecation_ = etcli::deprecation{.message_ = "x"}})),
   });
   static_assert(!etcli::coherent_visibility(command_text));
   static_assert(!etcli::valid(command_text));
 
-  constexpr auto hidden_command = etcli::cmd({
+  static constexpr auto hidden_command = etcli::cmd({
       .name_        = "tool",
       .subcommands_ = etcli::subcommands(etcli::cmd(
           {.name_ = "old", .visibility_ = etcli::visibility::hidden, .deprecation_ = etcli::deprecation{.replacement_ = "x"}})),
   });
   static_assert(!etcli::coherent_visibility(hidden_command));
 
-  constexpr auto option_text = etcli::cmd({
+  static constexpr auto option_text = etcli::cmd({
       .name_ = "tool",
       .options_ =
           etcli::options(etcli::opt({.long_name_ = "--old", .deprecation_ = etcli::deprecation{.replacement_ = "--new"}})),
   });
   static_assert(!etcli::coherent_visibility(option_text));
 
-  constexpr auto hidden_option = etcli::cmd({
+  static constexpr auto hidden_option = etcli::cmd({
       .name_    = "tool",
       .options_ = etcli::options(etcli::opt({.long_name_   = "--old",
                                              .visibility_  = etcli::visibility::hidden,
@@ -339,14 +339,14 @@ TEST_CASE("coherent_visibility rejects deprecation text on a declaration that is
 }
 
 TEST_CASE("coherent_visibility rejects a root that is not visible", "[lifecycle][validation]") {
-  constexpr auto hidden_root     = etcli::cmd({.name_ = "tool", .visibility_ = etcli::visibility::hidden});
-  constexpr auto deprecated_root = etcli::cmd({.name_ = "tool", .visibility_ = etcli::visibility::deprecated});
-  constexpr auto visible_root    = etcli::cmd({.name_ = "tool"});
+  static constexpr auto hidden_root     = etcli::cmd({.name_ = "tool", .visibility_ = etcli::visibility::hidden});
+  static constexpr auto deprecated_root = etcli::cmd({.name_ = "tool", .visibility_ = etcli::visibility::deprecated});
+  static constexpr auto visible_root    = etcli::cmd({.name_ = "tool"});
   static_assert(!etcli::coherent_visibility(hidden_root));
   static_assert(!etcli::coherent_visibility(deprecated_root));
   static_assert(etcli::coherent_visibility(visible_root));
   // The old rule still holds: a required option may not be hidden.
-  constexpr auto required_hidden = etcli::cmd({
+  static constexpr auto required_hidden = etcli::cmd({
       .name_    = "tool",
       .options_ = etcli::options(etcli::opt({.long_name_ = "--x", .visibility_ = etcli::visibility::hidden, .required_ = true})),
   });
@@ -355,7 +355,7 @@ TEST_CASE("coherent_visibility rejects a root that is not visible", "[lifecycle]
 }
 
 TEST_CASE("coherent_environment checks the name and the action", "[lifecycle][validation]") {
-  constexpr auto fine = etcli::cmd({
+  static constexpr auto fine = etcli::cmd({
       .name_    = "tool",
       .options_ = etcli::options(etcli::opt({.long_name_   = "--a",
                                              .value_       = etcli::value_kind::text,
@@ -370,26 +370,26 @@ TEST_CASE("coherent_environment checks the name and the action", "[lifecycle][va
   static_assert(etcli::coherent_environment(fine));
   static_assert(etcli::valid(fine));
 
-  constexpr auto digit_first = etcli::cmd({.name_    = "tool",
-                                           .options_ = etcli::options(etcli::opt({.long_name_   = "--a",
-                                                                                  .value_       = etcli::value_kind::text,
-                                                                                  .action_      = etcli::option_action::set,
-                                                                                  .environment_ = "1TOOL"}))});
-  constexpr auto hyphen      = etcli::cmd({.name_    = "tool",
-                                           .options_ = etcli::options(etcli::opt({.long_name_   = "--a",
-                                                                                  .value_       = etcli::value_kind::text,
-                                                                                  .action_      = etcli::option_action::set,
-                                                                                  .environment_ = "TOOL-A"}))});
-  constexpr auto space       = etcli::cmd({.name_    = "tool",
-                                           .options_ = etcli::options(etcli::opt({.long_name_   = "--a",
-                                                                                  .value_       = etcli::value_kind::text,
-                                                                                  .action_      = etcli::option_action::set,
-                                                                                  .environment_ = "TOOL A"}))});
-  constexpr auto counted =
+  static constexpr auto digit_first = etcli::cmd({.name_    = "tool",
+                                                  .options_ = etcli::options(etcli::opt({.long_name_ = "--a",
+                                                                                         .value_     = etcli::value_kind::text,
+                                                                                         .action_    = etcli::option_action::set,
+                                                                                         .environment_ = "1TOOL"}))});
+  static constexpr auto hyphen      = etcli::cmd({.name_    = "tool",
+                                                  .options_ = etcli::options(etcli::opt({.long_name_   = "--a",
+                                                                                         .value_       = etcli::value_kind::text,
+                                                                                         .action_      = etcli::option_action::set,
+                                                                                         .environment_ = "TOOL-A"}))});
+  static constexpr auto space       = etcli::cmd({.name_    = "tool",
+                                                  .options_ = etcli::options(etcli::opt({.long_name_   = "--a",
+                                                                                         .value_       = etcli::value_kind::text,
+                                                                                         .action_      = etcli::option_action::set,
+                                                                                         .environment_ = "TOOL A"}))});
+  static constexpr auto counted =
       etcli::cmd({.name_    = "tool",
                   .options_ = etcli::options(
                       etcli::opt({.long_name_ = "--a", .action_ = etcli::option_action::count, .environment_ = "TOOL_A"}))});
-  constexpr auto cleared =
+  static constexpr auto cleared =
       etcli::cmd({.name_    = "tool",
                   .options_ = etcli::options(
                       etcli::opt({.long_name_ = "--a", .action_ = etcli::option_action::set_false, .environment_ = "TOOL_A"}))});
@@ -461,7 +461,7 @@ TEST_CASE("the staged select_command gives the same suggestion as parse", "[life
   // The children searched are those of the command the word was read at.
   static_assert(staged_suggestion_is<tree>(tokens_of<2>{"group", "inne"}, ""));
   static_assert(staged_suggestion_is<tree>(tokens_of<2>{"group", "inn"}, ""));
-  constexpr auto nested = etcli::cmd({
+  static constexpr auto nested = etcli::cmd({
       .name_        = "tool",
       .subcommands_ = etcli::subcommands(etcli::cmd(
           {.name_        = "remote",
@@ -515,7 +515,7 @@ TEST_CASE("the options of the selected command and its ancestors are candidates,
 }
 
 TEST_CASE("an option alias can be the suggestion", "[lifecycle][suggestion]") {
-  constexpr auto aliased = etcli::cmd({
+  static constexpr auto aliased = etcli::cmd({
       .name_    = "tool",
       .options_ = etcli::options(etcli::opt({.long_name_ = "--output",
                                              .value_     = etcli::value_kind::text,
@@ -533,14 +533,14 @@ TEST_CASE("an unknown short option suggests a visible short form", "[lifecycle][
   static_assert(error_line_is<tree>(tokens_of<1>{"-fq"}, "error: unrecognized short option '-q'; did you mean '-f'?"));
   static_assert(suggestion_is<tree>(tokens_of<1>{"-q"}, "-f"));
   // A declared short form of the command being run comes after the root's.
-  constexpr auto shorts =
+  static constexpr auto shorts =
       etcli::cmd({.name_        = "tool",
                   .subcommands_ = etcli::subcommands(etcli::cmd(
                       {.name_ = "run", .options_ = etcli::options(etcli::opt({.long_name_ = "--x", .short_name_ = 'x'}))}))});
   static_assert(suggestion_is<shorts>(tokens_of<2>{"run", "-q"}, "-x"));
   // Without any visible short form there is nothing to suggest, and a hidden one is never offered.
-  constexpr auto none = etcli::cmd({.name_ = "tool", .options_ = etcli::options(etcli::opt({.long_name_ = "--x"}))});
-  constexpr auto only_hidden =
+  static constexpr auto none = etcli::cmd({.name_ = "tool", .options_ = etcli::options(etcli::opt({.long_name_ = "--x"}))});
+  static constexpr auto only_hidden =
       etcli::cmd({.name_    = "tool",
                   .options_ = etcli::options(
                       etcli::opt({.long_name_ = "--x", .short_name_ = 'x', .visibility_ = etcli::visibility::hidden}))});
@@ -558,7 +558,7 @@ TEST_CASE("a suggestion is a view of the tree, and an unknown choice keeps its o
   static_assert(state.error().suggestion_index() == etcli::npos);
 
   // An unknown choice value names its candidate by index, not by text.
-  constexpr auto         choosy = etcli::cmd({
+  static constexpr auto  choosy = etcli::cmd({
       .name_    = "tool",
       .options_ = etcli::options(etcli::opt({.long_name_  = "--format",
                                              .value_      = etcli::value_kind::choice,

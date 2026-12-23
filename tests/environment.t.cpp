@@ -179,7 +179,7 @@ struct filled {
   etcli::parse_error          failure_{};
 };
 
-template <auto Tree, std::size_t Max = etcli::environment_argument_capacity<Tree>, std::size_t Count, typename Lookup>
+template <auto const& Tree, std::size_t Max = etcli::environment_argument_capacity<Tree>, std::size_t Count, typename Lookup>
 auto fill(tokens_of<Count> const& tokens, Lookup const& lookup) -> filled {
   filled                                result{};
   etcli::environment_storage<Tree, Max> storage{};
@@ -268,7 +268,7 @@ TEST_CASE("a variable fills an option the arguments leave out, just after the la
   // With no command word the insertion is at the front.
   REQUIRE(fill<tree>(tokens_of<1>{"-v"}, env).tokens_ == strings{"--profile", "prod", "-v"});
   // An alias of a command is a command word like its name.
-  constexpr auto aliased =
+  static constexpr auto aliased =
       etcli::cmd({.name_        = "tool",
                   .options_     = etcli::options(etcli::opt({.long_name_   = "--profile",
                                                              .value_       = etcli::value_kind::text,
@@ -660,7 +660,8 @@ TEST_CASE("run reserves room for every option occurrence the parse records", "[e
   // Sized from the parse's own bounds, so what is too many for it is too many for the parse.
   static_assert(etcli::environment_argument_capacity<tree> >=
                 2 * etcli::default_max_occurrences + etcli::default_max_positional_occurrences);
-  static_assert(etcli::environment_argument_capacity<tree> > etcli::environment_argument_capacity<etcli::cmd({.name_ = "bare"})>);
+  static constexpr auto bare = etcli::cmd({.name_ = "bare"});
+  static_assert(etcli::environment_argument_capacity<tree> > etcli::environment_argument_capacity<bare>);
 
   // The most the parse records, counting what the fallback inserts: both cope.
   // The fallback adds two occurrences here (--profile and --mode), so the line

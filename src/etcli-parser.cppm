@@ -81,18 +81,18 @@ namespace detail {
 // The concrete command-node type carried by a declaration tree value threaded as
 // a non-type template parameter. Used to size the canonical path result from the
 // tree's own name capacity without a separate template argument.
-template <auto Tree>
+template <auto const& Tree>
 using selection_node = typename std::remove_cvref_t<decltype(Tree.nodes_)>::value_type;
 
 // The name capacity of a selection tree's command names.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t selection_capacity = node_name_capacity<selection_node<Tree>>;
 
 // Find the direct child of @p parent that a token selects, or `npos` for none.
 // Canonical names are tested first (pre-order), then aliases (child-then-alias
 // order), so an exact command name always beats an alias. Walking the pre-order
 // node table by parent index visits children in declaration order.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto matching_child(std::size_t parent, std::string_view token) -> std::size_t {
   auto const count = Tree.size();
   for (std::size_t index = 0; index < count; ++index) {
@@ -120,7 +120,7 @@ template <auto Tree>
 // @p word, or an empty view when none is within edit distance 2. The first in
 // that order wins a tie. A hidden command is never offered, for the reason a
 // hidden option is not. The view points into the tree.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto nearest_command(std::size_t parent, std::string_view word) -> std::string_view {
   std::string_view best{};
   std::size_t      best_distance = suggestion_bound + 1;
@@ -151,7 +151,7 @@ template <auto Tree>
 // segment-for-segment by construction. A path deeper than @p MaxDepth is flagged
 // rather than truncated, matching the declaration-side overflow contract; an
 // index of `npos` (an empty tree) yields an empty path.
-template <auto Tree, std::size_t MaxDepth>
+template <auto const& Tree, std::size_t MaxDepth>
 [[nodiscard]] constexpr auto canonical_path(std::size_t index) -> command_path<selection_capacity<Tree>, MaxDepth> {
   return derive_path<MaxDepth>(Tree.nodes_, index);
 }
@@ -160,7 +160,7 @@ template <auto Tree, std::size_t MaxDepth>
 // node from that command up to the root. Computed from the frozen pre-order
 // table so a selection path capacity can be defaulted from the tree itself and
 // can never silently under-size the deepest canonical path.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] consteval auto tree_path_depth() -> std::size_t {
   std::size_t deepest = 0;
   for (std::size_t index = 0; index < Tree.size(); ++index) {
@@ -180,7 +180,7 @@ template <auto Tree>
 // never under-size the path, while a shallow tree keeps the simple-tier depth
 // (and therefore the same `command_path` type the general `derive_path` default
 // produces).
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t selection_path_depth =
     tree_path_depth<Tree>() > default_path_depth ? tree_path_depth<Tree>() : default_path_depth;
 
@@ -190,7 +190,7 @@ inline constexpr std::size_t selection_path_depth =
 // short cluster does when its last character is a value-taking option with
 // nothing of the cluster left over. An unknown spelling takes none: the option
 // reader reports it later, against the command finally selected.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto token_takes_next_value(std::size_t current, std::string_view token) -> bool {
   if (token.starts_with("--")) {
     if (token.find('=') != std::string_view::npos) {
@@ -350,7 +350,7 @@ struct command_selection {
  * @return The matched command, its canonical path, and the stop reason. Performs
  *         no dynamic allocation.
  */
-export template <auto Tree, std::size_t MaxDepth = detail::selection_path_depth<Tree>>
+export template <auto const& Tree, std::size_t MaxDepth = detail::selection_path_depth<Tree>>
 [[nodiscard]] constexpr auto select_command(argument_cursor& cursor)
     -> command_selection<detail::selection_capacity<Tree>, MaxDepth> {
   static_assert(MaxDepth >= detail::tree_path_depth<Tree>(),
@@ -406,7 +406,7 @@ struct resolution {
 // caller's cursor is not moved). Reads to the end of the stream or to the first
 // `--` or help token, whichever comes first, so a command word after either is
 // not a command word. See the partition overview.
-template <auto Tree, std::size_t MaxDepth>
+template <auto const& Tree, std::size_t MaxDepth>
 [[nodiscard]] constexpr auto resolve_command(argument_cursor cursor) -> resolution<selection_capacity<Tree>, MaxDepth> {
   static_assert(MaxDepth >= tree_path_depth<Tree>(),
                 "etcli parse: MaxDepth is smaller than the tree's deepest command path; the canonical path "

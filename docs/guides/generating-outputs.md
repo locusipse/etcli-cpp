@@ -55,9 +55,9 @@ The second form is a constant. It is made while the program is compiled, sized
 exactly (`etcli::generated<N>` holds N characters, without a terminator), and
 costs nothing at run time. `etcli::completion_script<etcli::shell::fish, tree>()`
 is the whole fish script, and a `static_assert` can compare it with text, as
-`tests/generate.t.cpp` does for every output. A constant takes the tree as a
-template argument, and the documentation table and the options, which are
-objects, as `inline constexpr` objects with static storage.
+`tests/generate.t.cpp` does for every output. A constant takes the
+tree, the documentation table and the options as template arguments, by
+reference: each is a named `constexpr` object with static storage.
 
 | Output | Into a sink | As a constant |
 |---|---|---|

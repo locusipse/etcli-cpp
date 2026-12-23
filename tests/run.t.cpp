@@ -862,3 +862,11 @@ TEST_CASE("run and dispatch do not allocate", "[run][allocation]") {
   REQUIRE(helped.outcome_ == etcli::dispatch_outcome::no_handler);
   REQUIRE(discard.count_ > 3000);
 }
+
+TEST_CASE("symbol names do not spell out the declaration tree", "[run][symbols]") {
+  // A tree passed by value is written out in the mangled name of everything
+  // that takes it, thousands of characters for this one. By reference the name
+  // says only which tree.
+  auto const table = etcli::handlers<tree>();
+  CHECK(std::string_view{typeid(table).name()}.size() < 512);
+}

@@ -40,7 +40,7 @@ import std;
 //     @ref etcli::positional_error_kind::capacity_exceeded error, never a growth.
 //     The walk keeps only a slot index and a per-slot
 //     acceptance counter; there is no heap and no recursion.
-//   * The hybrid declaration: the tree is threaded as an `auto` non-type
+//   * The hybrid declaration: the tree is threaded by reference as a
 //     template parameter, so @ref etcli::parse_positionals specializes on the
 //     concrete tree value and reads the selected command's positionals directly
 //     from the frozen pre-order table by index.
@@ -394,7 +394,7 @@ public:
 // right, each slot taking up to its `maximum_count_` before the next begins. The
 // first error is kept; a choice positional's value that is not a candidate is an
 // error but the walk goes on, so the occurrences it did assign are recorded.
-template <auto Tree, std::size_t MaxOccurrences, typename Source>
+template <auto const& Tree, std::size_t MaxOccurrences, typename Source>
 constexpr auto assign_positionals(std::size_t command_index, Source& source) -> positional_parse<MaxOccurrences> {
   positional_parse<MaxOccurrences> result{};
 
@@ -510,7 +510,7 @@ constexpr auto assign_positionals(std::size_t command_index, Source& source) -> 
  * @return The recorded occurrences and first structured error. Performs no dynamic
  *         allocation.
  */
-export template <auto Tree, std::size_t MaxOccurrences = default_max_positional_occurrences>
+export template <auto const& Tree, std::size_t MaxOccurrences = default_max_positional_occurrences>
 [[nodiscard]] constexpr auto parse_positionals(std::size_t command_index, argument_cursor& cursor)
     -> positional_parse<MaxOccurrences> {
   return detail::assign_positionals<Tree, MaxOccurrences>(command_index, cursor);

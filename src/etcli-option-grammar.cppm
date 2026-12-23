@@ -49,7 +49,7 @@ import std;
 //     Option matching walks the selected command's
 //     declared options by index and compares borrowed views; there is no string
 //     map and no heap.
-//   * The hybrid declaration: the tree is threaded as an `auto` non-type
+//   * The hybrid declaration: the tree is threaded by reference as a
 //     template parameter, so @ref etcli::parse_options specializes on the
 //     concrete tree value and reads the selected command's options directly from
 //     the frozen pre-order table by index.
@@ -544,7 +544,7 @@ struct option_match {
 // declares the spelling, so this is a unique-match lookup, not a precedence
 // tie-break. The walk is a single bounded index cursor; it allocates nothing and
 // never recurses.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto resolve_long_option(std::size_t command_index, std::string_view spelling) -> option_match {
   // Declared canonical names and aliases have precedence over generated forms.
   std::size_t current = command_index;
@@ -575,7 +575,7 @@ template <auto Tree>
 // Resolve a short-option character against the selected command and each
 // ancestor, with the same unique-match ancestry walk as @ref resolve_long_option:
 // for a valid tree at most one level declares the short name.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto resolve_short_option(std::size_t command_index, char character) -> option_match {
   std::size_t current = command_index;
   while (current != npos) {
@@ -590,7 +590,7 @@ template <auto Tree>
 
 // The character capacity of a tree's stored text: the bound on every candidate a
 // suggestion compares against.
-template <auto Tree>
+template <auto const& Tree>
 inline constexpr std::size_t suggestion_capacity = std::remove_cvref_t<decltype(Tree.nodes_[0].name_)>::capacity();
 
 // Edit distances at or below this give a suggestion.
@@ -601,7 +601,7 @@ inline constexpr std::size_t suggestion_bound = 2;
 // to @p spelling, or an empty view when none is within `suggestion_bound`. The
 // first in that order wins a tie. A hidden option is never offered: help does not
 // list it, so an error must not reveal it.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto nearest_long_option(std::size_t command_index, std::string_view spelling) -> std::string_view {
   std::array<std::size_t, Tree.nodes_.size()> chain{};
   std::size_t                                 depth = 0;
@@ -637,7 +637,7 @@ template <auto Tree>
 // selected command's own, whose `-x` form is within `suggestion_bound` of `-` and
 // @p character, or `no_short_name`. Two characters apart by at most one
 // substitution, so any visible short form qualifies and the first one wins.
-template <auto Tree>
+template <auto const& Tree>
 [[nodiscard]] constexpr auto nearest_short_option(std::size_t command_index, char character) -> char {
   std::array<std::size_t, Tree.nodes_.size()> chain{};
   std::size_t                                 depth = 0;
@@ -683,7 +683,7 @@ struct no_plain_tokens {};
 // @tparam Interleaved False stops at the first non-option token and leaves it at
 //         the cursor; true consumes it into @p plain and goes on, and after a
 //         `--` consumes every remaining token into @p plain.
-template <auto Tree, std::size_t MaxOccurrences, bool Interleaved, typename Cursor, typename Plain>
+template <auto const& Tree, std::size_t MaxOccurrences, bool Interleaved, typename Cursor, typename Plain>
 constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_parse<MaxOccurrences>& result, Plain& plain)
     -> void {
   if (command_index >= Tree.size()) {
@@ -974,7 +974,7 @@ constexpr auto read_options(std::size_t command_index, Cursor& cursor, option_pa
  * @return The recorded occurrences, first structured error, and terminator and
  *         help state. Performs no dynamic allocation.
  */
-export template <auto Tree, std::size_t MaxOccurrences = default_max_occurrences>
+export template <auto const& Tree, std::size_t MaxOccurrences = default_max_occurrences>
 [[nodiscard]] constexpr auto parse_options(std::size_t command_index, argument_cursor& cursor) -> option_parse<MaxOccurrences> {
   option_parse<MaxOccurrences> result{};
   detail::no_plain_tokens      none{};
