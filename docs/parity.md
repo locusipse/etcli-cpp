@@ -217,8 +217,11 @@ order follows what the first consumer needs.
    under "Differences in what is generated", and the golden files of both are
    compared in `tests/generate_golden.t.cpp`.
 6. **First consumers:** the first-party C++ command-line programs, which
-   today parse their arguments through a thin wrapper over CLI11. Each moves
-   in its own change and pins an etcli-cpp release.
+   parsed their arguments through a thin wrapper over CLI11. Each moves in its
+   own change and pins an etcli-cpp release. The programs of
+   [centurion-engine](https://github.com/locusipse/centurion-engine) and
+   [Centurion](https://github.com/locusipse/centurion) have moved;
+   [impulsor](https://github.com/locusipse/impulsor) still uses CLI11.
 7. **Release** (done 2026-12-15): v0.1.0, the first version tag, and a release
    archive with a SHA-256 that consumers vendor the way they vendor every
    other dependency ([release.md](release.md)).
