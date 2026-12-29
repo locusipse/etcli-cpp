@@ -5,11 +5,12 @@ and parsing arguments against it.
 
 ## Status
 
-Status (2026-12-23): v0.1.0 was the first release; v0.2.0 bounds names (`max_name_`)
+Status (2026-12-29): v0.1.0 was the first release; v0.2.0 bounds names (`max_name_`)
 apart from prose (`max_text_`) in a capacity profile
 ([docs/guides/capacities.md](docs/guides/capacities.md)); v0.3.0 takes a tree by
 reference, so symbol names no longer spell it out
-([docs/guides/commands-and-trees.md](docs/guides/commands-and-trees.md)). No consumer uses etcli-cpp yet.
+([docs/guides/commands-and-trees.md](docs/guides/commands-and-trees.md)).
+centurion-engine and Centurion parse their arguments with it.
 Command trees (written or derived), compile-time validation, argv parsing,
 conversions, actions, and help and diagnostic rendering work, with a
 compile-fail lane and a libFuzzer lane. Defaults are applied, positionals are
@@ -30,8 +31,7 @@ what the tree can say about the program: completion scripts for bash, zsh and
 fish, man pages, a JSON schema of the commands and the files a packager installs,
 each as a constant made at compile time or into a buffer you own, and `etcli.run`
 answers the scripts' dynamic completion requests (`__complete`) through providers
-you declare beside the tree. The first consumer (step 6 of the plan) is still
-to come.
+you declare beside the tree.
 [docs/parity.md](docs/parity.md) lists every gap against etcli-zig and the
 order they close in. The API is pre-1.0 ([release policy](docs/release.md)).
 The build and tests are verified on macOS on Apple Silicon only.

@@ -37,8 +37,8 @@ values their own bound, `max_name_`, apart from the prose bound, `max_text_`,
 so a long help text no longer widens every name in a tree. v0.3.0 takes a tree by
 reference, so symbol names no longer spell out the whole tree.
 
-Not yet here: reflection itself, and integration into a real consumer
-([parity.md](parity.md) step 6). Read M2.5 before
+centurion-engine and Centurion parse their arguments with the library
+([parity.md](parity.md) step 6). Not yet here: reflection itself. Read M2.5 before
 believing a capability exists — the earlier milestones describe what was built,
 not everything a consumer needs.
 
